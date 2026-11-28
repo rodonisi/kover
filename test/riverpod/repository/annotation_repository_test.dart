@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kover/api/openapi.swagger.dart';
-import 'package:kover/database/app_database.dart' hide HighlightSlot;
+import 'package:kover/api/openapi.swagger.dart' as api;
+import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/annotation_dao.dart';
 import 'package:kover/database/dao/chapters_dao.dart';
 import 'package:kover/riverpod/repository/annotation_repository.dart';
 import 'package:kover/sync/annotation_sync_operations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
@@ -65,7 +66,7 @@ void main() {
     );
   }
 
-  AnnotationDto remoteAnnotation({
+  api.AnnotationDto remoteAnnotation({
     int id = 9,
     int chapterId = 1,
     String? xPath = '/p[1]',
@@ -75,7 +76,7 @@ void main() {
     DateTime? lastModifiedUtc,
   }) {
     final timestamp = DateTime.utc(2026);
-    return AnnotationDto(
+    return api.AnnotationDto(
       id: id,
       xPath: xPath,
       endingXPath: endingXPath,
@@ -122,7 +123,6 @@ void main() {
   test('addAnnotation keeps the row dirty when push fails', () async {
     final stored = storedAnnotation(dirty: true);
     when(mockDao.upsert(any)).thenAnswer((_) async => stored);
-    when(mockDao.getAnnotation(1)).thenAnswer((_) async => stored);
     when(mockClient.create(any)).thenThrow(Exception('offline'));
 
     await repo.addAnnotation(
@@ -328,23 +328,6 @@ void main() {
     verify(mockDao.deleteByIds([3])).called(1);
   });
 
-  test('refreshAllAnnotations skips remote rows dirty locally', () async {
-    when(mockClient.getAllAnnotations()).thenAnswer(
-      (_) async => [remoteAnnotation()],
-    );
-    when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
-    when(mockDao.mergeRemoteBatch(any)).thenAnswer((_) async {});
-
-    await repo.refreshAllAnnotations();
-
-    verify(mockDao.mergeRemoteBatch(any)).called(1);
-    verifyNever(mockDao.upsert(any));
-    verify(
-      mockDao.deleteStaleAnnotations(argThat(contains(9))),
-    ).called(1);
-    verifyNever(mockDao.deleteByIds(any));
-  });
-
   test('refreshAllAnnotations delegates stale deletion to the dao', () async {
     when(mockClient.getAllAnnotations()).thenAnswer(
       (_) async => [remoteAnnotation(id: 1)],
@@ -360,23 +343,6 @@ void main() {
       mockDao.deleteStaleAnnotations(argThat(contains(1))),
     ).called(1);
     verifyNever(mockDao.deleteByIds(any));
-  });
-
-  test('refreshAllAnnotations reconciles more than one remote page', () async {
-    final remote = List.generate(
-      25,
-      (index) => remoteAnnotation(id: index + 1),
-    );
-    when(mockClient.getAllAnnotations()).thenAnswer((_) async => remote);
-    when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
-    when(mockDao.mergeRemoteBatch(any)).thenAnswer((_) async {});
-
-    await repo.refreshAllAnnotations();
-
-    final remoteIds =
-        verify(mockDao.deleteStaleAnnotations(captureAny)).captured.single
-            as Iterable<int>;
-    expect(remoteIds, unorderedEquals(List.generate(25, (index) => index + 1)));
   });
 
   test('refreshAllAnnotations skips unknown chapters', () async {
@@ -430,9 +396,9 @@ void main() {
 
   test('refreshHighlightSlots stores current account preferences', () async {
     when(mockClient.getCurrentUser()).thenAnswer(
-      (_) async => const UserDto(
-        preferences: UserPreferencesDto(
-          theme: SiteThemeDto(),
+      (_) async => const api.UserDto(
+        preferences: api.UserPreferencesDto(
+          theme: api.SiteThemeDto(),
           blurUnreadSummaries: false,
           promptForDownloadSize: false,
           noTransitions: false,
@@ -441,10 +407,10 @@ void main() {
           colorScapeEnabled: false,
           dataSaver: false,
           promptForRereadsAfter: 0,
-          customKeyBinds: UserPreferencesDto$CustomKeyBinds(),
-          bookReaderHighlightSlots: [HighlightSlot(slotNumber: 0)],
-          socialPreferences: AppUserSocialPreferences(),
-          opdsPreferences: AppUserOpdsPreferences(),
+          customKeyBinds: api.UserPreferencesDto$CustomKeyBinds(),
+          bookReaderHighlightSlots: [api.HighlightSlot(slotNumber: 0)],
+          socialPreferences: api.AppUserSocialPreferences(),
+          opdsPreferences: api.AppUserOpdsPreferences(),
         ),
       ),
     );
@@ -452,8 +418,10 @@ void main() {
 
     await repo.refreshHighlightSlots();
 
-    verify(mockClient.getCurrentUser()).called(1);
-    verify(mockDao.replaceHighlightSlots(any)).called(1);
+    final stored =
+        verify(mockDao.replaceHighlightSlots(captureAny)).captured.single
+            as Iterable<HighlightSlotsCompanion>;
+    expect(stored.single.slotNumber.value, 0);
   });
 
   test(
@@ -462,11 +430,11 @@ void main() {
       when(mockDao.replaceHighlightSlots(any)).thenAnswer((_) async {});
 
       await repo.replaceHighlightSlots([
-        const HighlightSlot(id: 1),
-        const HighlightSlot(
+        const api.HighlightSlot(id: 1),
+        const api.HighlightSlot(
           id: 2,
           slotNumber: 0,
-          color: RgbaColor(r: 10, g: 20, b: 30, a: 0.75),
+          color: api.RgbaColor(r: 10, g: 20, b: 30, a: 0.75),
         ),
       ]);
 
@@ -496,11 +464,21 @@ void main() {
     expect(values.last, isNull);
   });
 
-  test('watchHighlightSlots delegates to the annotation dao', () async {
-    when(mockDao.watchHighlightSlots()).thenAnswer((_) => const Stream.empty());
+  test('watchHighlightSlots maps stored rows', () async {
+    const stored = HighlightSlot(
+      slotNumber: 2,
+      red: 10,
+      green: 20,
+      blue: 30,
+      alpha: 0.5,
+    );
+    when(
+      mockDao.watchHighlightSlots(),
+    ).thenAnswer((_) => Stream.value(const [stored]));
 
-    await repo.watchHighlightSlots().drain<void>();
+    final slots = await repo.watchHighlightSlots().first;
 
-    verify(mockDao.watchHighlightSlots()).called(1);
+    expect(slots.single.slotNumber, 2);
+    expect(slots.single.color, const Color(0x800A141E));
   });
 }

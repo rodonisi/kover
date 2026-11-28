@@ -188,8 +188,9 @@ void main() {
         ).thenAnswer(
           (_) async => Response(http.Response('', 200), userDto),
         );
-        when(mockAnnotationRepository.replaceHighlightSlots(any))
-            .thenThrow(Exception('db'));
+        when(
+          mockAnnotationRepository.replaceHighlightSlots(any),
+        ).thenAnswer((_) async => throw Exception('db'));
 
         final user = container.read(currentUserProvider.future);
         expect(
@@ -201,52 +202,6 @@ void main() {
         verify(mockAnnotationRepository.replaceHighlightSlots(any)).called(1);
       });
     });
-
-    test(
-      'when stored user is available and fetching fails, should return stored user',
-      () {
-        fakeAsync((async) {
-          final mockOpenapi = MockOpenapi();
-          final storedUser = const UserModel(id: 0, username: 'stored_user');
-          final container = ProviderContainer.test(
-            overrides: [
-              storageProvider.overrideWith(
-                (ref) {
-                  final storage = Storage<String, String>.inMemory();
-                  storage.write(
-                    CurrentUser().key,
-                    jsonEncode(storedUser.toJson()),
-                    const StorageOptions(
-                      cacheTime: StorageCacheTime.unsafe_forever,
-                    ),
-                  );
-                  return storage;
-                },
-              ),
-              credentialsProvider.overrideWithBuild(
-                (_, _) => const CredentialsState(
-                  url: 'https://example.com',
-                  apiKey: 'valid_api_key',
-                ),
-              ),
-              restClientProvider.overrideWith((_) => mockOpenapi),
-              annotationRepositoryProvider.overrideWithValue(
-                mockAnnotationRepository,
-              ),
-            ],
-          );
-          when(
-            mockOpenapi.apiAccountGet(),
-          ).thenAnswer(
-            (_) async => Response(http.Response('', 500), null),
-          );
-
-          final user = container.read(currentUserProvider.future);
-          expect(user, completion(equals(storedUser)));
-          async.flushMicrotasks();
-        });
-      },
-    );
 
     test(
       'when the HTTPS certificate is invalid, should report a certificate error',

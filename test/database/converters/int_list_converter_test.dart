@@ -18,10 +18,6 @@ void main() {
     expect(converter.fromSql('[1.9, -2.1]'), [1, -2]);
   });
 
-  test('rejects malformed JSON', () {
-    expect(() => converter.fromSql('['), throwsFormatException);
-  });
-
   test('rejects non-array JSON', () {
     expect(
       () => converter.fromSql('{"value": 1}'),

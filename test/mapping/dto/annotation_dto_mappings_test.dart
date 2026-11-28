@@ -50,6 +50,8 @@ void main() {
       expect(companion.pageNumber.value, 4);
       expect(companion.selectedSlotIndex.value, 1);
       expect(companion.containsSpoiler.value, isTrue);
+      expect(companion.ownerUserId.value, 5);
+      expect(companion.chapterId.value, 1);
       expect(companion.created.value, created);
       expect(companion.lastModified.value, modified);
     });
@@ -77,9 +79,15 @@ void main() {
       expect(companion!.containsSpoiler.value, isFalse);
     });
 
-    test('returns null when id is missing without a localId', () {
-      expect(dto(id: null).toAnnotationCompanion(), isNull);
-      expect(dto(id: null).toAnnotationCompanion(localId: 1), isNotNull);
+    test('requires a server or local id', () {
+      final remote = dto(id: null);
+
+      expect(remote.toAnnotationCompanion(), isNull);
+
+      final local = remote.toAnnotationCompanion(localId: 1);
+      expect(local, isNotNull);
+      expect(local!.id.value, 1);
+      expect(local.serverId.present, isFalse);
     });
 
     for (final xPath in [null, '', '   ']) {

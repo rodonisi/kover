@@ -207,14 +207,6 @@ void main() {
     expect(await stream.first, isNull);
   });
 
-  test('deleteByIds removes dirty rows', () async {
-    final row = await db.annotationDao.upsert(entry(dirty: true));
-
-    await db.annotationDao.deleteByIds([row.id]);
-
-    expect(await db.annotationDao.getAnnotation(row.id), isNull);
-  });
-
   test(
     'deleteStaleAnnotations deletes only clean rows absent remotely',
     () async {

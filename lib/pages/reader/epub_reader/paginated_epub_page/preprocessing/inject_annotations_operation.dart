@@ -12,7 +12,7 @@ import 'package:kover/utils/logging.dart';
 /// match an annotation xpath. Text is buffered between the start and end
 /// element of every annotation, then matched against the annotation's selected
 /// text once the walk is complete.
-final class EnsureAnnotationsOperation({
+final class InjectAnnotationsOperation({
   required Iterable<PaginatedEpubAnnotation> annotations,
 }) extends EpubPagePreprocessorOperation {
   final List<PaginatedEpubAnnotation> _annotations = annotations.toList(
@@ -129,7 +129,7 @@ final class EnsureAnnotationsOperation({
         buffer.addSeparator();
       }
 
-      buffer.add(text);
+      buffer.add(text, block: block);
       buffer.lastBlock = block;
     }
   }
@@ -155,8 +155,9 @@ final class EnsureAnnotationsOperation({
       _collectSpans(annotation);
     }
 
+    final assignedIds = <int>{};
     for (final entry in _covered.entries) {
-      _wrap(entry.key, entry.value);
+      _wrap(entry.key, entry.value, assignedIds);
     }
   }
 
@@ -195,6 +196,9 @@ final class EnsureAnnotationsOperation({
       return;
     }
 
+    final candidates =
+        <({_TextRun run, int localStart, int localEnd, bool whitespaceOnly})>[];
+
     for (final run in buffer.runs) {
       final start = math.max(match.start, run.start);
       final end = math.min(match.end, run.end);
@@ -203,13 +207,47 @@ final class EnsureAnnotationsOperation({
 
       final localStart = start - run.start;
       final localEnd = end - run.start;
+      final slice = run.node.data.substring(localStart, localEnd);
+      candidates.add((
+        run: run,
+        localStart: localStart,
+        localEnd: localEnd,
+        whitespaceOnly: _TextBuffer.isWhitespaceOnly(slice),
+      ));
+    }
+
+    final nextBlocks = List<dom.Element?>.filled(candidates.length, null);
+    dom.Element? nextBlock;
+    for (var i = candidates.length - 1; i >= 0; i--) {
+      if (!candidates[i].whitespaceOnly) {
+        nextBlock = candidates[i].run.block;
+      }
+      nextBlocks[i] = nextBlock;
+    }
+
+    dom.Element? prevBlock;
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      final block = candidate.run.block;
+      if (candidate.whitespaceOnly) {
+        // Only wrap whitespace that sits between inline content in the same
+        // block; inter-block or boundary whitespace would inject stray tags.
+        if (block == null ||
+            !identical(prevBlock, block) ||
+            !identical(nextBlocks[i], block)) {
+          continue;
+        }
+      } else {
+        prevBlock = block;
+      }
+
       for (final segment in _subtract(
-        run.node,
-        localStart,
-        localEnd,
+        candidate.run.node,
+        candidate.localStart,
+        candidate.localEnd,
       )) {
         _covered
-            .putIfAbsent(run.node, () => [])
+            .putIfAbsent(candidate.run.node, () => [])
             .add(
               _Span(
                 annotation: annotation,
@@ -239,7 +277,11 @@ final class EnsureAnnotationsOperation({
     yield* segments;
   }
 
-  static void _wrap(dom.Text node, List<_Span> spans) {
+  static void _wrap(
+    dom.Text node,
+    List<_Span> spans,
+    Set<int> assignedIds,
+  ) {
     final parent = node.parent;
     if (parent == null) return;
 
@@ -264,9 +306,11 @@ final class EnsureAnnotationsOperation({
             ..attributes[HtmlConstants.koverAnnotationIdAttribute] =
                 '${span.annotation.id}';
 
-      if (span.annotation.serverId case final serverId?) {
-        highlight.attributes[HtmlConstants.kavitaAnnotationIdAttribute] =
-            '$serverId';
+      if (span.annotation.serverId case final serverId?
+          when assignedIds.add(span.annotation.id)) {
+        highlight.attributes['id'] = HtmlConstants.annotationHighlightId(
+          serverId,
+        );
       }
 
       highlight.append(dom.Text(text.substring(start, end)));
@@ -299,7 +343,8 @@ final class EnsureAnnotationsOperation({
 
   static dom.Element? _blockElement(dom.Text node) {
     dom.Element? current = node.parent;
-    while (current != null && _inlineTags.contains(current.localName)) {
+    while (current != null &&
+        HtmlConstants.inlineTags.contains(current.localName)) {
       current = current.parent;
     }
 
@@ -308,44 +353,6 @@ final class EnsureAnnotationsOperation({
 
   static String _head(String text) =>
       text.length <= 120 ? text : '${text.substring(0, 120)}…';
-
-  static const _inlineTags = {
-    'em',
-    'strong',
-    'i',
-    'b',
-    'span',
-    'a',
-    'cite',
-    'sup',
-    'sub',
-    'small',
-    'mark',
-    'code',
-    'kbd',
-    'samp',
-    'var',
-    'q',
-    'abbr',
-    'dfn',
-    'u',
-    's',
-    'del',
-    'ins',
-    'strike',
-    'font',
-    'big',
-    'tt',
-    'nobr',
-    'ruby',
-    'rt',
-    'rp',
-    'bdi',
-    'bdo',
-    'time',
-    'label',
-    HtmlConstants.kavitaHighlightElementTag,
-  };
 }
 
 final class _TextBuffer {
@@ -353,14 +360,21 @@ final class _TextBuffer {
   final runs = <_TextRun>[];
   dom.Element? lastBlock;
 
-  void add(dom.Text node) {
-    runs.add(_TextRun(node: node, start: text.length));
+  void add(dom.Text node, {required dom.Element? block}) {
+    runs.add(_TextRun(node: node, start: text.length, block: block));
     text.write(node.data);
   }
 
   void addSeparator() => text.write('\n\n');
 
   void addLineBreak() => text.write('\n');
+
+  static bool isWhitespaceOnly(String value) {
+    for (var i = 0; i < value.length; i++) {
+      if (!_whitespace.contains(value[i])) return false;
+    }
+    return true;
+  }
 
   _Match? match(String selectedText) {
     final raw = text.toString();
@@ -373,14 +387,71 @@ final class _TextBuffer {
 
     return _Match(
       start: normalized.starts[index],
-      end: normalized.starts[index + selection.length],
+      end: normalized.starts[index + selection.length - 1] + 1,
     );
   }
+
+  /// Collapses whitespace runs to one space and trims the result, while keeping
+  /// a map from normalized characters back to the raw text.
+  static _Normalized _normalize(String value) {
+    final chars = <String>[];
+    final starts = <int>[];
+    var pendingSpaceStart = -1;
+
+    for (var index = 0; index < value.length; index++) {
+      final char = value[index];
+
+      if (_whitespace.contains(char)) {
+        pendingSpaceStart = pendingSpaceStart < 0 ? index : pendingSpaceStart;
+        continue;
+      }
+
+      if (pendingSpaceStart >= 0 && chars.isNotEmpty) {
+        chars.add(' ');
+        starts.add(pendingSpaceStart);
+      }
+      pendingSpaceStart = -1;
+
+      chars.add(char);
+      starts.add(index);
+    }
+
+    return _Normalized(text: chars.join(), starts: starts);
+  }
+
+  static const _whitespace = {
+    ' ',
+    '\t',
+    '\n',
+    '\u000B',
+    '\f',
+    '\r',
+    '\u00A0',
+    '\u1680',
+    '\u2000',
+    '\u2001',
+    '\u2002',
+    '\u2003',
+    '\u2004',
+    '\u2005',
+    '\u2006',
+    '\u2007',
+    '\u2008',
+    '\u2009',
+    '\u200A',
+    '\u2028',
+    '\u2029',
+    '\u202F',
+    '\u205F',
+    '\u3000',
+    '\uFEFF',
+  };
 }
 
 final class const _TextRun({
   required final dom.Text node,
   required final int start,
+  required final dom.Element? block,
 }) {
   int get end => start + node.data.length;
 }
@@ -400,43 +471,6 @@ final class const _Match({
 final class const _Normalized({
   required final String text,
 
-  /// Raw offset of every normalized character, plus the end boundary.
+  /// Raw offset of every normalized character.
   required final List<int> starts,
 });
-
-/// Collapses whitespace runs to one space and trims the result, while keeping
-/// a map from normalized characters back to the raw text.
-_Normalized _normalize(String value) {
-  final chars = <String>[];
-  final starts = <int>[];
-  var pendingSpaceStart = -1;
-
-  for (var index = 0; index < value.length; index++) {
-    final char = value[index];
-
-    if (_isWhitespace(char)) {
-      pendingSpaceStart = pendingSpaceStart < 0 ? index : pendingSpaceStart;
-      continue;
-    }
-
-    if (pendingSpaceStart >= 0 && chars.isNotEmpty) {
-      chars.add(' ');
-      starts.add(pendingSpaceStart);
-    }
-    pendingSpaceStart = -1;
-
-    chars.add(char);
-    starts.add(index);
-  }
-
-  starts.add(value.length);
-  return _Normalized(text: chars.join(), starts: starts);
-}
-
-bool _isWhitespace(String char) =>
-    char == ' ' ||
-    char == '\t' ||
-    char == '\n' ||
-    char == '\r' ||
-    char == '\f' ||
-    char == '\u00A0';

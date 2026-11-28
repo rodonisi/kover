@@ -5,8 +5,8 @@ import 'package:kover/pages/reader/epub_reader/paginated_epub_page/measure/epub_
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/measure/epub_measurements_collector.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_settings.dart';
-import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/ensure_annotations_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/epub_page_preprocessor.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/inject_annotations_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/node_indexing_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/scroll_id_operation.dart';
 import 'package:kover/utils/constants/html_constants.dart';
@@ -32,13 +32,6 @@ const _settings = PaginatedEpubPageSettings(
 
 const _wrappingText =
     'First paragraph with enough words to wrap onto another line.';
-final _annotation = PaginatedEpubAnnotation(
-  id: 1,
-  xpath: '//div/p[1]',
-  endXpath: '//div/p[1]',
-  selectedText: 'ONE',
-  color: const Color(0xFFFF0000),
-);
 
 void main() {
   group('EpubMeasurementsCollector', () {
@@ -150,66 +143,6 @@ void main() {
         );
       });
 
-      testWidgets('annotations keep their color while measuring', (
-        tester,
-      ) async {
-        final result = await _measure(
-          tester,
-          _preprocess(
-            '<div><p><app-epub-highlight data-kover-annotation-id="1">'
-            'ONE</app-epub-highlight> TWO</p></div>',
-          ),
-          annotations: [_annotation],
-        );
-
-        final richText = tester.widget<RichText>(find.byType(RichText));
-        final highlighted = (richText.text as TextSpan).children!
-            .whereType<TextSpan>()
-            .firstWhere((span) => span.text == 'ONE');
-        expect(highlighted.style?.background?.color, _annotation.color);
-        expect(
-          result.measurements.units.whereType<EpubLineUnit>(),
-          hasLength(1),
-        );
-      });
-
-      testWidgets('generated inline highlights need no node index', (
-        tester,
-      ) async {
-        final annotation = _annotation.copyWith(
-          xpath: '//body/p[1]',
-          endXpath: '//body/p[1]',
-          selectedText: 'Hello world',
-        );
-        final html = EpubPagePreprocessor(
-          html: dom.DocumentFragment.html('<div><p>Hello world</p></div>'),
-          operations: [
-            NodeIndexingOperation(),
-            ScrollIdOperation(),
-            EnsureAnnotationsOperation(annotations: [annotation]),
-          ],
-        ).process();
-        final highlight = html.querySelector(
-          HtmlConstants.kavitaHighlightElementTag,
-        )!;
-
-        expect(
-          highlight.attributes.containsKey(HtmlConstants.nodeIndexAttribute),
-          isFalse,
-        );
-
-        final result = await _measure(tester, html, annotations: [annotation]);
-
-        expect(
-          result.measurements.units.whereType<EpubLineUnit>(),
-          hasLength(1),
-        );
-        expect(
-          result.measurements.units.single.nodeIndex,
-          _nodeIndex(html, 'p'),
-        );
-      });
-
       testWidgets('anchors and breaks still yield line units', (tester) async {
         final html = _preprocess(
           '<div>'
@@ -237,6 +170,67 @@ void main() {
           ]),
         );
       });
+    });
+
+    testWidgets('a cross-paragraph highlight preserves paragraph spacing', (
+      tester,
+    ) async {
+      final annotation = PaginatedEpubAnnotation(
+        id: 1,
+        xpath: '//body/p[1]',
+        endXpath: '//body/p[2]',
+        selectedText: 'First\n\nSecond',
+        color: const Color(0xFFFF0000),
+      );
+
+      Future<EpubMeasurements> measure(
+        double spacing, {
+        required bool highlighted,
+      }) async {
+        final root = EpubPagePreprocessor(
+          html: dom.DocumentFragment.html(
+            '<div><p>First</p><p>Second</p></div>',
+          ),
+          operations: [
+            NodeIndexingOperation(),
+            ScrollIdOperation(),
+            if (highlighted)
+              InjectAnnotationsOperation(annotations: [annotation]),
+          ],
+        ).process();
+        final result = await _measure(
+          tester,
+          root,
+          settings: _settings.copyWith(paragraphSpacing: spacing),
+          annotations: [if (highlighted) annotation],
+          additionalStyles: {
+            'p': {'margin-bottom': '${spacing}em'},
+          },
+        );
+        return result.measurements;
+      }
+
+      List<Object> geometry(EpubMeasurements measurements) => [
+        for (final unit in measurements.units)
+          (
+            unit.runtimeType,
+            unit.nodeIndex,
+            unit.top,
+            unit.bottom,
+            unit.topInset,
+            unit.bottomInset,
+          ),
+      ];
+
+      final compact = await measure(0, highlighted: false);
+      final compactHighlighted = await measure(0, highlighted: true);
+      final spaced = await measure(2, highlighted: false);
+      final spacedHighlighted = await measure(2, highlighted: true);
+      final compactAgain = await measure(0, highlighted: true);
+
+      expect(geometry(compactHighlighted), geometry(compact));
+      expect(geometry(spacedHighlighted), geometry(spaced));
+      expect(geometry(compactAgain), geometry(compact));
     });
 
     testWidgets('empty block yields a leaf unit', (tester) async {
@@ -290,6 +284,7 @@ Future<({EpubMeasurements measurements, Size viewport})> _measure(
   PaginatedEpubPageSettings settings = _settings,
   Size outerSize = const Size(320, 240),
   Iterable<PaginatedEpubAnnotation> annotations = const [],
+  Map<String, Map<String, String>> additionalStyles = const {},
 }) async {
   EpubMeasurements? measurements;
   Size? viewport;
@@ -304,7 +299,10 @@ Future<({EpubMeasurements measurements, Size viewport})> _measure(
             html: html,
             settings: settings,
             annotations: annotations.toList(growable: false),
-            cssEngine: CssEngine(root: html),
+            cssEngine: CssEngine(
+              root: html,
+              additionalStyles: additionalStyles,
+            ),
             constraints: BoxConstraints.tight(outerSize),
             onMeasured: (value, measuredViewport) {
               measurements = value;

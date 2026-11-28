@@ -5,7 +5,6 @@ import 'package:html/dom.dart' as dom;
 import 'package:kover/generated/l10n/app_localizations.dart';
 import 'package:kover/models/annotation_draft.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/css_engine.dart';
-import 'package:kover/pages/reader/epub_reader/paginated_epub_page/measure/epub_measurements_collector.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_controller.dart';
@@ -25,7 +24,7 @@ import 'paginated_epub_page_test.mocks.dart';
 
 const _html = '<p>Text</p>';
 const _highlightHtml =
-    '<p>Hello <app-epub-highlight data-kover-annotation-id="1">'
+    '<p>Hello <app-epub-highlight kover-annotation-id="1">'
     'world</app-epub-highlight></p>';
 const _paragraphsHtml =
     '<div><p>First paragraph.</p><p>Second paragraph.</p></div>';
@@ -139,25 +138,6 @@ void main() {
         ).called(1);
       });
 
-      testWidgets('forwards annotations to the measurement collector', (
-        tester,
-      ) async {
-        when(controller.root).thenReturn(_preprocess(_highlightHtml));
-        when(controller.status).thenReturn(.measuring);
-
-        await _pumpPage(
-          tester,
-          controller,
-          html: dom.DocumentFragment.html(_highlightHtml),
-          annotations: [_annotation],
-        );
-
-        final collector = tester.widget<EpubMeasurementsCollector>(
-          find.byType(EpubMeasurementsCollector, skipOffstage: false),
-        );
-        expect(collector.annotations, [_annotation]);
-      });
-
       testWidgets('remeasures when layout settings change', (tester) async {
         final html = dom.DocumentFragment.html(_html);
         await _pumpPage(tester, controller, html: html);
@@ -245,39 +225,6 @@ void main() {
         });
       }
 
-      for (final mode in EpubReaderMode.values) {
-        testWidgets('annotates a selection in ${mode.name} mode', (
-          tester,
-        ) async {
-          when(controller.getSubpage(0)).thenReturn(_subpage(_paragraphsHtml));
-          when(controller.canHighlight(any)).thenReturn(true);
-          final drafts = <AnnotationDraft>[];
-
-          await _pumpPage(
-            tester,
-            controller,
-            settings: _settings.copyWith(mode: mode),
-            draftSheetBuilder: (context, draft) {
-              drafts.add(draft);
-              return const Text('draft sheet');
-            },
-          );
-          await _selectAndOpenMenu(tester);
-          await tester.tap(find.text('Annotate'));
-          await tester.pumpAndSettle();
-
-          expect(drafts, const [
-            AnnotationDraft(
-              xPath: '//body/p[1]',
-              endingXPath: '//body/p[2]',
-              selectedText: 'paragraph.\n\nSecond',
-              context: 'Second paragraph.',
-            ),
-          ]);
-          expect(find.text('draft sheet'), findsOneWidget);
-        });
-      }
-
       group('with two subpages', () {
         final drafts = <AnnotationDraft>[];
 
@@ -323,6 +270,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(drafts, [firstSubpageDraft]);
+          expect(find.text('draft sheet'), findsOneWidget);
         });
 
         testWidgets('keeps a selection inside one column in spreads mode', (
@@ -457,6 +405,143 @@ void main() {
         expect(highlightColor(), updated.color);
       });
     });
+
+    testWidgets('adding a cross-paragraph annotation preserves spacing', (
+      tester,
+    ) async {
+      final controller = PaginatedEpubPageController();
+      final html = dom.DocumentFragment.html(
+        '<div>\n  <p>First paragraph.</p>\n  <p>Second paragraph.</p>\n</div>',
+      );
+      final annotation = PaginatedEpubAnnotation(
+        id: 1,
+        serverId: 7,
+        xpath: '//body/p[1]',
+        endXpath: '//body/p[2]',
+        selectedText: 'First paragraph.\n\nSecond paragraph.',
+        color: const Color(0xFFFF0000),
+      );
+
+      double paragraphGap() {
+        final first = _position(tester, 'First paragraph.', 0);
+        final second = _position(tester, 'Second paragraph.', 0);
+        return second.dy - first.dy;
+      }
+
+      Future<double> pump({
+        required double spacing,
+        required bool highlighted,
+      }) async {
+        await _pumpPage(
+          tester,
+          controller,
+          html: html,
+          settings: _settings.copyWith(paragraphSpacing: spacing),
+          annotations: [if (highlighted) annotation],
+        );
+        await tester.pumpAndSettle();
+        return paragraphGap();
+      }
+
+      final compact = await pump(spacing: 0, highlighted: false);
+      final compactHighlighted = await pump(spacing: 0, highlighted: true);
+      final spaced = await pump(spacing: 2, highlighted: false);
+      final spacedHighlighted = await pump(spacing: 2, highlighted: true);
+      final compactAgain = await pump(spacing: 0, highlighted: true);
+
+      expect(compactHighlighted, closeTo(compact, 0.01));
+      expect(spacedHighlighted, closeTo(spaced, 0.01));
+      expect(compactAgain, closeTo(compact, 0.01));
+    });
+
+    testWidgets('updates paragraph spacing when the setting changes', (
+      tester,
+    ) async {
+      final controller = PaginatedEpubPageController();
+      final html = dom.DocumentFragment.html(_paragraphsHtml);
+
+      double paragraphGap() {
+        final first = _position(tester, 'First paragraph.', 0);
+        final second = _position(tester, 'Second paragraph.', 0);
+        return second.dy - first.dy;
+      }
+
+      Future<double> pump(double spacing) async {
+        await _pumpPage(
+          tester,
+          controller,
+          html: html,
+          settings: _settings.copyWith(paragraphSpacing: spacing),
+        );
+        await tester.pumpAndSettle();
+        return paragraphGap();
+      }
+
+      final compact = await pump(0);
+      final spaced = await pump(2);
+      final compactAgain = await pump(0);
+
+      expect(spaced, greaterThan(compact));
+      expect(compactAgain, closeTo(compact, 0.01));
+    });
+
+    testWidgets('applies paragraph spacing to leaf div paragraphs', (
+      tester,
+    ) async {
+      final controller = PaginatedEpubPageController();
+      final html = dom.DocumentFragment.html(
+        '<div><div>First block.</div><div>Second block.</div></div>',
+      );
+
+      double blockGap() {
+        final first = _position(tester, 'First block.', 0);
+        final second = _position(tester, 'Second block.', 0);
+        return second.dy - first.dy;
+      }
+
+      Future<double> pump(double spacing) async {
+        await _pumpPage(
+          tester,
+          controller,
+          html: html,
+          settings: _settings.copyWith(paragraphSpacing: spacing),
+        );
+        await tester.pumpAndSettle();
+        return blockGap();
+      }
+
+      final compact = await pump(0);
+      final spaced = await pump(2);
+      final compactAgain = await pump(0);
+
+      expect(spaced, greaterThan(compact));
+      expect(compactAgain, closeTo(compact, 0.01));
+    });
+
+    testWidgets('applies text alignment to blocks other than paragraphs', (
+      tester,
+    ) async {
+      final controller = PaginatedEpubPageController();
+      final html = dom.DocumentFragment.html(
+        '<div><div>First block.</div><div>Second block.</div></div>',
+      );
+
+      await _pumpPage(
+        tester,
+        controller,
+        html: html,
+        settings: _settings.copyWith(textAlignment: .right),
+      );
+      await tester.pumpAndSettle();
+
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is RichText && widget.text.toPlainText() == 'First block.',
+        ),
+      );
+      expect(paragraph.textAlign, TextAlign.right);
+    });
   });
 }
 
@@ -465,6 +550,7 @@ Future<void> _pumpPage(
   PaginatedEpubPageController controller, {
   dom.DocumentFragment? html,
   String? resumeScrollId,
+  Size viewport = const Size(320, 240),
   PaginatedEpubPageSettings settings = _settings,
   Iterable<PaginatedEpubAnnotation> annotations = const [],
   Widget Function(BuildContext context, int annotationId)?
@@ -473,7 +559,6 @@ Future<void> _pumpPage(
   draftSheetBuilder,
   void Function(bool selected)? onSelectionChanged,
 }) async {
-  const viewport = Size(320, 240);
   final fragment = html ?? dom.DocumentFragment.html(_html);
 
   await tester.pumpWidget(
@@ -537,12 +622,15 @@ Future<void> _selectAndOpenMenu(
 Offset _position(WidgetTester tester, String text, int offset) {
   final paragraph = tester.renderObject<RenderParagraph>(
     find.byWidgetPredicate(
-      (widget) => widget is RichText && widget.text.toPlainText() == text,
+      (widget) =>
+          widget is RichText &&
+          widget.text.toPlainText().replaceAll('\uFFFC', '') == text,
     ),
   );
+  final start = paragraph.text.toPlainText().indexOf(text) + offset;
   final box = paragraph
       .getBoxesForSelection(
-        TextSelection(baseOffset: offset, extentOffset: offset + 1),
+        TextSelection(baseOffset: start, extentOffset: start + 1),
       )
       .first;
 

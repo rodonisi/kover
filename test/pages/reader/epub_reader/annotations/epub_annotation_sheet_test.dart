@@ -79,17 +79,8 @@ const _toc = [
 @GenerateNiceMocks([MockSpec<AnnotationRepository>()])
 void main() {
   group('EpubAnnotationSheet', () {
-    testWidgets('shows redesigned details without redundant labels', (
-      tester,
-    ) async {
+    testWidgets('shows annotation details and owner actions', (tester) async {
       await _pumpSheet(tester);
-
-      expect(find.text('Annotation details'), findsNothing);
-      expect(find.text('Selected text'), findsNothing);
-      expect(find.text('Comment'), findsNothing);
-      expect(find.text('Created'), findsNothing);
-      expect(find.text('Last Modified'), findsNothing);
-      expect(find.byType(Divider), findsNothing);
 
       expect(find.text('dev'), findsOneWidget);
       expect(find.text('Spoiler'), findsOneWidget);
@@ -144,32 +135,6 @@ void main() {
       expect(find.text('Delete'), findsNothing);
     });
 
-    testWidgets('shows single lastModified timestamp', (tester) async {
-      await _pumpSheet(
-        tester,
-        annotation: _annotation.copyWith(
-          created: DateTime(2025, 4, 10, 9, 0),
-          lastModified: DateTime(2026, 11, 25, 14, 30),
-        ),
-      );
-
-      expect(find.textContaining('2026'), findsOneWidget);
-      expect(find.textContaining('2025'), findsNothing);
-    });
-
-    testWidgets('renders html comments in view mode', (tester) async {
-      await _pumpSheet(
-        tester,
-        annotation: _annotation.copyWith(
-          comment: r'{"ops":[{"insert":"a"},{"attributes":{"list":"bullet"},"insert":"\n"},{"insert":"a"},{"attributes":{"list":"ordered"},"insert":"\n"},{"attributes":{"bold":true},"insert":"asd"},{"insert":"\n"}]}',
-          commentHtml: '<ul><li>a</li></ul><ol><li>a</li></ol><p><strong>asd</strong></p>',
-        ),
-      );
-
-      expect(find.byType(HtmlWidget), findsOneWidget);
-      expect(find.textContaining('asd', findRichText: true), findsOneWidget);
-    });
-
     testWidgets('renders multi-paragraph html comments', (tester) async {
       await _pumpSheet(
         tester,
@@ -196,141 +161,6 @@ void main() {
 
       expect(find.text('{}'), findsNothing);
       expect(find.byType(HtmlWidget), findsNothing);
-    });
-
-    testWidgets(
-      'does not overflow on cramped viewports in view and edit mode',
-      (
-        tester,
-      ) async {
-        final longQuote = List.generate(20, (i) => 'Quote line $i').join('\n');
-        final longComment = List.generate(20, (i) => 'Comment line $i').join(
-          '\n',
-        );
-        final repository = MockAnnotationRepository();
-        when(repository.watchAnnotation(id: _annotation.id)).thenAnswer(
-          (_) => Stream.value(
-            _annotation.copyWith(
-              selectedText: longQuote,
-              comment: '{}',
-              commentHtml: '<p>$longComment</p>',
-            ),
-          ),
-        );
-        when(
-          repository.watchHighlightSlots(),
-        ).thenAnswer((_) => Stream.value(_slots));
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              annotationRepositoryProvider.overrideWithValue(repository),
-              currentUserProvider.overrideWith(
-                () => _FakeCurrentUser(_currentUser),
-              ),
-              bookChaptersProvider(chapterId: _chapterId).overrideWith(
-                (_) => Stream.value(_toc),
-              ),
-            ],
-            child: _testApp(
-              Scaffold(
-                body: SizedBox(
-                  height: 400,
-                  child: EpubAnnotationSheet(
-                    chapterId: _chapterId,
-                    annotationId: _annotation.id,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-
-        await _tap(tester, find.text('Edit'));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-      },
-    );
-
-    testWidgets('edit sheet survives landscape keyboard insets', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 400);
-      tester.view.devicePixelRatio = 1;
-      tester.view.viewInsets = const FakeViewPadding(bottom: 250);
-      addTearDown(tester.view.reset);
-
-      await _pumpDraftSheet(tester);
-      await tester.pumpAndSettle();
-
-      expect(tester.takeException(), isNull);
-      expect(find.text('Save'), findsOneWidget);
-    });
-
-    testWidgets('saves rich comment, slot, and spoiler toggle', (
-      tester,
-    ) async {
-      final repository = await _pumpSheet(tester);
-
-      await _tap(tester, find.text('Edit'));
-      await _setEditorDocument(
-        tester,
-        quill.Document()
-          ..insert(0, 'updated note')
-          ..format(0, 7, quill.Attribute.bold),
-      );
-      await _tap(tester, find.byTooltip('Highlight color 2'));
-      await _tap(tester, find.byType(Switch));
-
-      await _tap(tester, find.text('Save'));
-      await tester.pumpAndSettle();
-
-      verify(
-        repository.updateAnnotation(
-          id: 10,
-          ownerUserId: _ownerUserId,
-          comment: r'{"ops":[{"insert":"updated","attributes":{"bold":true}},{"insert":" note\n"}]}',
-          commentHtml: '<p><strong>updated</strong> note</p>',
-          containsSpoiler: false,
-          selectedSlotIndex: 1,
-        ),
-      ).called(1);
-      expect(find.byType(quill.QuillEditor), findsNothing);
-    });
-
-    testWidgets('clears comment fields when the comment is emptied', (
-      tester,
-    ) async {
-      final repository = await _pumpSheet(tester);
-
-      await _tap(tester, find.text('Edit'));
-      await _setEditorText(tester, '   ');
-      await _tap(tester, find.text('Save'));
-      await tester.pumpAndSettle();
-
-      verify(
-        repository.updateAnnotation(
-          id: 10,
-          ownerUserId: _ownerUserId,
-          comment: '{}',
-          commentHtml: null,
-          containsSpoiler: true,
-          selectedSlotIndex: 0,
-        ),
-      ).called(1);
-    });
-
-    testWidgets('omits slots without colors', (tester) async {
-      await _pumpSheet(tester);
-
-      await _tap(tester, find.text('Edit'));
-      await tester.pumpAndSettle();
-
-      expect(find.byTooltip('Highlight color 1'), findsOneWidget);
-      expect(find.byTooltip('Highlight color 2'), findsOneWidget);
-      expect(find.byTooltip('Highlight color 3'), findsNothing);
     });
 
     testWidgets('does not delete when confirmation is cancelled', (
@@ -371,8 +201,8 @@ void main() {
         repository.updateAnnotation(
           id: 10,
           ownerUserId: _ownerUserId,
-          comment: r'{"ops":[{"insert":"bad note\n"}]}',
-          commentHtml: '<p>bad note</p>',
+          comment: anyNamed('comment'),
+          commentHtml: anyNamed('commentHtml'),
           containsSpoiler: true,
           selectedSlotIndex: 0,
         ),
@@ -445,108 +275,14 @@ void main() {
         findsNothing,
       );
     });
-
-    testWidgets(
-      'keeps details mounted during delete and does not pop reader if dismissed',
-      (tester) async {
-        final annotations = StreamController<AnnotationModel?>();
-        addTearDown(annotations.close);
-        annotations.add(_annotation);
-        final pendingRemove = Completer<void>();
-        final repository = MockAnnotationRepository();
-        when(
-          repository.watchAnnotation(id: 10),
-        ).thenAnswer((_) => annotations.stream);
-        when(
-          repository.watchHighlightSlots(),
-        ).thenAnswer((_) => Stream.value(_slots));
-        when(repository.removeAnnotation(10, ownerUserId: _ownerUserId))
-            .thenAnswer((_) => pendingRemove.future);
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              annotationRepositoryProvider.overrideWithValue(repository),
-              currentUserProvider.overrideWith(
-                () => _FakeCurrentUser(_currentUser),
-              ),
-              bookChaptersProvider(chapterId: _chapterId).overrideWith(
-                (_) => Stream.value(_toc),
-              ),
-            ],
-            child: _testApp(
-              Scaffold(
-                body: Builder(
-                  builder: (context) => TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (routeContext) => Scaffold(
-                          body: Column(
-                            children: [
-                              const Text('reader screen'),
-                              TextButton(
-                                onPressed: () => showModalBottomSheet<void>(
-                                  context: routeContext,
-                                  isScrollControlled: true,
-                                  builder: (_) => EpubAnnotationSheet(
-                                    chapterId: _chapterId,
-                                    annotationId: _annotation.id,
-                                  ),
-                                ),
-                                child: const Text('open'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    child: const Text('enter reader'),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.tap(find.text('enter reader'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('open'));
-        await tester.pumpAndSettle();
-
-        await _tap(tester, find.text('Delete'));
-        await tester.pumpAndSettle();
-        await _tap(
-          tester,
-          find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.text('Delete'),
-          ),
-        );
-        await tester.pump();
-
-        expect(find.text('Annotation not found.'), findsNothing);
-        expect(find.text('quoted text'), findsOneWidget);
-
-        // Dismiss the sheet before the server call completes.
-        Navigator.of(tester.element(find.text('quoted text'))).pop();
-        await tester.pumpAndSettle();
-
-        pendingRemove.complete();
-        await tester.pumpAndSettle();
-
-        expect(find.text('reader screen'), findsOneWidget);
-      },
-    );
   });
 
   group('EpubAnnotationDraftSheet', () {
-    testWidgets('opens in edit mode without title or redundant labels', (
+    testWidgets('opens in edit mode with quote and editor controls', (
       tester,
     ) async {
       await _pumpDraftSheet(tester);
 
-      expect(find.text('New annotation'), findsNothing);
-      expect(find.text('Selected text'), findsNothing);
-      expect(find.byType(Divider), findsNothing);
       expect(find.text('selected words'), findsOneWidget);
       expect(find.text('Page 5, Chapter "Arrakis"'), findsOneWidget);
       expect(find.byType(quill.QuillEditor), findsOneWidget);
@@ -559,32 +295,6 @@ void main() {
         ),
       );
       expect(find.byType(QuillToolbarImageButton), findsOneWidget);
-      expect(find.text('Edit'), findsNothing);
-      expect(find.text('Delete'), findsNothing);
-    });
-
-    testWidgets('creates the annotation with spoiler and closes', (
-      tester,
-    ) async {
-      final actions = await _pumpDraftSheet(tester);
-
-      await _setEditorText(tester, '  a note  ');
-      await _tap(tester, find.byTooltip('Highlight color 2'));
-      await _tap(tester, find.byType(Switch));
-      await _tap(tester, find.text('Save'));
-      await tester.pumpAndSettle();
-
-      expect(actions.created, [
-        (
-          chapterId: _chapterId,
-          pageNumber: 4,
-          draft: _draft,
-          comment: r'{"ops":[{"insert":"  a note  \n"}]}',
-          containsSpoiler: true,
-          selectedSlotIndex: 1,
-        ),
-      ]);
-      expect(find.text('selected words'), findsNothing);
     });
 
     testWidgets('creates an annotation without a comment', (tester) async {

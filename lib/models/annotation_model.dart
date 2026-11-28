@@ -1,6 +1,8 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:html/dom.dart';
 import 'package:kover/database/app_database.dart';
+import 'package:kover/models/highlight_slot_model.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/utils/extensions/document_fragment.dart';
 
 part 'annotation_model.freezed.dart';
@@ -52,5 +54,24 @@ class AnnotationModel({
     }
 
     return html;
+  }
+
+  /// Macps to the paginated EPUB render model.
+  ///
+  /// Returns `null` when the annotation's selected highlight slot has no color.
+  PaginatedEpubAnnotation? toPaginatedEpubAnnotation(
+    List<HighlightSlotModel> slots,
+  ) {
+    final color = slots.colorForSlot(selectedSlotIndex);
+    if (color == null) return null;
+
+    return PaginatedEpubAnnotation(
+      id: id,
+      serverId: serverId,
+      xpath: xPath,
+      endXpath: endingXPath,
+      selectedText: selectedText,
+      color: color,
+    );
   }
 }

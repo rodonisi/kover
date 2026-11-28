@@ -68,7 +68,7 @@ class PaginatedEpubPage extends HookWidget {
     };
 
     return {
-      'p': {
+      'p, div.${HtmlConstants.leafBlockClass}': {
         'margin-bottom': '${settings.paragraphSpacing}em',
         'text-align': settings.textAlignment.cssValue,
       },
@@ -169,6 +169,7 @@ class PaginatedEpubPage extends HookWidget {
         selection.hideToolbar(false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
+            behavior: .floating,
             content: Text(
               AppLocalizations.of(context).annotationSelectionUnsupported,
             ),

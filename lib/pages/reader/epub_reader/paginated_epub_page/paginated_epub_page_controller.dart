@@ -6,8 +6,9 @@ import 'package:kover/pages/reader/epub_reader/paginated_epub_page/measure/epub_
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_settings.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/pagination/epub_paginator.dart';
-import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/ensure_annotations_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/epub_page_preprocessor.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/inject_annotations_operation.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/leaf_block_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/node_indexing_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/remove_unknown_annotations_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/resume_highlight_operation.dart';
@@ -138,10 +139,6 @@ class PaginatedEpubPageController({
   }
 
   /// Rebuilds the page when the annotation set changes.
-  ///
-  /// The page keeps its current subpage and is measured again. Editing a
-  /// comment or a slot color does not move a highlight, but the rebuilt root
-  /// is the simplest way to keep the markup in sync.
   void updateAnnotations(List<PaginatedEpubAnnotation> annotations) {
     if (_sameAnnotations(_annotations, annotations)) return;
 
@@ -191,11 +188,12 @@ class PaginatedEpubPageController({
       operations: [
         NodeIndexingOperation(),
         ScrollIdOperation(),
+        LeafBlockOperation(),
         ResumeHighlightOperation(
           scrollId: settings.highlightResumePoint ? _initialXpath : null,
         ),
         RemoveUnknownAnnotationsOperation(annotations: annotations),
-        EnsureAnnotationsOperation(annotations: annotations),
+        InjectAnnotationsOperation(annotations: annotations),
       ],
     ).process();
   }

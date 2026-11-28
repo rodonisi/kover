@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
-import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/ensure_annotations_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/epub_page_preprocessor.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/inject_annotations_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/remove_unknown_annotations_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/scroll_id_operation.dart';
 import 'package:kover/utils/constants/html_constants.dart';
@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 const _color = Color(0xFFFF0000);
 
 void main() {
-  group('EnsureAnnotationsOperation', () {
+  group('InjectAnnotationsOperation', () {
     test('when annotation is missing, then injects a highlight', () {
       final root = _process(
         '<div><p>Hello world</p></div>',
@@ -35,8 +35,8 @@ void main() {
         '1',
       );
       expect(
-        highlight.attributes[HtmlConstants.kavitaAnnotationIdAttribute],
-        '7',
+        highlight.attributes['id'],
+        HtmlConstants.annotationHighlightId(7),
       );
       expect(root.querySelector('p')!.text, 'Hello world');
     });
@@ -61,16 +61,14 @@ void main() {
         '1',
       );
       expect(
-        highlight.attributes.containsKey(
-          HtmlConstants.kavitaAnnotationIdAttribute,
-        ),
+        highlight.attributes.containsKey('id'),
         isFalse,
       );
     });
 
     test('when server highlight exists, then tags it with the local id', () {
       final root = _process(
-        '<div><p>Hello <app-epub-highlight data-annotation-id="7">world</app-epub-highlight></p></div>',
+        '<div><p>Hello <app-epub-highlight id="epub-highlight-7">world</app-epub-highlight></p></div>',
         annotations: [
           _annotation(
             id: 1,
@@ -90,40 +88,6 @@ void main() {
         '1',
       );
     });
-
-    test(
-      'when server highlight uses canonical id, then pipeline adopts it',
-      () {
-        final annotation = _annotation(
-          id: 1,
-          serverId: 7,
-          xpath: '//body/p[1]',
-          selectedText: 'world',
-        );
-        final root = EpubPagePreprocessor(
-          html: dom.DocumentFragment.html(
-            '<div><p>Hello <app-epub-highlight id="epub-highlight-7">'
-            'world</app-epub-highlight></p></div>',
-          ),
-          operations: [
-            ScrollIdOperation(),
-            RemoveUnknownAnnotationsOperation(annotations: [annotation]),
-            EnsureAnnotationsOperation(annotations: [annotation]),
-          ],
-        ).process();
-
-        final highlights = root.querySelectorAll(
-          HtmlConstants.kavitaHighlightElementTag,
-        );
-        expect(highlights, hasLength(1));
-        expect(highlights.single.text, 'world');
-        expect(
-          highlights.single.attributes[HtmlConstants
-              .koverAnnotationIdAttribute],
-          '1',
-        );
-      },
-    );
 
     test('when text is split by an inline element, then preserves it', () {
       final root = _process(
@@ -191,11 +155,11 @@ void main() {
       expect(paragraphs[1].text, 'World');
       expect(
         paragraphs[0].innerHtml,
-        'Hel<app-epub-highlight data-kover-annotation-id="1">lo</app-epub-highlight>',
+        'Hel<app-epub-highlight kover-annotation-id="1">lo</app-epub-highlight>',
       );
       expect(
         paragraphs[1].innerHtml,
-        '<app-epub-highlight data-kover-annotation-id="1">Wor</app-epub-highlight>ld',
+        '<app-epub-highlight kover-annotation-id="1">Wor</app-epub-highlight>ld',
       );
     });
 
@@ -218,13 +182,13 @@ void main() {
 
       expect(
         root.querySelector('p')!.innerHtml,
-        'ab<app-epub-highlight data-kover-annotation-id="1">cdef</app-epub-highlight><app-epub-highlight data-kover-annotation-id="2">gh</app-epub-highlight>ij',
+        'ab<app-epub-highlight kover-annotation-id="1">cdef</app-epub-highlight><app-epub-highlight kover-annotation-id="2">gh</app-epub-highlight>ij',
       );
     });
 
     test('when selection overlaps an existing highlight, then skips it', () {
       final root = _process(
-        '<div><p>ab<app-epub-highlight data-annotation-id="7">cd</app-epub-highlight>ef</p></div>',
+        '<div><p>ab<app-epub-highlight id="epub-highlight-7">cd</app-epub-highlight>ef</p></div>',
         annotations: [
           _annotation(
             id: 1,
@@ -292,13 +256,13 @@ void main() {
         );
         final root = EpubPagePreprocessor(
           html: dom.DocumentFragment.html(
-            '<div><p>Hello <app-epub-highlight data-annotation-id="99">'
+            '<div><p>Hello <app-epub-highlight id="epub-highlight-99">'
             '<em>world</em></app-epub-highlight>!</p></div>',
           ),
           operations: [
             ScrollIdOperation(),
             RemoveUnknownAnnotationsOperation(annotations: [annotation]),
-            EnsureAnnotationsOperation(annotations: [annotation]),
+            InjectAnnotationsOperation(annotations: [annotation]),
           ],
         ).process();
 
@@ -352,7 +316,7 @@ dom.DocumentFragment _process(
     html: dom.DocumentFragment.html(html),
     operations: [
       ScrollIdOperation(),
-      EnsureAnnotationsOperation(annotations: annotations),
+      InjectAnnotationsOperation(annotations: annotations),
     ],
   ).process();
 }

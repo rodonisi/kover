@@ -204,8 +204,16 @@ EpubMeasurements _collectMeasurements(RenderEpubMeasureAnchor anchor) {
   collectBlocks(anchor);
 
   void walk(RenderObject node) {
-    // Text probes are emitted by their owning block below.
-    if (node is RenderEpubTextProbe) return;
+    if (node is RenderEpubTextProbe) {
+      units.addAll(
+        _collectTextUnits(
+          probe: node,
+          origin: anchor,
+          blockElements: blockElements,
+        ),
+      );
+      return;
+    }
 
     if (node is RenderEpubLeafProbe) {
       final unit = _leafUnit(
@@ -217,32 +225,15 @@ EpubMeasurements _collectMeasurements(RenderEpubMeasureAnchor anchor) {
       return;
     }
 
-    if (node is RenderEpubBlockProbe) {
-      final textProbes = _collectOwnTextProbes(node);
-
-      if (textProbes.isNotEmpty) {
-        units.addAll(
-          _collectTextUnits(
-            probes: textProbes,
-            origin: anchor,
-            blockElements: blockElements,
-          ),
-        );
-      } else if (!_hasProbeDescendant(node)) {
-        // A block without any probe below it cannot be split (image, rule,
-        // empty block...).
-        final unit = _leafUnit(
-          nodeIndex: node.nodeIndex,
-          box: node,
-          origin: anchor,
-        );
-        if (unit != null) units.add(unit);
-        return;
-      }
-
-      // Wrapper blocks have no text probes of their own; keep walking so the
-      // paragraph blocks inside them are harvested too.
-      node.visitChildren(walk);
+    if (node is RenderEpubBlockProbe && !_hasProbeDescendant(node)) {
+      // A block without any probe below it cannot be split (image, rule,
+      // empty block...).
+      final unit = _leafUnit(
+        nodeIndex: node.nodeIndex,
+        box: node,
+        origin: anchor,
+      );
+      if (unit != null) units.add(unit);
       return;
     }
 
@@ -252,23 +243,6 @@ EpubMeasurements _collectMeasurements(RenderEpubMeasureAnchor anchor) {
   walk(anchor);
 
   return EpubMeasurements(units: units, contentSize: anchor.size);
-}
-
-List<RenderEpubTextProbe> _collectOwnTextProbes(RenderObject block) {
-  final probes = <RenderEpubTextProbe>[];
-
-  void walk(RenderObject node) {
-    if (node is RenderEpubBlockProbe || node is RenderEpubLeafProbe) return;
-    if (node is RenderEpubTextProbe) {
-      probes.add(node);
-      return;
-    }
-    node.visitChildren(walk);
-  }
-
-  block.visitChildren(walk);
-
-  return probes;
 }
 
 bool _hasProbeDescendant(RenderObject node) {
@@ -288,106 +262,103 @@ bool _hasProbeDescendant(RenderObject node) {
 }
 
 List<EpubMeasureUnit> _collectTextUnits({
-  required List<RenderEpubTextProbe> probes,
+  required RenderEpubTextProbe probe,
   required RenderBox origin,
   required Set<dom.Element> blockElements,
 }) {
   final units = <EpubMeasureUnit>[];
+  if (!probe.attached || !probe.hasSize) return units;
 
-  for (final probe in probes) {
-    if (!probe.attached || !probe.hasSize) continue;
+  final paragraphs = <RenderParagraph>[];
+  void findParagraphs(RenderObject node) {
+    if (node is RenderParagraph) {
+      paragraphs.add(node);
+      return;
+    }
+    node.visitChildren(findParagraphs);
+  }
 
-    final paragraphs = <RenderParagraph>[];
-    void findParagraphs(RenderObject node) {
-      if (node is RenderParagraph) {
-        paragraphs.add(node);
-        return;
-      }
-      node.visitChildren(findParagraphs);
+  probe.visitChildren(findParagraphs);
+
+  for (final paragraph in paragraphs) {
+    if (!paragraph.attached || !paragraph.hasSize) continue;
+
+    final plainText = paragraph.text.toPlainText();
+    if (plainText.isEmpty) continue;
+
+    EpubTextIndex index;
+    try {
+      index = EpubTextIndex.build(
+        block: probe.element,
+        blockElements: blockElements,
+        whitespace: probe.whitespace,
+        plainText: plainText,
+      );
+    } on EpubTextIndexMismatch catch (_) {
+      // List markers and partial inline content do not map to the block's
+      // DOM text; keep them as one unsplittable unit instead of dropping
+      // the measurement.
+      final fallback = _textLeafUnit(
+        probe: probe,
+        box: paragraph,
+        origin: origin,
+      );
+      if (fallback != null) units.add(fallback);
+      continue;
     }
 
-    probe.visitChildren(findParagraphs);
+    final paragraphOrigin = paragraph.localToGlobal(
+      Offset.zero,
+      ancestor: origin,
+    );
 
-    for (final paragraph in paragraphs) {
-      if (!paragraph.attached || !paragraph.hasSize) continue;
+    final lines = _lineBoxes(paragraph, plainText);
+    final padding = _paddingInsets(paragraph, origin);
+    final firstLineTop = lines.first.top;
+    final trailingBottom = paragraph.size.height > lines.last.bottom
+        ? paragraph.size.height - lines.last.bottom
+        : 0.0;
+    var emitted = 0;
 
-      final plainText = paragraph.text.toPlainText();
-      if (plainText.isEmpty) continue;
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      final startOffset = _lineStartOffset(paragraph, line);
+      final position = index.positionAt(startOffset);
+      if (position == null) continue;
 
-      EpubTextIndex index;
-      try {
-        index = EpubTextIndex.build(
-          block: probe.element,
-          blockElements: blockElements,
-          whitespace: probe.whitespace,
-          plainText: plainText,
-        );
-      } on EpubTextIndexMismatch catch (_) {
-        // List markers and partial inline content do not map to the block's
-        // DOM text; keep them as one unsplittable unit instead of dropping
-        // the measurement.
-        final fallback = _textLeafUnit(
-          probe: probe,
-          box: paragraph,
-          origin: origin,
-        );
-        if (fallback != null) units.add(fallback);
-        continue;
-      }
+      final isLast = i == lines.length - 1;
+      final bottom = isLast
+          ? paragraphOrigin.dy +
+                (line.bottom > paragraph.size.height
+                    ? line.bottom
+                    : paragraph.size.height)
+          : paragraphOrigin.dy + line.bottom;
 
-      final paragraphOrigin = paragraph.localToGlobal(
-        Offset.zero,
-        ancestor: origin,
-      );
-
-      final lines = _lineBoxes(paragraph, plainText);
-      final padding = _paddingInsets(paragraph, origin);
-      final firstLineTop = lines.first.top;
-      final trailingBottom = paragraph.size.height > lines.last.bottom
-          ? paragraph.size.height - lines.last.bottom
-          : 0.0;
-      var emitted = 0;
-
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        final startOffset = _lineStartOffset(paragraph, line);
-        final position = index.positionAt(startOffset);
-        if (position == null) continue;
-
-        final isLast = i == lines.length - 1;
-        final bottom = isLast
-            ? paragraphOrigin.dy +
-                  (line.bottom > paragraph.size.height
-                      ? line.bottom
-                      : paragraph.size.height)
-            : paragraphOrigin.dy + line.bottom;
-
-        units.add(
-          EpubLineUnit(
-            start: EpubPosition(
-              blockNodeIndex: probe.nodeIndex,
-              childPath: _childPathOf(probe.element, position.node),
-              offset: position.offset,
-              afterNode: position.afterNode,
-            ),
-            nodeIndex: probe.nodeIndex,
-            top: paragraphOrigin.dy + line.top,
-            bottom: bottom,
-            topInset: padding.top + firstLineTop,
-            bottomInset: padding.bottom + (isLast ? 0.0 : trailingBottom),
+      units.add(
+        EpubLineUnit(
+          start: EpubPosition(
+            blockNodeIndex: probe.nodeIndex,
+            childPath: _childPathOf(probe.element, position.node),
+            offset: position.offset,
+            afterNode: position.afterNode,
           ),
-        );
-        emitted++;
-      }
+          nodeIndex: probe.nodeIndex,
+          top: paragraphOrigin.dy + line.top,
+          bottom: bottom,
+          topInset: padding.top + firstLineTop,
+          bottomInset: padding.bottom + (isLast ? 0.0 : trailingBottom),
+        ),
+      );
+      emitted++;
+    }
 
-      if (emitted == 0) {
-        final fallback = _textLeafUnit(
-          probe: probe,
-          box: paragraph,
-          origin: origin,
-        );
-        if (fallback != null) units.add(fallback);
-      }
+    if (emitted == 0) {
+      final fallback = _textLeafUnit(
+        probe: probe,
+        box: paragraph,
+        origin: origin,
+      );
+      if (fallback != null) units.add(fallback);
     }
   }
 

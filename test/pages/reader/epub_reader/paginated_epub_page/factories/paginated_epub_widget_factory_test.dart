@@ -134,7 +134,7 @@ void main() {
     testWidgets('renders the configured highlight color', (tester) async {
       await _pumpHtml(
         tester,
-        '<p>Hello <app-epub-highlight data-kover-annotation-id="1" '
+        '<p>Hello <app-epub-highlight kover-annotation-id="1" '
         'style="background-color: blue">world</app-epub-highlight></p>',
         const Size(300, 600),
         annotations: [_annotation],
@@ -150,7 +150,7 @@ void main() {
     testWidgets('leaves unknown annotation ids untouched', (tester) async {
       await _pumpHtml(
         tester,
-        '<p>Hello <app-epub-highlight data-kover-annotation-id="99">'
+        '<p>Hello <app-epub-highlight kover-annotation-id="99">'
         'world</app-epub-highlight></p>',
         const Size(300, 600),
         annotations: [_annotation],
@@ -167,7 +167,7 @@ void main() {
       final tapped = <PaginatedEpubAnnotation>[];
       await _pumpHtml(
         tester,
-        '<p>Hello <app-epub-highlight data-kover-annotation-id="1">'
+        '<p>Hello <app-epub-highlight kover-annotation-id="1">'
         'world</app-epub-highlight></p>',
         const Size(300, 600),
         annotations: [_annotation],
@@ -185,7 +185,7 @@ void main() {
       final tappedAnchors = <EpubAnchorTarget>[];
       await _pumpHtml(
         tester,
-        '<p>Hello <app-epub-highlight data-kover-annotation-id="1">'
+        '<p>Hello <app-epub-highlight kover-annotation-id="1">'
         '<a href="#note">world</a></app-epub-highlight></p>',
         const Size(300, 600),
         annotations: [_annotation],
@@ -207,7 +207,7 @@ void main() {
       final tappedAnchors = <EpubAnchorTarget>[];
       await _pumpHtml(
         tester,
-        '<p><a href="#note"><app-epub-highlight data-kover-annotation-id="1">'
+        '<p><a href="#note"><app-epub-highlight kover-annotation-id="1">'
         'world</app-epub-highlight></a></p>',
         const Size(300, 600),
         annotations: [_annotation],
@@ -222,19 +222,36 @@ void main() {
       expect(tappedAnchors.single.part, 'note');
     });
 
-    testWidgets('marks block highlights as overlay-safe hit regions', (
+    testWidgets('renders block highlights as overlay-safe hit regions', (
       tester,
     ) async {
       await _pumpHtml(
         tester,
-        '<app-epub-highlight data-kover-annotation-id="1" '
-        'style="display: block"><p>world</p></app-epub-highlight>',
+        '<app-epub-highlight kover-annotation-id="1" '
+        'style="display: block; background-color: blue">'
+        '<p>world</p></app-epub-highlight>',
         const Size(300, 600),
         annotations: [_annotation],
         onAnnotationTap: (_) {},
       );
 
       expect(find.byType(LinkHitRegion), findsOneWidget);
+      expect(
+        tester
+            .widgetList<Container>(
+              find.descendant(
+                of: find.byType(HtmlWidget),
+                matching: find.byType(Container),
+              ),
+            )
+            .any(
+              (container) => switch (container.decoration) {
+                BoxDecoration(color: final color) => color == _annotationColor,
+                _ => false,
+              },
+            ),
+        isTrue,
+      );
     });
   });
 

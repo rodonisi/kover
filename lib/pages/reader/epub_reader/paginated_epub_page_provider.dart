@@ -1,7 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
-import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation_mapper.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_settings.dart';
 import 'package:kover/riverpod/managers/font_manager.dart';
 import 'package:kover/riverpod/providers/annotations.dart';
@@ -74,14 +73,16 @@ Future<PaginatedEpubPageModel> paginatedEpubPage(
 
   final scrollId = page == reader.initialPage ? reader.bookScrollId : null;
 
+  final epubAnnotations = annotations
+      .where((annotation) => annotation.pageNumber == page)
+      .map((annotation) => annotation.toPaginatedEpubAnnotation(slots))
+      .whereType<PaginatedEpubAnnotation>()
+      .toList();
+
   return PaginatedEpubPageModel(
     html: content.root,
     resumeScrollId: scrollId,
-    annotations: [
-      for (final annotation in annotations)
-        if (annotation.pageNumber == page)
-          ?toPaginatedEpubAnnotation(annotation, slots),
-    ],
+    annotations: epubAnnotations,
     settings: PaginatedEpubPageSettings(
       horizontalMarginSize: settings.horizontalMarginSize,
       verticalMarginSize: settings.verticalMarginSize,

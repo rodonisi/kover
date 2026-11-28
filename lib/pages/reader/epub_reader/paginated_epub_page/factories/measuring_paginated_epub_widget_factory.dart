@@ -88,7 +88,9 @@ class MeasuringPaginatedEpubWidgetFactory({
     final child = super.buildText(tree, resolved, text);
     final nodeIndex = _nodeIndex(tree.element);
 
-    if (child == null || nodeIndex == null) return child;
+    // Bare WidgetSpans (such as empty inline anchors between blocks under a
+    // non-start text-align) are not text runs and must not probe their wrapper.
+    if (child == null || nodeIndex == null || text is WidgetSpan) return child;
 
     return EpubTextProbe(
       nodeIndex: nodeIndex,

@@ -10,19 +10,6 @@ const _color = Color(0xFFFF0000);
 
 void main() {
   group('RemoveUnknownAnnotationsOperation', () {
-    test('when server id is known, then keeps the highlight', () {
-      final root = _process(
-        '<div><p>a<app-epub-highlight data-annotation-id="7">b</app-epub-highlight>c</p></div>',
-        annotations: [_annotation(serverId: 7)],
-      );
-
-      final highlight = root.querySelector(
-        HtmlConstants.kavitaHighlightElementTag,
-      );
-      expect(highlight, isNotNull);
-      expect(highlight!.text, 'b');
-    });
-
     test('when canonical highlight id is known, then keeps the highlight', () {
       final root = _process(
         '<div><p>a<app-epub-highlight id="epub-highlight-7">b'
@@ -51,23 +38,9 @@ void main() {
       expect(root.querySelector('p')!.text, 'abc');
     });
 
-    test('when server id is unknown, then unwraps the highlight', () {
-      final root = _process(
-        '<div><p>a<app-epub-highlight data-annotation-id="7">b</app-epub-highlight>c</p></div>',
-        annotations: [_annotation(serverId: 8)],
-      );
-
-      expect(
-        root.querySelector(HtmlConstants.kavitaHighlightElementTag),
-        isNull,
-      );
-      expect(root.querySelector('p')!.text, 'abc');
-      expect(root.querySelector('p')!.innerHtml, 'abc');
-    });
-
     test('when local annotation has no server id, then removes the tag', () {
       final root = _process(
-        '<div><p><app-epub-highlight data-annotation-id="7">b</app-epub-highlight></p></div>',
+        '<div><p><app-epub-highlight id="epub-highlight-7">b</app-epub-highlight></p></div>',
         annotations: [_annotation()],
       );
 
@@ -76,18 +49,6 @@ void main() {
         isNull,
       );
       expect(root.querySelector('p')!.text, 'b');
-    });
-
-    test('when tag has no server id, then removes the tag', () {
-      final root = _process(
-        '<div><p><app-epub-highlight>b</app-epub-highlight></p></div>',
-        annotations: [_annotation(serverId: 7)],
-      );
-
-      expect(
-        root.querySelector(HtmlConstants.kavitaHighlightElementTag),
-        isNull,
-      );
     });
   });
 }

@@ -10,7 +10,6 @@ import 'package:kover/pages/reader/epub_reader/paginated_epub_page/epub_anchor_t
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/selection/epub_selection_registry.dart';
 import 'package:kover/utils/constants/html_constants.dart';
-import 'package:kover/utils/extensions/color.dart';
 import 'package:kover/widgets/util/link_hit_region.dart';
 
 /// A [WidgetFactory] that adjusts rendering for paginated EPUB content.
@@ -48,12 +47,21 @@ class PaginatedEpubWidgetFactory({
     onRenderInline: _applyAnnotationColor,
     priority: _annotationPriority,
     onRenderBlock: (tree, placeholder) {
+      final annotation = _annotationFor(tree.element);
       final recognizer = tree.getNonInherited<GestureRecognizer>();
-      if (recognizer == null) return placeholder;
+      if (annotation == null && recognizer == null) return placeholder;
 
       return placeholder.wrapWith((context, child) {
-        if (child == widget0) return null;
-        return buildGestureDetector(tree, child, recognizer);
+        var built = child;
+        if (annotation != null) {
+          built =
+              super.buildDecoration(tree, built, color: annotation.color) ??
+              built;
+        }
+        if (recognizer == null || built == widget0) return built;
+
+        final detector = super.buildGestureDetector(tree, built, recognizer);
+        return detector == null ? built : LinkHitRegion(child: detector);
       });
     },
   );
@@ -73,16 +81,6 @@ class PaginatedEpubWidgetFactory({
     BuildTree tree, {
     GestureTapCallback? onTap,
   }) {
-    if (onAnnotationTap case final onAnnotationTap?) {
-      final annotation = _annotationFor(tree.element);
-      if (annotation != null) {
-        return super.buildGestureRecognizer(
-          tree,
-          onTap: () => onAnnotationTap(annotation),
-        );
-      }
-    }
-
     if (onAnchorTap != null) {
       final target = EpubAnchorTarget.fromElement(tree.element);
       if (target != null) {
@@ -103,36 +101,13 @@ class PaginatedEpubWidgetFactory({
     GestureRecognizer recognizer,
   ) {
     final built = super.buildGestureDetector(tree, child, recognizer);
-    if (built == null) return built;
-
-    final isAnnotation =
-        onAnnotationTap != null && _annotationFor(tree.element) != null;
-    final isAnchor =
-        onAnchorTap != null &&
-        EpubAnchorTarget.fromElement(tree.element) != null;
-    if (!isAnnotation && !isAnchor) return built;
+    if (built == null ||
+        onAnchorTap == null ||
+        EpubAnchorTarget.fromElement(tree.element) == null) {
+      return built;
+    }
 
     return LinkHitRegion(child: built);
-  }
-
-  @override
-  Widget? buildDecoration(
-    BuildTree tree,
-    Widget child, {
-    BoxBorder? border,
-    BorderRadius? borderRadius,
-    Color? color,
-    DecorationImage? image,
-  }) {
-    final annotation = _annotationFor(tree.element);
-    return super.buildDecoration(
-      tree,
-      child,
-      border: border,
-      borderRadius: borderRadius,
-      color: annotation?.color ?? color,
-      image: image,
-    );
   }
 
   @override
@@ -217,13 +192,6 @@ class PaginatedEpubWidgetFactory({
       );
     }
 
-    if (element.localName == HtmlConstants.kavitaHighlightElementTag) {
-      final annotation = _annotationFor(element);
-      if (annotation != null) {
-        styles['background-color'] = annotation.color.toCssRgba();
-      }
-    }
-
     if (element.localName != 'img') return styles;
 
     if (viewport.height.isFinite) {
@@ -242,13 +210,17 @@ class PaginatedEpubWidgetFactory({
 
   BuildTree _applyAnnotation(BuildTree tree) {
     final annotation = _annotationFor(tree.element);
+    final onAnnotationTap = this.onAnnotationTap;
     if (annotation == null ||
         onAnnotationTap == null ||
         _insideLink(tree.element)) {
       return tree;
     }
 
-    final recognizer = buildGestureRecognizer(tree);
+    final recognizer = super.buildGestureRecognizer(
+      tree,
+      onTap: () => onAnnotationTap(annotation),
+    );
     if (recognizer == null) return tree;
 
     return tree

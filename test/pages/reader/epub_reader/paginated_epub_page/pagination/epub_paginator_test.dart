@@ -4,6 +4,7 @@ import 'package:kover/pages/reader/epub_reader/paginated_epub_page/measure/epub_
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/measure/epub_position.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/pagination/epub_paginator.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/epub_page_preprocessor.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/leaf_block_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/node_indexing_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/scroll_id_operation.dart';
 import 'package:kover/utils/constants/html_constants.dart';
@@ -214,6 +215,28 @@ void main() {
       expect(last, isNot(contains('Before')));
     });
 
+    group('subpageForElementId', () {
+      test('returns null for an element without a node index', () {
+        final paginator = _paginator(
+          '<div><p>Text</p>'
+          '<app-epub-highlight id="epub-highlight-7">Text</app-epub-highlight>'
+          '</div>',
+        );
+        final highlight = paginator.root.querySelector('#epub-highlight-7')!
+          ..attributes.remove(HtmlConstants.nodeIndexAttribute);
+
+        paginator.paginate([
+          _line(nodeIndex: _nodeIndexOf(paginator.root, 'p'), bottom: 10),
+        ], 100);
+
+        expect(
+          highlight.attributes.containsKey(HtmlConstants.nodeIndexAttribute),
+          isFalse,
+        );
+        expect(paginator.subpageForElementId('epub-highlight-7'), isNull);
+      });
+    });
+
     group('scrollIdForSubpage', () {
       test('reports the first paragraph of every subpage', () {
         final paginator = _paginator('<div><p>First</p><p>Second</p></div>');
@@ -265,7 +288,7 @@ void main() {
         expect(paginator.scrollIdForSubpage(0), '//body/p[1]');
       });
 
-      test('reports the image of a subpage without text', () {
+      test('returns null for a subpage without leaf text blocks', () {
         final paginator = _paginator(
           '<div><p>Before</p><img src="image.png"></div>',
         );
@@ -284,7 +307,7 @@ void main() {
           ),
         ], 15);
 
-        expect(paginator.scrollIdForSubpage(1), '//body/img[1]');
+        expect(paginator.scrollIdForSubpage(1), isNull);
       });
 
       test('reports the paragraph a subpage continues', () {
@@ -322,7 +345,11 @@ void main() {
 EpubPaginator _paginator(String html) {
   final root = EpubPagePreprocessor(
     html: dom.DocumentFragment.html(html),
-    operations: [NodeIndexingOperation(), ScrollIdOperation()],
+    operations: [
+      NodeIndexingOperation(),
+      ScrollIdOperation(),
+      LeafBlockOperation(),
+    ],
   ).process();
   return EpubPaginator(root: root);
 }
