@@ -1014,5 +1014,134 @@
     "removeBookmark": "Lesezeichen löschen",
     "@removeBookmark": {
         "description": "Tooltip for removing a bookmark"
+    },
+    "syncingAnnotations": "Synchronisiere Anmerkungen",
+    "@syncingAnnotations": {
+        "description": "Label for the syncing annotations phase"
+    },
+    "horizontalMargins": "Horizontale Ränder",
+    "@horizontalMargins": {
+        "description": "Label for the left and right margins setting in the EPUB reader"
+    },
+    "verticalMargins": "Vertikale Ränder",
+    "@verticalMargins": {
+        "description": "Label for the top and bottom margins setting in the EPUB reader"
+    },
+    "immersiveMode": "Immersiver Modus",
+    "@immersiveMode": {
+        "description": "Label for the immersive mode reader setting"
+    },
+    "refreshingChapterProgress": "Aktualisiere Lesefortschritt für Kapitel {chapterId}",
+    "@refreshingChapterProgress": {
+        "description": "Label for the syncing chapter progress phase with the chapter ID",
+        "placeholders": {
+            "chapterId": {
+                "description": "The ID of the chapter which reading progress is being refreshed",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "refreshingChapterAnnotations": "Aktualisiere Anmerkungen für Kapitel {chapterId}",
+    "@refreshingChapterAnnotations": {
+        "description": "Label for the syncing chapter annotations phase with the chapter ID",
+        "placeholders": {
+            "chapterId": {
+                "description": "The ID of the chapter which annotations are being refreshed",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "annotationNotFound": "Anmerkung nicht gefunden.",
+    "@annotationNotFound": {
+        "description": "Message shown when an opened annotation no longer exists"
+    },
+    "comment": "Kommentar",
+    "@comment": {
+        "description": "Hint text for an annotation comment input"
+    },
+    "highlightColor": "Textmarkerfarbe",
+    "@highlightColor": {
+        "description": "Label for selecting an annotation highlight color"
+    },
+    "spoiler": "Spoiler",
+    "@spoiler": {
+        "description": "Badge and toggle label for annotations marked as spoilers"
+    },
+    "annotationPageLocation": "Seite {page}",
+    "@annotationPageLocation": {
+        "description": "Attribution showing the page number of an annotation when no chapter title is available",
+        "placeholders": {
+            "page": {
+                "description": "The 1-based page number of the annotation",
+                "type": "int",
+                "example": "17"
+            }
+        }
+    },
+    "annotationPageChapterLocation": "Seite {page}, Kapitel \"{chapter}\"",
+    "@annotationPageChapterLocation": {
+        "description": "Attribution showing the page number and chapter title of an annotation",
+        "placeholders": {
+            "page": {
+                "description": "The 1-based page number of the annotation",
+                "type": "int",
+                "example": "17"
+            },
+            "chapter": {
+                "description": "The title of the chapter containing the annotation",
+                "type": "String",
+                "example": "Chapter 1"
+            }
+        }
+    },
+    "edit": "Bearbeiten",
+    "@edit": {
+        "description": "Label for the button that edits an annotation"
+    },
+    "delete": "Löschen",
+    "@delete": {
+        "description": "Label for the button that deletes an annotation"
+    },
+    "deleteAnnotationDialogTitle": "Anmerkung löschen?",
+    "@deleteAnnotationDialogTitle": {
+        "description": "Title for the annotation deletion confirmation dialog"
+    },
+    "deleteAnnotationDialogContent": "Die Anmerkung wird lokal und, sobald möglich, auch vom Server gelöscht. Dies kann nicht rückgängig gemacht werden.",
+    "@deleteAnnotationDialogContent": {
+        "description": "Warning shown before deleting an annotation"
+    },
+    "annotationSaveFailed": "Anmerkung konnte nicht gespeichert werden.",
+    "@annotationSaveFailed": {
+        "description": "Error shown when an annotation edit cannot be saved"
+    },
+    "annotationImageInsertFailed": "Bild konnte nicht eingefügt werden.",
+    "@annotationImageInsertFailed": {
+        "description": "Error shown when an image cannot be added to an annotation"
+    },
+    "annotationImageLoadFailed": "Bild konnte nicht geladen werden.",
+    "@annotationImageLoadFailed": {
+        "description": "Accessibility label shown when an annotation image cannot be loaded"
+    },
+    "annotationDeleteFailed": "Anmerkung konnte nicht gelöscht werden.",
+    "@annotationDeleteFailed": {
+        "description": "Error shown when an annotation cannot be deleted"
+    },
+    "annotate": "Anmerken",
+    "@annotate": {
+        "description": "Label for the text selection menu entry that creates an annotation from the selected text"
+    },
+    "annotationSelectionUnsupported": "Diese Auswahl kann nicht angemerkt werden.",
+    "@annotationSelectionUnsupported": {
+        "description": "Error shown when the selected text cannot be turned into an annotation"
+    },
+    "invalidCredentialsDescription": "Der Server hat den API-Schlüssel abgelehnt. Überprüfe deinen API-Schlüssel in den Einstellungen.",
+    "@invalidCredentialsDescription": {
+        "description": "Instructions shown when the server rejected the API key"
+    },
+    "defaultZoom": "Standardzoom",
+    "@defaultZoom": {
+        "description": "Label for the PDF reader setting that sets the zoom applied on each page turn, relative to fitting the page"
     }
 }
