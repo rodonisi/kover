@@ -19,6 +19,7 @@ sealed class CommonReaderSettingsState with _$CommonReaderSettingsState {
     @Default(OrientationLock.none) OrientationLock orientationLock,
     @Default(true) bool showProgressBar,
     @Default(true) bool navigationGersturesEnabled,
+    @Default(true) bool immersiveModeEnabled,
   }) = _CommonReaderSettingsState;
 
   factory CommonReaderSettingsState.fromJson(Map<String, dynamic> json) =>
@@ -110,6 +111,21 @@ class CommonReaderSettings extends _$CommonReaderSettings {
 
     log.info(
       'set navigation gestures enabled',
+      attributes: {
+        'value': value,
+        'series_format': await _seriesFormat(),
+      },
+    );
+  }
+
+  Future<void> setImmersiveModeEnabled(bool value) async {
+    final current = await future;
+    state = AsyncData(
+      current.copyWith(immersiveModeEnabled: value),
+    );
+
+    log.info(
+      'set immersive mode enabled',
       attributes: {
         'value': value,
         'series_format': await _seriesFormat(),
