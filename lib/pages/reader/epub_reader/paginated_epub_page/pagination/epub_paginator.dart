@@ -11,7 +11,9 @@ import 'package:kover/utils/logging.dart';
 class EpubPaginator({required final dom.DocumentFragment root}) {
   final List<EpubSubpage> _subpages = [];
   final Map<int, String> _subpageHtml = {};
-  final Map<int, String?> _subpageScrollId = {};
+
+  /// The node index of the leaf block that marks the position of each subpage.
+  final List<int?> _positionNodeIndexes = [];
   final Map<int, int> _nodeIndexSubpage = {};
 
   int get subpageCount => _subpages.length;
@@ -23,7 +25,7 @@ class EpubPaginator({required final dom.DocumentFragment root}) {
   ) {
     _subpages.clear();
     _subpageHtml.clear();
-    _subpageScrollId.clear();
+    _positionNodeIndexes.clear();
     _nodeIndexSubpage.clear();
 
     if (units.isEmpty || pageHeight <= 0) {
@@ -60,6 +62,7 @@ class EpubPaginator({required final dom.DocumentFragment root}) {
           startsMidBlock: startsMidBlock,
         ),
       );
+      _positionNodeIndexes.add(_positionNodeIndex(units, cursor, last));
 
       final subpageIndex = _subpages.length - 1;
       for (var i = cursor; i <= last; i++) {
@@ -100,21 +103,35 @@ class EpubPaginator({required final dom.DocumentFragment root}) {
     return _nodeIndexSubpage[nodeIndex];
   }
 
-  /// Returns the scroll id of the first paragraph on [index], if any.
+  /// Returns the scroll id that marks the reading position of [index].
+  ///
+  /// This is the first leaf text block on the subpage, or `null` when none
+  /// exists.
   String? scrollIdForSubpage(int index) {
     if (index < 0 || index >= subpageCount) return null;
-    if (_subpageScrollId.containsKey(index)) return _subpageScrollId[index];
 
-    final fragment = dom.DocumentFragment.html(getSubpage(index));
-    String? scrollId;
-    for (final paragraph in fragment.querySelectorAll('p')) {
-      if (!paragraph.hasText) continue;
-      scrollId = paragraph.attributes[HtmlConstants.scrollIdAttribute];
-      break;
+    final nodeIndex = _positionNodeIndexes[index];
+    if (nodeIndex == null) return null;
+
+    final block = _blockAt(root, nodeIndex);
+    return block?.attributes[HtmlConstants.scrollIdAttribute];
+  }
+
+  /// The node index of the first leaf text block in `units[first..last]`.
+  int? _positionNodeIndex(List<EpubMeasureUnit> units, int first, int last) {
+    for (var index = first; index <= last; index++) {
+      final nodeIndex = units[index].nodeIndex;
+      final block = _blockAt(root, nodeIndex);
+      if (block == null) continue;
+      if (!block.classes.contains(HtmlConstants.leafBlockClass)) continue;
+      if (block.attributes[HtmlConstants.scrollIdAttribute] == '//body') {
+        continue;
+      }
+
+      return nodeIndex;
     }
 
-    _subpageScrollId[index] = scrollId;
-    return scrollId;
+    return null;
   }
 
   /// Clears serialized subpage HTML while keeping the pagination geometry.
@@ -140,10 +157,8 @@ class EpubPaginator({required final dom.DocumentFragment root}) {
     return subpage;
   }
 
-  int _nodeIndex(dom.Element element) {
-    final index = element.attributes[HtmlConstants.nodeIndexAttribute] ?? '';
-    return int.parse(index);
-  }
+  int? _nodeIndex(dom.Element element) =>
+      int.tryParse(element.attributes[HtmlConstants.nodeIndexAttribute] ?? '');
 
   dom.DocumentFragment _splitSubpage(EpubSubpage page) {
     final subpage = root.clone(true);
@@ -206,7 +221,7 @@ class EpubPaginator({required final dom.DocumentFragment root}) {
     // Trimming can leave empty paragraph shells whose margins would still
     // contribute vertical space to the rendered page.
     subpage
-        .querySelectorAll('p')
+        .querySelectorAll('p, div.${HtmlConstants.leafBlockClass}')
         .where((element) => !element.hasVisibleNodes)
         .toList()
         .forEach((element) => element.remove());
