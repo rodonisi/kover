@@ -31,6 +31,11 @@ class NumericOption extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final state = useState(value);
+    useEffect(() {
+      state.value = value;
+      return null;
+    }, [value]);
+
     return OptionContainer(
       title: title,
       description: description,
