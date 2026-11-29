@@ -37,6 +37,7 @@ sealed class KoverIcons {
 
   // Reader interaction
   static const IconData navigationGestures = LucideIcons.pointer;
+  static const IconData immersiveMode = LucideIcons.maximize;
   static const IconData horizontalPan = LucideIcons.lockKeyhole;
   static const IconData zoomIn = LucideIcons.zoomIn;
   static const IconData zoomOut = LucideIcons.zoomOut;

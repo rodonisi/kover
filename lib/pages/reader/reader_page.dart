@@ -145,16 +145,21 @@ class _ReaderSystemChrome extends HookConsumerWidget {
 
             useEffect(() {
               SystemChrome.setPreferredOrientations(orientations);
-              SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+              SystemChrome.setEnabledSystemUIMode(
+                data.immersiveModeEnabled ? .immersiveSticky : .manual,
+                overlays: data.immersiveModeEnabled
+                    ? []
+                    : SystemUiOverlay.values,
+              );
               return null;
-            }, [data.orientationLock]);
+            }, [data.orientationLock, data.immersiveModeEnabled]);
 
             // On dispose only
             useEffect(() {
               return () {
                 SystemChrome.setPreferredOrientations([]);
                 SystemChrome.setEnabledSystemUIMode(
-                  SystemUiMode.manual,
+                  .manual,
                   overlays: SystemUiOverlay.values,
                 );
               };

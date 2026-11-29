@@ -11,6 +11,7 @@ import 'package:kover/utils/safe_platform.dart';
 import 'package:kover/widgets/settings/boolean_option.dart';
 import 'package:kover/widgets/settings/choice_option.dart';
 import 'package:kover/widgets/settings/numeric_option.dart';
+import 'package:kover/widgets/settings/reader/immersive_mode_option.dart';
 import 'package:kover/widgets/settings/reader/navigation_gestures_option.dart';
 import 'package:kover/widgets/settings/reader/orientation_option.dart';
 import 'package:kover/widgets/settings/reader/progress_bar_option.dart';
@@ -205,8 +206,10 @@ class EpubReaderSettingsBottomSheet extends ConsumerWidget {
                           ),
                         ],
                       ),
-                      if (SafePlatform.isMobile)
+                      if (SafePlatform.isMobile) ...[
                         OrientationOption(seriesId: seriesId),
+                        ImmersiveModeOption(seriesId: seriesId),
+                      ],
                       if (settings.mode == .vertical)
                         BooleanOption(
                           title: l.expandToEdges,

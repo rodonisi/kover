@@ -717,6 +717,10 @@
     "@showProgressBar": {
         "description": "Label for the show progress bar setting"
     },
+    "immersiveMode": "Immersive Mode",
+    "@immersiveMode": {
+        "description": "Label for the immersive mode reader setting"
+    },
     "setDefaults": "Set Defaults",
     "@setDefaults": {
         "description": "Label for the set defaults button"
