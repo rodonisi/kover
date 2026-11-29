@@ -3,9 +3,12 @@ import 'package:html/dom.dart' as dom;
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/css_engine.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/measure/epub_measure_unit.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/measure/epub_measurements_collector.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_settings.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/epub_page_preprocessor.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/inject_annotations_operation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/node_indexing_operation.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/scroll_id_operation.dart';
 import 'package:kover/utils/constants/html_constants.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -169,6 +172,67 @@ void main() {
       });
     });
 
+    testWidgets('a cross-paragraph highlight preserves paragraph spacing', (
+      tester,
+    ) async {
+      final annotation = PaginatedEpubAnnotation(
+        id: 1,
+        xpath: '//body/p[1]',
+        endXpath: '//body/p[2]',
+        selectedText: 'First\n\nSecond',
+        color: const Color(0xFFFF0000),
+      );
+
+      Future<EpubMeasurements> measure(
+        double spacing, {
+        required bool highlighted,
+      }) async {
+        final root = EpubPagePreprocessor(
+          html: dom.DocumentFragment.html(
+            '<div><p>First</p><p>Second</p></div>',
+          ),
+          operations: [
+            NodeIndexingOperation(),
+            ScrollIdOperation(),
+            if (highlighted)
+              InjectAnnotationsOperation(annotations: [annotation]),
+          ],
+        ).process();
+        final result = await _measure(
+          tester,
+          root,
+          settings: _settings.copyWith(paragraphSpacing: spacing),
+          annotations: [if (highlighted) annotation],
+          additionalStyles: {
+            'p': {'margin-bottom': '${spacing}em'},
+          },
+        );
+        return result.measurements;
+      }
+
+      List<Object> geometry(EpubMeasurements measurements) => [
+        for (final unit in measurements.units)
+          (
+            unit.runtimeType,
+            unit.nodeIndex,
+            unit.top,
+            unit.bottom,
+            unit.topInset,
+            unit.bottomInset,
+          ),
+      ];
+
+      final compact = await measure(0, highlighted: false);
+      final compactHighlighted = await measure(0, highlighted: true);
+      final spaced = await measure(2, highlighted: false);
+      final spacedHighlighted = await measure(2, highlighted: true);
+      final compactAgain = await measure(0, highlighted: true);
+
+      expect(geometry(compactHighlighted), geometry(compact));
+      expect(geometry(spacedHighlighted), geometry(spaced));
+      expect(geometry(compactAgain), geometry(compact));
+    });
+
     testWidgets('empty block yields a leaf unit', (tester) async {
       final html = _preprocess(
         '<div><p>Before.</p><div class="empty"></div><p>After.</p></div>',
@@ -219,6 +283,8 @@ Future<({EpubMeasurements measurements, Size viewport})> _measure(
   dom.DocumentFragment html, {
   PaginatedEpubPageSettings settings = _settings,
   Size outerSize = const Size(320, 240),
+  Iterable<PaginatedEpubAnnotation> annotations = const [],
+  Map<String, Map<String, String>> additionalStyles = const {},
 }) async {
   EpubMeasurements? measurements;
   Size? viewport;
@@ -232,7 +298,11 @@ Future<({EpubMeasurements measurements, Size viewport})> _measure(
           child: EpubMeasurementsCollector(
             html: html,
             settings: settings,
-            cssEngine: CssEngine(root: html),
+            annotations: annotations.toList(growable: false),
+            cssEngine: CssEngine(
+              root: html,
+              additionalStyles: additionalStyles,
+            ),
             constraints: BoxConstraints.tight(outerSize),
             onMeasured: (value, measuredViewport) {
               measurements = value;
