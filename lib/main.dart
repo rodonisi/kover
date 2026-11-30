@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/generated/l10n/app_localizations.dart';
 import 'package:kover/riverpod/providers/local_log.dart';
+import 'package:kover/riverpod/providers/package_info.dart';
 import 'package:kover/riverpod/providers/router.dart';
 import 'package:kover/riverpod/providers/settings/general_settings.dart';
+import 'package:kover/riverpod/providers/settings/oneoffs.dart';
 import 'package:kover/riverpod/providers/theme.dart';
 import 'package:kover/riverpod/repository/sentry_repository.dart';
 import 'package:kover/sync/background.dart';
@@ -138,6 +142,16 @@ class EagerProviders extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(sentryRepositoryProvider);
     ref.watch(localLogProvider);
+    ref.listen(packageInfoProvider, (_, next) {
+      next.whenData((data) {
+        ref
+            .read(oneOffsProvider.notifier)
+            .setLastAppVersion(
+              version: data.version,
+              buildNumber: data.buildNumber,
+            );
+      });
+    });
 
     return child;
   }
