@@ -1041,5 +1041,107 @@
     "defaultZoom": "기본 줌",
     "@defaultZoom": {
         "description": "Label for the PDF reader setting that sets the zoom applied on each page turn, relative to fitting the page"
+    },
+    "syncingAnnotations": "주석 동기화 중",
+    "@syncingAnnotations": {
+        "description": "Label for the syncing annotations phase"
+    },
+    "immersiveMode": "전체 화면 모드",
+    "@immersiveMode": {
+        "description": "Label for the immersive mode reader setting"
+    },
+    "refreshingChapterAnnotations": "{chapterId} 챕터 주석 새로고침 중",
+    "@refreshingChapterAnnotations": {
+        "description": "Label for the syncing chapter annotations phase with the chapter ID",
+        "placeholders": {
+            "chapterId": {
+                "description": "The ID of the chapter which annotations are being refreshed",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "annotationNotFound": "주석을 찾을 수 없습니다.",
+    "@annotationNotFound": {
+        "description": "Message shown when an opened annotation no longer exists"
+    },
+    "comment": "메모",
+    "@comment": {
+        "description": "Hint text for an annotation comment input"
+    },
+    "highlightColor": "하이라이트 색상",
+    "@highlightColor": {
+        "description": "Label for selecting an annotation highlight color"
+    },
+    "spoiler": "스포일러",
+    "@spoiler": {
+        "description": "Badge and toggle label for annotations marked as spoilers"
+    },
+    "annotationPageLocation": "{page} 페이지",
+    "@annotationPageLocation": {
+        "description": "Attribution showing the page number of an annotation when no chapter title is available",
+        "placeholders": {
+            "page": {
+                "description": "The 1-based page number of the annotation",
+                "type": "int",
+                "example": "17"
+            }
+        }
+    },
+    "annotationPageChapterLocation": "\"{chapter}\", {page} 페이지",
+    "@annotationPageChapterLocation": {
+        "description": "Attribution showing the page number and chapter title of an annotation",
+        "placeholders": {
+            "page": {
+                "description": "The 1-based page number of the annotation",
+                "type": "int",
+                "example": "17"
+            },
+            "chapter": {
+                "description": "The title of the chapter containing the annotation",
+                "type": "String",
+                "example": "Chapter 1"
+            }
+        }
+    },
+    "edit": "편집",
+    "@edit": {
+        "description": "Label for the button that edits an annotation"
+    },
+    "delete": "삭제",
+    "@delete": {
+        "description": "Label for the button that deletes an annotation"
+    },
+    "deleteAnnotationDialogTitle": "주석을 삭제하시겠습니까?",
+    "@deleteAnnotationDialogTitle": {
+        "description": "Title for the annotation deletion confirmation dialog"
+    },
+    "deleteAnnotationDialogContent": "주석이 기기에서 삭제되며, 동기화되면 서버에서도 삭제됩니다. 이 동작은 되돌릴 수 없습니다.",
+    "@deleteAnnotationDialogContent": {
+        "description": "Warning shown before deleting an annotation"
+    },
+    "annotationSaveFailed": "주석을 저장하지 못했습니다.",
+    "@annotationSaveFailed": {
+        "description": "Error shown when an annotation edit cannot be saved"
+    },
+    "annotationImageInsertFailed": "이미지를 삽입하지 못했습니다.",
+    "@annotationImageInsertFailed": {
+        "description": "Error shown when an image cannot be added to an annotation"
+    },
+    "annotationImageLoadFailed": "이미지를 불러오지 못했습니다.",
+    "@annotationImageLoadFailed": {
+        "description": "Accessibility label shown when an annotation image cannot be loaded"
+    },
+    "annotationDeleteFailed": "주석을 삭제하지 못했습니다.",
+    "@annotationDeleteFailed": {
+        "description": "Error shown when an annotation cannot be deleted"
+    },
+    "annotate": "주석 달기",
+    "@annotate": {
+        "description": "Label for the text selection menu entry that creates an annotation from the selected text"
+    },
+    "annotationSelectionUnsupported": "이 선택 영역에는 주석을 달 수 없습니다.",
+    "@annotationSelectionUnsupported": {
+        "description": "Error shown when the selected text cannot be turned into an annotation"
     }
 }
