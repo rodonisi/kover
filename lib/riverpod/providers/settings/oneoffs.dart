@@ -14,6 +14,8 @@ sealed class OneOffsState with _$OneOffsState {
 
   const factory OneOffsState({
     @Default(false) bool monitoringOptOutPopupShown,
+    @Default(null) String? lastAppVersion,
+    @Default(null) String? lastBuildNumber,
   }) = _OneOffsState;
 
   factory OneOffsState.fromJson(Map<String, Object?> json) =>
@@ -36,5 +38,30 @@ class OneOffs extends _$OneOffs {
     final current = await future;
     state = AsyncData(current.copyWith(monitoringOptOutPopupShown: true));
     log.info('set monitoring opt-out popup shown');
+  }
+
+  Future<void> setLastAppVersion({
+    required String version,
+    required String buildNumber,
+  }) async {
+    final keepAlive = ref.keepAlive();
+    try {
+      final current = await future;
+
+      if (current.lastAppVersion == version &&
+          current.lastBuildNumber == buildNumber) {
+        return;
+      }
+
+      state = .data(
+        current.copyWith(lastAppVersion: version, lastBuildNumber: buildNumber),
+      );
+      log.info(
+        'set last app version',
+        attributes: {'version': version, 'build_number': buildNumber},
+      );
+    } finally {
+      keepAlive.close();
+    }
   }
 }
