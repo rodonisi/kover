@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:kover/models/chapter_model.dart';
 import 'package:kover/models/progress_model.dart';
+import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
 import 'package:kover/riverpod/providers/connectivity.dart';
+import 'package:kover/riverpod/providers/settings/download_settings.dart';
 import 'package:kover/riverpod/repository/download_repository.dart';
 import 'package:kover/riverpod/repository/reader_repository.dart';
+import 'package:kover/utils/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'reader.g.dart';
@@ -174,11 +179,26 @@ class MarkSeriesRead extends _$MarkSeriesRead {
   void build({required int seriesId}) {}
 
   Future<void> markRead() async {
+    // Read before any await: the provider can be disposed while it loads.
     final repo = ref.read(readerRepositoryProvider);
     final syncManager = ref.read(syncManagerProvider.notifier);
+    final downloadManager = ref.read(downloadManagerProvider.notifier);
+    final settings = await ref.read(downloadSettingsProvider.future);
 
     await repo.markSeriesRead(seriesId);
     syncManager.syncProgress();
+
+    if (settings.removeDownloadedOnRead) {
+      unawaited(
+        downloadManager.deleteSeries(seriesId).onError((e, stacktrace) {
+          log.error(
+            'Failed to delete series $seriesId after marking as read',
+            error: e,
+            stacktrace: stacktrace,
+          );
+        }),
+      );
+    }
   }
 
   Future<void> markUnread() async {
@@ -196,10 +216,16 @@ class MarkVolumeRead extends _$MarkVolumeRead {
   void build({required int volumeId}) {}
 
   Future<void> markRead() async {
+    // Read before any await: the provider can be disposed while it loads.
     final repo = ref.read(readerRepositoryProvider);
     final syncManager = ref.read(syncManagerProvider.notifier);
+    final downloadManager = ref.read(downloadManagerProvider.notifier);
+    final settings = await ref.read(downloadSettingsProvider.future);
 
     await repo.markVolumeRead(volumeId);
+    if (settings.removeDownloadedOnRead) {
+      await downloadManager.deleteVolume(volumeId);
+    }
     syncManager.syncProgress();
   }
 
@@ -218,10 +244,16 @@ class MarkChapterRead extends _$MarkChapterRead {
   void build({required int chapterId}) {}
 
   Future<void> markRead() async {
+    // Read before any await: the provider can be disposed while it loads.
     final repo = ref.read(readerRepositoryProvider);
     final syncManager = ref.read(syncManagerProvider.notifier);
+    final downloadManager = ref.read(downloadManagerProvider.notifier);
+    final settings = await ref.read(downloadSettingsProvider.future);
 
     await repo.markChapterRead(chapterId);
+    if (settings.removeDownloadedOnRead) {
+      await downloadManager.deleteChapter(chapterId);
+    }
     syncManager.syncProgress();
   }
 

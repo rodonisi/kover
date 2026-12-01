@@ -114,6 +114,11 @@ class const SeriesRepository({
     return _client.getSeriesChapterIds(seriesId: seriesId);
   }
 
+  /// Ids of locally known chapters in [seriesId] that are not fully read.
+  Future<List<int>> unreadChapterIds({required int seriesId}) {
+    return _db.readerDao.unreadChapterIds(seriesId: seriesId);
+  }
+
   Stream<SeriesModel> watchSeriesForChapter(int chapterId) {
     return _db.seriesDao
         .watchSeriesForChapter(chapterId)

@@ -8,6 +8,7 @@ import 'package:kover/utils/constants/layout_constants.dart';
 import 'package:kover/utils/safe_platform.dart';
 import 'package:kover/widgets/settings/boolean_option.dart';
 import 'package:kover/widgets/settings/numeric_option.dart';
+import 'package:kover/widgets/settings/select_option.dart';
 import 'package:kover/widgets/util/async_value.dart';
 
 class DataManagementSettings extends ConsumerWidget {
@@ -43,6 +44,47 @@ class DataManagementSettings extends ConsumerWidget {
                   await ref
                       .read(downloadSettingsProvider.notifier)
                       .setDownloadCovers(value);
+                },
+              ),
+              SelectOption<AutoDownloadMode>(
+                title: l.autoDownloadOnOpen,
+                description: l.autoDownloadOnOpenDescription,
+                icon: KoverIcons.download,
+                value: data.autoDownloadOnOpen,
+                options: [
+                  SelectOptionEntry(
+                    value: .none,
+                    label: l.autoDownloadOff,
+                  ),
+                  SelectOptionEntry(
+                    value: .chapter,
+                    label: l.autoDownloadChapter,
+                  ),
+                  SelectOptionEntry(
+                    value: .series,
+                    label: l.autoDownloadSeries,
+                  ),
+                  SelectOptionEntry(
+                    value: .unread,
+                    label: l.autoDownloadSeriesUnreadOnly,
+                  ),
+                ],
+                onChanged: (value) async {
+                  if (value == null) return;
+                  await ref
+                      .read(downloadSettingsProvider.notifier)
+                      .setAutoDownloadOnOpen(value);
+                },
+              ),
+              BooleanOption(
+                title: l.removeDownloadedOnRead,
+                description: l.removeDownloadedOnReadDescription,
+                icon: KoverIcons.trash,
+                value: data.removeDownloadedOnRead,
+                onChanged: (value) async {
+                  await ref
+                      .read(downloadSettingsProvider.notifier)
+                      .setRemoveDownloadedOnRead(value);
                 },
               ),
               NumericOption(

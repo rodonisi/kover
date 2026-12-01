@@ -144,6 +144,38 @@
     "@downloadAllCoversDescription": {
         "description": "Description for the download all covers option"
     },
+    "autoDownloadOnOpen": "Auto Download",
+    "@autoDownloadOnOpen": {
+        "description": "Label for the auto download on reader open setting"
+    },
+    "autoDownloadOnOpenDescription": "Start downloading when a chapter is opened in the reader.",
+    "@autoDownloadOnOpenDescription": {
+        "description": "Description for the auto download on reader open setting"
+    },
+    "autoDownloadOff": "Off",
+    "@autoDownloadOff": {
+        "description": "Auto download disabled option"
+    },
+    "autoDownloadChapter": "Current chapter",
+    "@autoDownloadChapter": {
+        "description": "Auto download the current chapter option"
+    },
+    "autoDownloadSeries": "Full series",
+    "@autoDownloadSeries": {
+        "description": "Auto download the full series option"
+    },
+    "autoDownloadSeriesUnreadOnly": "Unread only",
+    "@autoDownloadSeriesUnreadOnly": {
+        "description": "Auto download only unread chapters of the series option"
+    },
+    "removeDownloadedOnRead": "Remove When Read",
+    "@removeDownloadedOnRead": {
+        "description": "Label for removing downloads when a chapter is marked read"
+    },
+    "removeDownloadedOnReadDescription": "Remove downloaded chapters when marked as read.",
+    "@removeDownloadedOnReadDescription": {
+        "description": "Description for removing downloads when a chapter is marked read"
+    },
     "maxConcurrentDownloads": "Max Concurrent Downloads",
     "@maxConcurrentDownloads": {
         "description": "Label for the max concurrent downloads setting"
