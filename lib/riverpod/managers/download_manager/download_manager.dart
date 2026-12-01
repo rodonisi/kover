@@ -85,9 +85,9 @@ class DownloadManager extends _$DownloadManager {
   }
 
   Future<void> enqueueVolume(int volumeId) async {
-    final current = await future;
     final repository = ref.read(volumesRepositoryProvider);
     final ids = await repository.fetchChapterIds(volumeId: volumeId);
+    final current = await future;
 
     state = AsyncData(
       current.copyWith(
@@ -103,10 +103,15 @@ class DownloadManager extends _$DownloadManager {
     );
   }
 
-  Future<void> enqueueSeries(int seriesId) async {
-    final current = await future;
+  Future<void> enqueueSeries(
+    int seriesId, {
+    bool unreadOnly = false,
+  }) async {
     final repository = ref.read(seriesRepositoryProvider);
-    final ids = await repository.fetchChapterIds(seriesId: seriesId);
+    final ids = unreadOnly
+        ? await repository.unreadChapterIds(seriesId: seriesId)
+        : await repository.fetchChapterIds(seriesId: seriesId);
+    final current = await future;
 
     state = AsyncData(
       current.copyWith(
@@ -118,6 +123,7 @@ class DownloadManager extends _$DownloadManager {
       attributes: {
         'series_id': seriesId,
         'chapter_count': ids.length,
+        'unread_only': unreadOnly,
       },
     );
   }
@@ -149,9 +155,14 @@ class DownloadManager extends _$DownloadManager {
   }
 
   Future<void> deleteChapter(int chapterId) async {
+    await cancel(chapterId);
     await ref
         .read(downloadRepositoryProvider)
         .deleteChapter(chapterId: chapterId);
+    log.info(
+      'deleted downloaded chapter',
+      attributes: {'chapter_id': chapterId},
+    );
   }
 
   Future<void> deleteVolume(int volumeId) async {

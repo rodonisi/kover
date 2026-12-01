@@ -194,6 +194,25 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
     )..where((row) => row.chapterId.equals(chapterId))).getSingleOrNull();
   }
 
+  /// Get ids of chapters in [seriesId] that are not fully read.
+  Future<List<int>> unreadChapterIds({required int seriesId}) async {
+    final query = selectOnly(chapters)
+      ..addColumns([chapters.id])
+      ..join([
+        leftOuterJoin(
+          readingProgress,
+          readingProgress.chapterId.equalsExp(chapters.id),
+        ),
+      ])
+      ..where(
+        chapters.seriesId.equals(seriesId) &
+            (readingProgress.chapterId.isNull() |
+                readingProgress.pagesRead.isSmallerThan(chapters.pages)),
+      );
+
+    return query.map((row) => row.read(chapters.id)!).get();
+  }
+
   /// Get all dirty progress entries
   Future<List<ReadingProgressData>> getDirtyProgress() async {
     return await managers.readingProgress.filter((f) => f.dirty(true)).get();

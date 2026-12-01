@@ -6,7 +6,9 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:kover/models/chapter_model.dart';
 import 'package:kover/models/progress_model.dart';
 import 'package:kover/models/series_model.dart';
+import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
+import 'package:kover/riverpod/providers/settings/download_settings.dart';
 import 'package:kover/riverpod/repository/chapters_repository.dart';
 import 'package:kover/riverpod/repository/reader_repository.dart';
 import 'package:kover/riverpod/repository/series_repository.dart';
@@ -93,12 +95,39 @@ class Reader extends _$Reader {
     final progressFuture = ref.read(
       readerProgressProvider(seriesId: seriesId, chapterId: chapterId).future,
     );
+    final autoDownloadFuture = ref.read(
+      downloadSettingsProvider.selectAsync(
+        (settings) => settings.autoDownloadOnOpen,
+      ),
+    );
 
     final series = await seriesFuture;
     final chapter = await chapterFuture;
     final progress = await progressFuture;
+    final autoDownload = await autoDownloadFuture;
 
     final initialPage = progress?.pageNum ?? 0;
+
+    final manager = ref.read(downloadManagerProvider.notifier);
+    unawaited(
+      (switch (autoDownload) {
+        .chapter => manager.enqueue(chapter.id),
+        .series => manager.enqueueSeries(series.id),
+        .unread => manager.enqueueSeries(series.id, unreadOnly: true),
+        .none => null,
+      })?.onError((error, stacktrace) {
+        log.error(
+          'Failed to enqueue download for chapter',
+          error: error,
+          stacktrace: stacktrace,
+          attributes: {
+            'chapter_id': chapter.id,
+            'series_id': series.id,
+            'mode': autoDownload.name,
+          },
+        );
+      }),
+    );
 
     return ReaderState(
       libraryId: series.libraryId,
@@ -173,9 +202,17 @@ class Reader extends _$Reader {
     if (state.isLoading) return;
     final current = await future;
 
-    await ref
-        .read(readerRepositoryProvider)
-        .markChapterRead(current.chapter.id);
+    if (!ref.mounted) return;
+    // Read before any await: the provider can be disposed while it loads.
+    final repo = ref.read(readerRepositoryProvider);
+    final downloadManager = ref.read(downloadManagerProvider.notifier);
+    final settings = await ref.read(downloadSettingsProvider.future);
+
+    await repo.markChapterRead(current.chapter.id);
+
+    if (settings.removeDownloadedOnRead) {
+      await downloadManager.deleteChapter(current.chapter.id);
+    }
 
     log.debug(
       'marked chapter as read',

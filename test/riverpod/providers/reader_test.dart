@@ -4,7 +4,9 @@ import 'package:kover/models/chapter_model.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:kover/models/progress_model.dart';
 import 'package:kover/models/series_model.dart';
+import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
 import 'package:kover/riverpod/providers/reader/reader.dart';
+import 'package:kover/riverpod/providers/settings/download_settings.dart';
 import 'package:kover/riverpod/repository/reader_repository.dart';
 import 'package:mockito/mockito.dart';
 
@@ -38,6 +40,20 @@ class _FakeReaderRepository extends Mock implements ReaderRepository {
   }
 }
 
+class _FakeDownloadManager extends DownloadManager {
+  @override
+  Future<DownloadManagerState> build() async {
+    return const DownloadManagerState();
+  }
+}
+
+class _FakeDownloadSettings extends DownloadSettings {
+  @override
+  Future<DownloadSettingsState> build() async {
+    return const DownloadSettingsState();
+  }
+}
+
 void main() {
   test('persists progress for the page it is called with', () async {
     final repository = _FakeReaderRepository();
@@ -56,6 +72,8 @@ void main() {
           chapterId: 2,
         ).overrideWith((ref) async => null),
         readerRepositoryProvider.overrideWithValue(repository),
+        downloadManagerProvider.overrideWith(_FakeDownloadManager.new),
+        downloadSettingsProvider.overrideWith(_FakeDownloadSettings.new),
       ],
     );
     addTearDown(container.dispose);
