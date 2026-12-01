@@ -117,7 +117,7 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Download build
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: ${{ env.RELEASE_NAME }}
           path: build/windows/x64/runner/Release
