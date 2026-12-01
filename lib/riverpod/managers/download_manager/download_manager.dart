@@ -235,10 +235,15 @@ class DownloadManager extends _$DownloadManager {
   Future<void> _startDownload(int chapterId, DownloadWorker worker) async {
     final requestId = _nextRequestId++;
 
+    final download = worker.downloadChapter(
+      requestId: requestId,
+      chapterId: chapterId,
+    );
     final task = CancelableOperation.fromFuture(
-      worker.downloadChapter(requestId: requestId, chapterId: chapterId),
+      download,
       onCancel: () {
         worker.cancel(requestId);
+        return download.onError((_, _) {});
       },
     );
 
@@ -276,14 +281,16 @@ class DownloadManager extends _$DownloadManager {
   }
 
   Future<void> _clearIds(List<int> chapterIds) async {
-    final current = await future;
     final active = _activeTasks.keys
         .where((k) => chapterIds.contains(k))
         .toList();
+
     for (final k in active) {
       await _activeTasks[k]!.cancel();
       _activeTasks.remove(k);
     }
+
+    final current = await future;
     final newQueue = Set<int>.from(current.downloadQueue)
       ..removeAll(chapterIds);
     state = AsyncData(current.copyWith(downloadQueue: newQueue));
