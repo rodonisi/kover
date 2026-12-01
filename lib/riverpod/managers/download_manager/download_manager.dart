@@ -52,6 +52,7 @@ Future<DownloadWorker> downloadWorker(Ref ref) async {
 @JsonPersist()
 class DownloadManager extends _$DownloadManager {
   final Map<int, CancelableOperation<void>> _activeTasks = {};
+  final Map<int, int> _pendingDeletionIds = {};
   int _nextRequestId = 0;
 
   @override
@@ -131,11 +132,16 @@ class DownloadManager extends _$DownloadManager {
   Future<void> cancel(int chapterId) async {
     final current = await future;
 
-    await _activeTasks[chapterId]?.cancel();
-    _activeTasks.remove(chapterId);
-
     final newQueue = Set<int>.from(current.downloadQueue)..remove(chapterId);
     state = AsyncData(current.copyWith(downloadQueue: newQueue));
+
+    final task = _activeTasks[chapterId];
+    await task?.cancel();
+    // A retry may register a new task for this chapter while cancel awaits.
+    if (task != null && identical(_activeTasks[chapterId], task)) {
+      _activeTasks.remove(chapterId);
+    }
+
     log.info(
       'canceled download for chapter',
       attributes: {'chapter_id': chapterId},
@@ -145,9 +151,12 @@ class DownloadManager extends _$DownloadManager {
   Future<void> cancelAll() async {
     final current = await future;
 
+    // Clear the queue before awaiting cancellation so chapters enqueued while
+    // tasks stop survive this call.
+    state = AsyncData(current.copyWith(downloadQueue: {}));
+
     await _clearActiveTasks();
 
-    state = AsyncData(current.copyWith(downloadQueue: {}));
     log.info(
       'canceled all downloads',
       attributes: {'count': current.downloadQueue.length},
@@ -155,14 +164,20 @@ class DownloadManager extends _$DownloadManager {
   }
 
   Future<void> deleteChapter(int chapterId) async {
-    await cancel(chapterId);
-    await ref
-        .read(downloadRepositoryProvider)
-        .deleteChapter(chapterId: chapterId);
-    log.info(
-      'deleted downloaded chapter',
-      attributes: {'chapter_id': chapterId},
-    );
+    _beginDeletion([chapterId]);
+    try {
+      await cancel(chapterId);
+      await ref
+          .read(downloadRepositoryProvider)
+          .deleteChapter(chapterId: chapterId);
+      log.info(
+        'deleted downloaded chapter',
+        attributes: {'chapter_id': chapterId},
+      );
+    } finally {
+      _endDeletion([chapterId]);
+      unawaited(_processQueue());
+    }
   }
 
   Future<void> deleteVolume(int volumeId) async {
@@ -170,8 +185,14 @@ class DownloadManager extends _$DownloadManager {
         .read(volumesRepositoryProvider)
         .getChapterIds(volumeId: volumeId);
 
-    await _clearIds(ids);
-    await ref.read(downloadRepositoryProvider).deleteVolume(volumeId);
+    _beginDeletion(ids);
+    try {
+      await _clearIds(ids);
+      await ref.read(downloadRepositoryProvider).deleteVolume(volumeId);
+    } finally {
+      _endDeletion(ids);
+      unawaited(_processQueue());
+    }
   }
 
   Future<void> deleteSeries(int seriesId) async {
@@ -179,8 +200,38 @@ class DownloadManager extends _$DownloadManager {
         .read(seriesRepositoryProvider)
         .allChapterIds(seriesId: seriesId);
 
-    await _clearIds(ids);
-    await ref.read(downloadRepositoryProvider).deleteSeries(seriesId: seriesId);
+    _beginDeletion(ids);
+    try {
+      await _clearIds(ids);
+      await ref
+          .read(downloadRepositoryProvider)
+          .deleteSeries(seriesId: seriesId);
+    } finally {
+      _endDeletion(ids);
+      unawaited(_processQueue());
+    }
+  }
+
+  void _beginDeletion(List<int> chapterIds) {
+    for (final chapterId in chapterIds) {
+      _pendingDeletionIds.update(
+        chapterId,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+    }
+  }
+
+  void _endDeletion(List<int> chapterIds) {
+    for (final chapterId in chapterIds) {
+      final count = _pendingDeletionIds[chapterId];
+      if (count == null) continue;
+      if (count == 1) {
+        _pendingDeletionIds.remove(chapterId);
+      } else {
+        _pendingDeletionIds[chapterId] = count - 1;
+      }
+    }
   }
 
   Future<void> _processQueue() async {
@@ -199,7 +250,11 @@ class DownloadManager extends _$DownloadManager {
     final current = await future;
 
     final toStart = current.downloadQueue
-        .where((i) => !_activeTasks.containsKey(i))
+        .where(
+          (i) =>
+              !_activeTasks.containsKey(i) &&
+              !_pendingDeletionIds.containsKey(i),
+        )
         .take(max(0, concurrentDownloads - activeCount));
 
     if (toStart.isEmpty) return;
@@ -207,7 +262,10 @@ class DownloadManager extends _$DownloadManager {
     final worker = await ref.read(downloadWorkerProvider.future);
 
     for (final chapterId in toStart) {
-      if (_activeTasks.containsKey(chapterId)) continue;
+      if (_activeTasks.containsKey(chapterId) ||
+          _pendingDeletionIds.containsKey(chapterId)) {
+        continue;
+      }
 
       log.info(
         'starting download for chapter',
@@ -221,14 +279,12 @@ class DownloadManager extends _$DownloadManager {
   }
 
   Future<void> _clearActiveTasks() async {
-    final tasks = _activeTasks.values.toList();
-
-    // Clear the active tasks map before awaiting cancellation to avoid
-    // modifying the map while iterating.
-    _activeTasks.clear();
-
-    for (final task in tasks) {
-      await task.cancel();
+    for (final entry in _activeTasks.entries.toList()) {
+      await entry.value.cancel();
+      // A retry may register a new task for this chapter while cancel awaits.
+      if (identical(_activeTasks[entry.key], entry.value)) {
+        _activeTasks.remove(entry.key);
+      }
     }
   }
 
@@ -276,24 +332,29 @@ class DownloadManager extends _$DownloadManager {
         final newQueue = Set<int>.from(current.downloadQueue)
           ..remove(chapterId);
         state = AsyncData(current.copyWith(downloadQueue: newQueue));
+      } else {
+        // Cancellation changes no state, so no listener restarts the queue.
+        unawaited(_processQueue());
       }
     }
   }
 
   Future<void> _clearIds(List<int> chapterIds) async {
-    final active = _activeTasks.keys
-        .where((k) => chapterIds.contains(k))
-        .toList();
-
-    for (final k in active) {
-      await _activeTasks[k]!.cancel();
-      _activeTasks.remove(k);
-    }
-
     final current = await future;
     final newQueue = Set<int>.from(current.downloadQueue)
       ..removeAll(chapterIds);
     state = AsyncData(current.copyWith(downloadQueue: newQueue));
+
+    final active = _activeTasks.entries
+        .where((entry) => chapterIds.contains(entry.key))
+        .toList();
+
+    for (final entry in active) {
+      await entry.value.cancel();
+      if (identical(_activeTasks[entry.key], entry.value)) {
+        _activeTasks.remove(entry.key);
+      }
+    }
   }
 
   void _listenConnectivity() {

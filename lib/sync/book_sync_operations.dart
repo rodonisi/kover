@@ -9,6 +9,9 @@ import 'package:kover/models/page_content.dart';
 import 'package:kover/utils/epub_font_parser.dart';
 import 'package:kover/utils/logging.dart';
 
+/// Deadline for a single EPUB network request (page, image or font).
+const _requestTimeout = Duration(minutes: 1);
+
 class BookSyncOperations {
   final Openapi _client;
   final String _apiKey;
@@ -104,10 +107,12 @@ class BookSyncOperations {
     required int chapterId,
     required int page,
   }) async {
-    final res = await _client.apiBookChapterIdBookPageGet(
-      chapterId: chapterId,
-      page: page,
-    );
+    final res = await _client
+        .apiBookChapterIdBookPageGet(
+          chapterId: chapterId,
+          page: page,
+        )
+        .timeout(_requestTimeout);
 
     if (!res.isSuccessful || res.body == null) {
       throw Exception('Failed to load book page: ${res.error}');
@@ -201,9 +206,9 @@ class BookSyncOperations {
     String url,
   ) async {
     try {
-      final res = await _client.client.get(
-        Uri.parse(_resolveUrl(url)),
-      );
+      final res = await _client.client
+          .get(Uri.parse(_resolveUrl(url)))
+          .timeout(_requestTimeout);
 
       if (res.isSuccessful && res.bodyBytes.isNotEmpty) {
         final mimeType = res.headers['content-type'] ?? 'image/png';

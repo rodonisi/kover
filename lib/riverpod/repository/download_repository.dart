@@ -19,6 +19,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'download_repository.g.dart';
 
+/// Deadline for a single network request made during a chapter download.
+///
+/// Every request awaited here must be bounded. Otherwise a stalled request
+/// keeps a cancelled download pending indefinitely.
+const _requestTimeout = Duration(minutes: 1);
+
 @Riverpod(keepAlive: true)
 DownloadRepository downloadRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
@@ -73,7 +79,9 @@ class const DownloadRepository({
     required int chapterId,
     CancellationToken? cancellationToken,
   }) async {
-    final chapter = await _chapterClient.getChapter(chapterId);
+    final chapter = await _chapterClient
+        .getChapter(chapterId)
+        .timeout(_requestTimeout);
     final volumeId = chapter?.volumeId;
     if (chapter == null || volumeId == null) {
       throw Exception('Chapter $chapterId not found on server');
@@ -112,11 +120,14 @@ class const DownloadRepository({
         cancellationToken?.throwIfCancelled();
         final blob = switch (format) {
           .epub => await _downloadEpubPage(chapterId: chapterId, page: page),
-          .archive || .image => await _bookClient.getImagePage(
-            chapterId: chapterId,
-            page: page,
-          ),
-          .pdf => await _bookClient.getPdf(chapterId: chapterId),
+          .archive || .image =>
+            await _bookClient
+                .getImagePage(chapterId: chapterId, page: page)
+                .timeout(_requestTimeout),
+          .pdf =>
+            await _bookClient
+                .getPdf(chapterId: chapterId)
+                .timeout(_requestTimeout),
           _ => throw Exception('unsupported format'),
         };
 
@@ -130,7 +141,9 @@ class const DownloadRepository({
       upsertCallback: (batch) => _db.downloadDao.insertPagesBatch(batch),
     );
 
-    final volume = await _volumeClient.getVolume(volumeId);
+    final volume = await _volumeClient
+        .getVolume(volumeId)
+        .timeout(_requestTimeout);
     await downloadMissingCovers(
       chapterId: chapterId,
       volumeId: volumeId,
@@ -164,7 +177,9 @@ class const DownloadRepository({
           .getSingleOrNull();
 
       if (chapterCover == null) {
-        final remoteCover = await _chapterClient.getChapterCover(chapterId);
+        final remoteCover = await _chapterClient
+            .getChapterCover(chapterId)
+            .timeout(_requestTimeout);
         if (remoteCover != null) {
           await _db.chaptersDao.upsertChapterCover(remoteCover);
         }
@@ -183,7 +198,9 @@ class const DownloadRepository({
           .volumeCover(volumeId: volumeId)
           .getSingleOrNull();
       if (volumeCover == null) {
-        final remoteCover = await _volumeClient.getVolumeCover(volumeId);
+        final remoteCover = await _volumeClient
+            .getVolumeCover(volumeId)
+            .timeout(_requestTimeout);
         if (remoteCover != null) {
           await _db.volumesDao.upsertVolumeCover(remoteCover);
         }
@@ -204,7 +221,9 @@ class const DownloadRepository({
           .seriesCover(seriesId: seriesId)
           .getSingleOrNull();
       if (seriesCover == null) {
-        final remoteCover = await _seriesClient.getSeriesCover(seriesId);
+        final remoteCover = await _seriesClient
+            .getSeriesCover(seriesId)
+            .timeout(_requestTimeout);
         if (remoteCover != null) {
           await _db.seriesDao.upsertSeriesCover(remoteCover);
         }

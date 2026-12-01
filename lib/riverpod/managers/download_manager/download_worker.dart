@@ -10,6 +10,22 @@ import 'package:kover/utils/logging.dart';
 /// Timeout applied to a single chapter download.
 const _downloadTimeout = Duration(minutes: 5);
 
+/// Cancels [token] when [download] times out, but keeps waiting for it.
+///
+/// Callers can then rely on in-flight page and cover writes being finished.
+Future<void> _downloadWithTimeout(
+  Future<void> download,
+  CancellationToken token,
+) {
+  return download.timeout(
+    _downloadTimeout,
+    onTimeout: () {
+      token.cancel();
+      return download;
+    },
+  );
+}
+
 class const DownloadWorkerArgs({
   required final SendPort sendPort,
   required final RootIsolateToken rootIsolateToken,
@@ -71,6 +87,9 @@ class RootDownloadWorker implements DownloadWorker {
 
   new _(this._engine);
 
+  @visibleForTesting
+  factory withEngine(DownloadEngine engine) => RootDownloadWorker._(engine);
+
   factory fromCredentials({
     required String url,
     required String key,
@@ -95,12 +114,13 @@ class RootDownloadWorker implements DownloadWorker {
     _tokens[requestId] = token;
 
     try {
-      await _engine
-          .downloadChapter(
-            chapterId: chapterId,
-            cancellationToken: token,
-          )
-          .timeout(_downloadTimeout, onTimeout: token.cancel);
+      await _downloadWithTimeout(
+        _engine.downloadChapter(
+          chapterId: chapterId,
+          cancellationToken: token,
+        ),
+        token,
+      );
     } finally {
       _tokens.remove(requestId);
     }
@@ -258,12 +278,13 @@ class IsolatedDownloadWorker implements DownloadWorker {
       tokens[requestId] = token;
 
       try {
-        await engine
-            .downloadChapter(
-              chapterId: chapterId,
-              cancellationToken: token,
-            )
-            .timeout(_downloadTimeout, onTimeout: token.cancel);
+        await _downloadWithTimeout(
+          engine.downloadChapter(
+            chapterId: chapterId,
+            cancellationToken: token,
+          ),
+          token,
+        );
         args.sendPort.send((requestId, null));
       } catch (e, stacktrace) {
         args.sendPort.send((
