@@ -1048,5 +1048,37 @@
     "defaultZoom": "Zoom default",
     "@defaultZoom": {
         "description": "Label for the PDF reader setting that sets the zoom applied on each page turn, relative to fitting the page"
+    },
+    "autoDownloadOnOpen": "Download automatico",
+    "@autoDownloadOnOpen": {
+        "description": "Label for the auto download on reader open setting"
+    },
+    "autoDownloadOnOpenDescription": "Inizia a scaricare quando un capitolo viene aperto nel lettore.",
+    "@autoDownloadOnOpenDescription": {
+        "description": "Description for the auto download on reader open setting"
+    },
+    "autoDownloadOff": "Disattivato",
+    "@autoDownloadOff": {
+        "description": "Auto download disabled option"
+    },
+    "autoDownloadChapter": "Capitolo attuale",
+    "@autoDownloadChapter": {
+        "description": "Auto download the current chapter option"
+    },
+    "autoDownloadSeries": "Serie completa",
+    "@autoDownloadSeries": {
+        "description": "Auto download the full series option"
+    },
+    "autoDownloadSeriesUnreadOnly": "Solo non letto",
+    "@autoDownloadSeriesUnreadOnly": {
+        "description": "Auto download only unread chapters of the series option"
+    },
+    "removeDownloadedOnRead": "Rimuovere quando letto",
+    "@removeDownloadedOnRead": {
+        "description": "Label for removing downloads when a chapter is marked read"
+    },
+    "removeDownloadedOnReadDescription": "Rimuovi i capitoli scaricati quando vengono contrassegnati come letti.",
+    "@removeDownloadedOnReadDescription": {
+        "description": "Description for removing downloads when a chapter is marked read"
     }
 }
