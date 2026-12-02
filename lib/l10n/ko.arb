@@ -1143,5 +1143,37 @@
     "annotationSelectionUnsupported": "이 선택 영역에는 주석을 달 수 없습니다.",
     "@annotationSelectionUnsupported": {
         "description": "Error shown when the selected text cannot be turned into an annotation"
+    },
+    "autoDownloadOnOpen": "자동 다운로드",
+    "@autoDownloadOnOpen": {
+        "description": "Label for the auto download on reader open setting"
+    },
+    "autoDownloadOnOpenDescription": "챕터를 리더에서 열 때 다운로드를 시작합니다.",
+    "@autoDownloadOnOpenDescription": {
+        "description": "Description for the auto download on reader open setting"
+    },
+    "autoDownloadOff": "끄기",
+    "@autoDownloadOff": {
+        "description": "Auto download disabled option"
+    },
+    "autoDownloadChapter": "현재 챕터",
+    "@autoDownloadChapter": {
+        "description": "Auto download the current chapter option"
+    },
+    "autoDownloadSeries": "전체 시리즈",
+    "@autoDownloadSeries": {
+        "description": "Auto download the full series option"
+    },
+    "autoDownloadSeriesUnreadOnly": "읽지 않은 것만",
+    "@autoDownloadSeriesUnreadOnly": {
+        "description": "Auto download only unread chapters of the series option"
+    },
+    "removeDownloadedOnRead": "읽은 후 제거",
+    "@removeDownloadedOnRead": {
+        "description": "Label for removing downloads when a chapter is marked read"
+    },
+    "removeDownloadedOnReadDescription": "다운로드한 챕터를 읽음 표시될 때 삭제합니다.",
+    "@removeDownloadedOnReadDescription": {
+        "description": "Description for removing downloads when a chapter is marked read"
     }
 }
