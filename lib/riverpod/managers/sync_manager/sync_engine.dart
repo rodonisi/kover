@@ -47,6 +47,7 @@ class SyncEngine({
   required final CollectionsRepository collectionsRepo,
   required final ReadingListsRepository readingListsRepo,
   required final SmartFiltersRepository smartFiltersRepo,
+  final AppDatabase? _database,
 }) {
   final _pool = Pool(8);
 
@@ -136,7 +137,12 @@ class SyncEngine({
       collectionsRepo: collectionsRepo,
       readingListsRepo: readingListsRepo,
       smartFiltersRepo: smartFiltersRepo,
+      database: db,
     );
+  }
+
+  Future<void> close() async {
+    await _database?.close();
   }
 
   Future<void> runPhase(SyncPhase phase) async {

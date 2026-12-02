@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:kover/database/app_database.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_engine.dart';
 import 'package:kover/riverpod/providers/settings/credentials.dart';
 import 'package:kover/riverpod/repository/secure_storage.dart';
@@ -15,7 +14,8 @@ const String _periodicTaskId = 'com.rodonisi.kover.periodic_task';
 @pragma('vm:entry-point')
 void callbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
-    final db = AppDatabase();
+    SyncEngine? engine;
+
     try {
       final storage = const FlutterSecureStorage(
         iOptions: secureStorageIOSOptions,
@@ -29,17 +29,17 @@ void callbackDispatcher() {
       final settings = CredentialsState.fromJson(jsonDecode(decoded.value));
       if (settings.url == null || settings.apiKey == null) return false;
 
-      final engine = SyncEngine.fromCredentials(
+      engine = SyncEngine.fromCredentials(
         url: settings.url!,
         apiKey: settings.apiKey!,
         customHeaders: settings.customHeaders,
         ignoreCertificateValidation: settings.ignoreCertificateValidation,
       );
 
+      await engine.syncLibraries();
       await engine.syncAllSeries();
       await engine.syncRecentlyUpdated();
       await engine.syncRecentlyAdded();
-      await engine.syncLibraries();
       await engine.syncMetadata();
       await engine.syncProgress();
       await engine.syncBookmarks();
@@ -54,7 +54,7 @@ void callbackDispatcher() {
         stacktrace: stacktrace,
       );
     } finally {
-      await db.close();
+      await engine?.close();
     }
 
     return false;

@@ -77,6 +77,7 @@ class RootSyncWorker implements SyncWorker {
 
   @override
   void close() {
+    unawaited(_engine.close());
     log.debug('NativeSyncWorker closed');
   }
 }
@@ -188,6 +189,7 @@ class IsolatedSyncWorker implements SyncWorker {
 
     receivePort.listen((message) async {
       if (message == 'shutdown') {
+        await engine.close();
         receivePort.close();
         return;
       }

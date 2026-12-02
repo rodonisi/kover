@@ -137,6 +137,7 @@ class RootDownloadWorker implements DownloadWorker {
       token.cancel();
     }
     _tokens.clear();
+    unawaited(_engine.close());
     log.debug('RootDownloadWorker closed');
   }
 }
@@ -263,6 +264,7 @@ class IsolatedDownloadWorker implements DownloadWorker {
           token.cancel();
         }
         tokens.clear();
+        await engine.close();
         receivePort.close();
         return;
       }
