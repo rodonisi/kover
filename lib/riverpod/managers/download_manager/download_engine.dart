@@ -13,7 +13,10 @@ import 'package:kover/utils/cancellation_token.dart';
 ///
 /// Runs in the download worker context. Chapter metadata is fetched from the
 /// server so downloads do not depend on synced local metadata.
-class const DownloadEngine({required final DownloadRepository downloadRepo}) {
+class const DownloadEngine({
+  required final DownloadRepository downloadRepo,
+  final AppDatabase? _database,
+}) {
   /// Creates a [DownloadEngine] from the given server credentials.
   factory fromCredentials({
     required String url,
@@ -49,7 +52,11 @@ class const DownloadEngine({required final DownloadRepository downloadRepo}) {
       seriesClient: seriesClient,
     );
 
-    return DownloadEngine(downloadRepo: downloadRepo);
+    return DownloadEngine(downloadRepo: downloadRepo, database: db);
+  }
+
+  Future<void> close() async {
+    await _database?.close();
   }
 
   Future<void> downloadChapter({
