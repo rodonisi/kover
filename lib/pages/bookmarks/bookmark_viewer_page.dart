@@ -13,6 +13,7 @@ import 'package:kover/riverpod/providers/theme.dart' hide Theme;
 import 'package:kover/riverpod/repository/bookmark_repository.dart';
 import 'package:kover/utils/constants/kover_icons.dart';
 import 'package:kover/utils/constants/layout_constants.dart';
+import 'package:kover/utils/extensions/image_model.dart';
 import 'package:kover/widgets/util/async_value.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -228,8 +229,7 @@ class _ViewerBody extends HookConsumerWidget {
                           zoomed ? next.add(index) : next.remove(index);
                           zoomedIndexes.value = next;
                         },
-                        child: Image.memory(
-                          image.data,
+                        child: image.buildImage(
                           fit: BoxFit.contain,
                           gaplessPlayback: true,
                         ),

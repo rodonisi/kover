@@ -1,9 +1,11 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:csslib/parser.dart' as css;
 import 'package:csslib/visitor.dart' as css;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/epub_anchor_target.dart';
@@ -12,10 +14,13 @@ import 'package:kover/pages/reader/epub_reader/paginated_epub_page/selection/epu
 import 'package:kover/utils/constants/html_constants.dart';
 import 'package:kover/widgets/util/link_hit_region.dart';
 
+final _svgUrlRegExp = RegExp(r'\.svg(?:[?#]|$)', caseSensitive: false);
+
 /// A [WidgetFactory] that adjusts rendering for paginated EPUB content.
 class PaginatedEpubWidgetFactory({
   final Size viewport = const Size(double.infinity, double.infinity),
   final bool removeParagraphIndent = false,
+  final Map<String, Uint8List> resources = const {},
   final void Function(EpubAnchorTarget)? onAnchorTap,
   Iterable<PaginatedEpubAnnotation> annotations = const [],
   final void Function(PaginatedEpubAnnotation)? onAnnotationTap,
@@ -129,7 +134,44 @@ class PaginatedEpubWidgetFactory({
   }
 
   @override
+  String? urlFull(String url) {
+    if (resources.containsKey(url)) return url;
+    return super.urlFull(url);
+  }
+
+  @override
+  ImageProvider? imageProviderFromNetwork(String url) {
+    if (_isSvgUrl(url)) return null;
+    if (resources[url] case final bytes?) {
+      return bytes.isEmpty ? null : MemoryImage(bytes);
+    }
+
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return null;
+    }
+
+    return super.imageProviderFromNetwork(url);
+  }
+
+  @override
   Widget? buildImageWidget(BuildTree meta, ImageSource src) {
+    if (resources[src.url] case final bytes?) {
+      if (bytes.isEmpty) return null;
+      if (_isSvgUrl(src.url)) {
+        final semanticLabel = src.image?.alt ?? src.image?.title;
+        return SvgPicture.memory(
+          bytes,
+          fit: viewport.height.isFinite ? .contain : .fill,
+          semanticsLabel: semanticLabel,
+          excludeFromSemantics: semanticLabel == null,
+          errorBuilder: (_, _, _) => widget0,
+        );
+      }
+    }
+
     final image = super.buildImageWidget(meta, src);
     if (image is! Image || !viewport.height.isFinite) return image;
 
@@ -373,3 +415,5 @@ class PaginatedEpubWidgetFactory({
     return Size(size.width * scale, size.height * scale);
   }
 }
+
+bool _isSvgUrl(String url) => _svgUrlRegExp.hasMatch(url);

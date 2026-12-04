@@ -11,6 +11,7 @@ import 'package:kover/riverpod/providers/reader/reader_navigation.dart';
 import 'package:kover/riverpod/providers/settings/image_reader_settings.dart';
 import 'package:kover/utils/hooks/use_sliver_observer_controller.dart';
 import 'package:kover/utils/constants/layout_constants.dart';
+import 'package:kover/utils/extensions/image_model.dart';
 import 'package:kover/widgets/util/async_value.dart';
 import 'package:scrollview_observer/scrollview_observer.dart';
 
@@ -285,8 +286,7 @@ class _RenderImage extends StatelessWidget {
                 MediaQuery.of(context).devicePixelRatio)
             .ceil();
 
-    return Image.memory(
-      image.data,
+    return image.buildImage(
       fit: BoxFit.fitWidth,
       cacheWidth: cacheWidth,
     );

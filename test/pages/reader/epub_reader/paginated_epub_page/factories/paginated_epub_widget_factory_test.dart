@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/rendering.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:html/dom.dart' as dom;
@@ -6,12 +10,43 @@ import 'package:kover/pages/reader/epub_reader/paginated_epub_page/css_engine.da
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/epub_anchor_target.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/factories/paginated_epub_widget_factory.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_content.dart';
+import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_settings.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/epub_page_preprocessor.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/preprocessing/node_indexing_operation.dart';
 import 'package:kover/utils/constants/html_constants.dart';
 import 'package:kover/widgets/util/link_hit_region.dart';
 import 'package:material_ui/material_ui.dart';
 
+final _pngBytes = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+);
+final _altPngBytes = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+);
+final _svgBytes = Uint8List.fromList(
+  utf8.encode(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50">'
+    '<rect width="100" height="50" fill="#336699"/></svg>',
+  ),
+);
+const _contentSettings = PaginatedEpubPageSettings(
+  horizontalMarginSize: 0,
+  verticalMarginSize: 0,
+  fontSize: 14,
+  paragraphSpacing: 0,
+  lineHeight: 1.5,
+  wordSpacing: 0,
+  letterSpacing: 0,
+  fontFamily: null,
+  removeParagraphIndent: false,
+  highlightResumePoint: false,
+  canScroll: true,
+  reduceAnimations: false,
+  ignoreSafeArea: false,
+  textAlignment: .left,
+  mode: .horizontal,
+);
 const _annotationColor = Color(0xFFFF0000);
 final _annotation = PaginatedEpubAnnotation(
   id: 1,
@@ -85,6 +120,142 @@ void main() {
         expect(paragraph.text.style?.color, const Color(0xFF123456));
       },
     );
+
+    group('resources', () {
+      test('resolves bundled resource urls', () {
+        final factory = PaginatedEpubWidgetFactory(
+          resources: {
+            '../Images/cover 1.png': _pngBytes,
+            'OEBPS/diagram.svg#layer': _svgBytes,
+          },
+        );
+
+        expect(
+          factory.urlFull('../Images/cover 1.png'),
+          '../Images/cover 1.png',
+        );
+        expect(
+          factory.urlFull('OEBPS/diagram.svg#layer'),
+          'OEBPS/diagram.svg#layer',
+        );
+        expect(factory.urlFull('OEBPS/missing.png'), isNull);
+      });
+
+      test('skips svg and unknown urls', () {
+        final factory = PaginatedEpubWidgetFactory(
+          resources: {
+            'OEBPS/photo.png': _pngBytes,
+            'OEBPS/empty.png': Uint8List(0),
+            'OEBPS/icon.SVG?v=1#top': _svgBytes,
+          },
+        );
+
+        final raster = factory.imageProviderFromNetwork('OEBPS/photo.png');
+        expect(raster, isA<MemoryImage>());
+        expect((raster! as MemoryImage).bytes, same(_pngBytes));
+        expect(factory.imageProviderFromNetwork('OEBPS/empty.png'), isNull);
+        expect(
+          factory.imageProviderFromNetwork('OEBPS/icon.SVG?v=1#top'),
+          isNull,
+        );
+        expect(
+          factory.imageProviderFromNetwork('https://example.com/bg.svg'),
+          isNull,
+        );
+        expect(factory.imageProviderFromNetwork('OEBPS/missing.png'), isNull);
+        expect(
+          factory.imageProviderFromNetwork('https://example.com/bg.png'),
+          isA<NetworkImage>(),
+        );
+      });
+
+      testWidgets('renders raster and svg resources', (tester) async {
+        const html =
+            '<div style="background-image: url(\'OEBPS/bg.svg\'); '
+            'width: 80px; height: 40px"></div>'
+            '<img src="../Images/fig 1.png" alt="Figure"/>'
+            '<img src="../Images/vec 1.SVG?x=1#id" width="1000"/>'
+            '<img src="OEBPS/broken.svg"/>';
+
+        await _pumpHtml(
+          tester,
+          html,
+          const Size(300, 600),
+          resources: {
+            'OEBPS/bg.svg': _svgBytes,
+            '../Images/fig 1.png': _pngBytes,
+            '../Images/vec 1.SVG?x=1#id': _svgBytes,
+            'OEBPS/broken.svg': Uint8List.fromList(utf8.encode('<svg><bad')),
+          },
+          settleSvg: true,
+        );
+
+        expect(tester.takeException(), isNull);
+        final image = tester.widget<Image>(find.byType(Image));
+        expect(image.image, isA<MemoryImage>());
+        expect(image.fit, BoxFit.contain);
+        final svgFinder = find.byType(SvgPicture);
+        expect(svgFinder, findsNWidgets(2));
+        expect(tester.widget<SvgPicture>(svgFinder.first).fit, BoxFit.contain);
+        expect(tester.getSize(svgFinder.first), const Size(300, 150));
+        expect(tester.getSize(svgFinder.last), Size.zero);
+      });
+
+      testWidgets(
+        'rebuilds images when resources map changes',
+        (tester) async {
+          const html =
+              '<p>Hello <app-epub-highlight kover-annotation-id="1">'
+              'world</app-epub-highlight><img src="OEBPS/fig.png"/></p>';
+          final engine = CssEngine(root: dom.DocumentFragment.html(html));
+
+          Future<void> pumpContent(
+            Map<String, Uint8List> resources, {
+            List<PaginatedEpubAnnotation> annotations = const [],
+          }) async {
+            await tester.pumpWidget(
+              MaterialApp(
+                home: Scaffold(
+                  body: PaginatedEpubPageContent(
+                    html: html,
+                    settings: _contentSettings,
+                    viewport: const Size(300, 600),
+                    cssEngine: engine,
+                    resources: resources,
+                    annotations: annotations,
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+          }
+
+          await pumpContent({'OEBPS/fig.png': _pngBytes});
+          final first = tester.widget<Image>(find.byType(Image)).image;
+          expect((first as MemoryImage).bytes, same(_pngBytes));
+
+          final updatedResources = {'OEBPS/fig.png': _altPngBytes};
+          await pumpContent(updatedResources);
+          final updated = tester.widget<Image>(find.byType(Image)).image;
+          expect((updated as MemoryImage).bytes, same(_altPngBytes));
+          expect(
+            _textSpans(
+              tester.widget<RichText>(find.byType(RichText)).text,
+            ).map((span) => span.style?.background?.color),
+            everyElement(isNull),
+          );
+
+          await pumpContent(updatedResources, annotations: [_annotation]);
+          final highlighted =
+              _textSpans(
+                tester.widget<RichText>(find.byType(RichText)).text,
+              ).firstWhere(
+                (span) => span.text?.contains('world') == true,
+              );
+          expect(highlighted.style?.background?.color, _annotationColor);
+        },
+      );
+    });
   });
 
   group('text indent', () {
@@ -300,7 +471,9 @@ Future<void> _pumpHtml(
   String html,
   Size viewport, {
   Map<String, Map<String, String>> additionalStyles = const {},
+  Map<String, Uint8List> resources = const {},
   bool removeParagraphIndent = false,
+  bool settleSvg = false,
   void Function(EpubAnchorTarget)? onAnchorTap,
   Iterable<PaginatedEpubAnnotation> annotations = const [],
   void Function(PaginatedEpubAnnotation)? onAnnotationTap,
@@ -314,20 +487,42 @@ Future<void> _pumpHtml(
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: HtmlWidget(
-          root.outerHtml,
-          factoryBuilder: () => PaginatedEpubWidgetFactory(
-            viewport: viewport,
-            removeParagraphIndent: removeParagraphIndent,
-            onAnchorTap: onAnchorTap,
-            annotations: annotations,
-            onAnnotationTap: onAnnotationTap,
+        body: SizedBox(
+          width: viewport.width,
+          child: HtmlWidget(
+            root.outerHtml,
+            factoryBuilder: () => PaginatedEpubWidgetFactory(
+              viewport: viewport,
+              removeParagraphIndent: removeParagraphIndent,
+              resources: resources,
+              onAnchorTap: onAnchorTap,
+              annotations: annotations,
+              onAnnotationTap: onAnnotationTap,
+            ),
+            customStylesBuilder: (element) =>
+                engine.stylesFor(element: element),
           ),
-          customStylesBuilder: (element) => engine.stylesFor(element: element),
         ),
       ),
     ),
   );
+  if (settleSvg) {
+    for (
+      var i = 0;
+      i < 20 &&
+          find
+              .descendant(
+                of: find.byType(SvgPicture),
+                matching: find.byType(LimitedBox),
+              )
+              .evaluate()
+              .isNotEmpty;
+      i++
+    ) {
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump();
+    }
+  }
   await tester.pumpAndSettle();
 }
 
