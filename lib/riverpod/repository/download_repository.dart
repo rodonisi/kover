@@ -1,11 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide CancellationException;
 import 'package:kover/database/app_database.dart';
-import 'package:kover/database/converters/page_content_converter.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:kover/riverpod/providers/client.dart';
 import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/riverpod/repository/font_repository.dart';
 import 'package:kover/sync/book_sync_operations.dart';
@@ -15,25 +16,29 @@ import 'package:kover/sync/volume_sync_operations.dart';
 import 'package:kover/utils/cancellation_token.dart';
 import 'package:kover/utils/chunked_fetch.dart';
 import 'package:kover/utils/logging.dart';
+import 'package:kover/utils/sha256_hex.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'download_repository.g.dart';
 
-/// Deadline for a single network request made during a chapter download.
+/// Deadline for a single network request or inter-chunk gap during a download.
 ///
-/// Every request awaited here must be bounded. Otherwise a stalled request
-/// keeps a cancelled download pending indefinitely.
+/// Every request or stream awaited here must be bounded so a stalled transfer
+/// cannot keep a cancelled download pending indefinitely.
 const _requestTimeout = Duration(minutes: 1);
 
 @Riverpod(keepAlive: true)
 DownloadRepository downloadRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
+  final storage = ref.watch(storageAdapterProvider);
   final client = ref.watch(restClientProvider);
   final fontsRepository = ref.watch(fontRepositoryProvider);
   final apiKey = ref.watch(apiKeyProvider);
 
   return DownloadRepository(
     db: db,
+    storage: storage,
     fontsRepository: fontsRepository,
     bookClient: BookSyncOperations(client: client, apiKey: apiKey!),
     chapterClient: ChapterSyncOperations(client: client),
@@ -44,6 +49,7 @@ DownloadRepository downloadRepository(Ref ref) {
 
 class const DownloadRepository({
   required final AppDatabase _db,
+  required final StorageAdapter _storage,
   required final FontRepository _fontsRepository,
   required final BookSyncOperations _bookClient,
   required final ChapterSyncOperations _chapterClient,
@@ -69,19 +75,21 @@ class const DownloadRepository({
     return _db.downloadDao.dowloadPercent(chapterId: chapterId).watchSingle();
   }
 
-  /// Downloads every page of [chapterId] and persists the blobs to the DB.
+  /// Downloads every page of [chapterId] to storage and records their paths in
+  /// the database.
   ///
   /// Chapter metadata is fetched directly from the server instead of the local
   /// DB, so a download can run before (or during) a sync without depending on
-  /// chapter metadata having been synced yet. Only download data is written to
-  /// the DB.
+  /// chapter metadata having been synced yet.
   Future<void> downloadChapter({
     required int chapterId,
     CancellationToken? cancellationToken,
   }) async {
+    cancellationToken?.throwIfCancelled();
     final chapter = await _chapterClient
         .getChapter(chapterId)
         .timeout(_requestTimeout);
+    cancellationToken?.throwIfCancelled();
     final volumeId = chapter?.volumeId;
     if (chapter == null || volumeId == null) {
       throw Exception('Chapter $chapterId not found on server');
@@ -104,9 +112,11 @@ class const DownloadRepository({
       _ => chapter.pages!,
     };
 
-    final existing = await _db.downloadDao.downloadedPageNumbers(
-      chapterId: chapterId,
-    );
+    final existing = await _verifiedPages(chapterId, totalPages);
+    cancellationToken?.throwIfCancelled();
+    if (existing.isEmpty) {
+      await _storage.deletePrefix(StorageAdapter.chapterDir(chapterId));
+    }
 
     final missing = [
       for (var page = 0; page < totalPages; page++)
@@ -118,29 +128,55 @@ class const DownloadRepository({
       chunkSize: 2,
       fetchCallback: (page) async {
         cancellationToken?.throwIfCancelled();
-        final blob = switch (format) {
-          .epub => await _downloadEpubPage(chapterId: chapterId, page: page),
-          .archive || .image =>
-            await _bookClient
-                .getImagePage(chapterId: chapterId, page: page)
-                .timeout(_requestTimeout),
-          .pdf =>
-            await _bookClient
-                .getPdf(chapterId: chapterId)
-                .timeout(_requestTimeout),
-          _ => throw Exception('unsupported format'),
-        };
+        final path = StorageAdapter.chapterPageKey(chapterId, page);
+        switch (format) {
+          case .epub:
+            await _downloadEpubPage(
+              chapterId: chapterId,
+              page: page,
+              path: path,
+              cancellationToken: cancellationToken,
+            );
+          case .archive || .image || .pdf:
+            final stream = switch (format) {
+              .pdf => _bookClient.streamPdf(
+                chapterId: chapterId,
+                cancellationToken: cancellationToken,
+              ),
+              _ => _bookClient.streamImagePage(
+                chapterId: chapterId,
+                page: page,
+                cancellationToken: cancellationToken,
+              ),
+            };
+            await _storage.writeStream(path, _withChunkTimeout(stream));
+          case .unknown:
+            throw Exception('unsupported format');
+        }
+        cancellationToken?.throwIfCancelled();
 
         return DownloadedPagesCompanion.insert(
           chapterId: chapterId,
           page: page,
-          data: blob,
+          path: path,
           lastSync: Value(DateTime.timestamp()),
         );
       },
-      upsertCallback: (batch) => _db.downloadDao.insertPagesBatch(batch),
+      upsertCallback: (batch) async {
+        cancellationToken?.throwIfCancelled();
+        await _db.downloadDao.insertPagesBatch(batch);
+      },
     );
 
+    cancellationToken?.throwIfCancelled();
+    final verified = await _verifiedPages(chapterId, totalPages);
+    if (verified.length < totalPages) {
+      throw StateError(
+        'Incomplete download for chapter $chapterId (${verified.length}/$totalPages)',
+      );
+    }
+
+    cancellationToken?.throwIfCancelled();
     final volume = await _volumeClient
         .getVolume(volumeId)
         .timeout(_requestTimeout);
@@ -148,92 +184,144 @@ class const DownloadRepository({
       chapterId: chapterId,
       volumeId: volumeId,
       seriesId: volume?.seriesId,
+      cancellationToken: cancellationToken,
     );
   }
 
-  /// Downloads a single epub page, persisting its fonts to the font cache
-  /// and returning the serialized page. Font bytes are stored once in the
-  /// fonts table.
-  Future<Uint8List> _downloadEpubPage({
+  Future<Set<int>> _verifiedPages(int chapterId, int totalPages) async {
+    final pages = await _db.downloadDao.downloadedPageNumbers(
+      chapterId: chapterId,
+    );
+    return {
+      for (final page in pages)
+        if (page >= 0 &&
+            page < totalPages &&
+            await _storage.exists(
+              StorageAdapter.chapterPageKey(chapterId, page),
+            ))
+          page,
+    };
+  }
+
+  Future<void> _downloadEpubPage({
     required int chapterId,
     required int page,
+    required String path,
+    CancellationToken? cancellationToken,
   }) async {
     final content = await _bookClient.getPageContent(
       chapterId: chapterId,
       page: page,
+      cancellationToken: cancellationToken,
+      failOnResourceError: true,
     );
-    await _fontsRepository.saveFonts(content.fonts);
-    return pageContentConverter.toSql(content);
+    for (final entry in content.resources.entries) {
+      cancellationToken?.throwIfCancelled();
+      final resourcePath = StorageAdapter.chapterResourceKey(
+        chapterId,
+        sha256Hex(entry.key),
+      );
+      if (await _storage.exists(resourcePath)) continue;
+      await _storage.writeBytes(resourcePath, entry.value);
+    }
+    await _fontsRepository.saveFonts(
+      chapterId: chapterId,
+      fonts: content.fonts,
+      cancellationToken: cancellationToken,
+    );
+    cancellationToken?.throwIfCancelled();
+    await _storage.writeBytes(path, utf8.encode(content.root.outerHtml));
   }
 
   Future<void> downloadMissingCovers({
     required int chapterId,
     required int volumeId,
     int? seriesId,
+    CancellationToken? cancellationToken,
   }) async {
-    try {
-      final chapterCover = await _db.chaptersDao
-          .chapterCover(chapterId: chapterId)
-          .getSingleOrNull();
+    await _downloadCoverIfMissing(
+      type: .chapters,
+      id: chapterId,
+      query: _db.chaptersDao.chapterCover(chapterId: chapterId),
+      fetch: () => _chapterClient.getChapterCover(chapterId),
+      upsert: (path, updatedAt) => _db.chaptersDao.upsertChapterCover(
+        ChapterCoversCompanion.insert(
+          chapterId: Value(chapterId),
+          path: path,
+          updatedAt: updatedAt,
+        ),
+      ),
+      cancellationToken: cancellationToken,
+    );
 
-      if (chapterCover == null) {
-        final remoteCover = await _chapterClient
-            .getChapterCover(chapterId)
-            .timeout(_requestTimeout);
-        if (remoteCover != null) {
-          await _db.chaptersDao.upsertChapterCover(remoteCover);
-        }
-      }
-    } catch (e, stacktrace) {
-      log.error(
-        'failed to fetch cover for chapter',
-        error: e,
-        stacktrace: stacktrace,
-        attributes: {'chapter_id': chapterId},
-      );
-    }
-
-    try {
-      final volumeCover = await _db.volumesDao
-          .volumeCover(volumeId: volumeId)
-          .getSingleOrNull();
-      if (volumeCover == null) {
-        final remoteCover = await _volumeClient
-            .getVolumeCover(volumeId)
-            .timeout(_requestTimeout);
-        if (remoteCover != null) {
-          await _db.volumesDao.upsertVolumeCover(remoteCover);
-        }
-      }
-    } catch (e, stacktrace) {
-      log.error(
-        'failed to fetch cover for volume',
-        error: e,
-        stacktrace: stacktrace,
-        attributes: {'volume_id': volumeId},
-      );
-    }
+    await _downloadCoverIfMissing(
+      type: .volumes,
+      id: volumeId,
+      query: _db.volumesDao.volumeCover(volumeId: volumeId),
+      fetch: () => _volumeClient.getVolumeCover(volumeId),
+      upsert: (path, updatedAt) => _db.volumesDao.upsertVolumeCover(
+        VolumeCoversCompanion.insert(
+          volumeId: Value(volumeId),
+          path: path,
+          updatedAt: updatedAt,
+        ),
+      ),
+      cancellationToken: cancellationToken,
+    );
 
     if (seriesId == null) return;
 
+    await _downloadCoverIfMissing(
+      type: .series,
+      id: seriesId,
+      query: _db.seriesDao.seriesCover(seriesId: seriesId),
+      fetch: () => _seriesClient.getSeriesCover(seriesId),
+      upsert: (path, updatedAt) => _db.seriesDao.upsertSeriesCover(
+        SeriesCoversCompanion.insert(
+          seriesId: Value(seriesId),
+          path: path,
+          updatedAt: updatedAt,
+        ),
+      ),
+      cancellationToken: cancellationToken,
+    );
+  }
+
+  Future<void> _downloadCoverIfMissing({
+    required CoverType type,
+    required int id,
+    required SingleOrNullSelectable<Object?> query,
+    required Future<Uint8List?> Function() fetch,
+    required Future<void> Function(String path, int updatedAt) upsert,
+    CancellationToken? cancellationToken,
+  }) async {
+    cancellationToken?.throwIfCancelled();
+    final path = StorageAdapter.coverKey(type, id);
     try {
-      final seriesCover = await _db.seriesDao
-          .seriesCover(seriesId: seriesId)
-          .getSingleOrNull();
-      if (seriesCover == null) {
-        final remoteCover = await _seriesClient
-            .getSeriesCover(seriesId)
-            .timeout(_requestTimeout);
+      if (await query.getSingleOrNull() == null ||
+          !await _storage.exists(path)) {
+        final remoteCover = await fetch().timeout(_requestTimeout);
+        cancellationToken?.throwIfCancelled();
         if (remoteCover != null) {
-          await _db.seriesDao.upsertSeriesCover(remoteCover);
+          await _storage.writeBytes(path, remoteCover);
+          cancellationToken?.throwIfCancelled();
+          await upsert(path, DateTime.timestamp().microsecondsSinceEpoch);
         }
       }
+    } on CancellationException {
+      rethrow;
     } catch (e, stacktrace) {
+      cancellationToken?.throwIfCancelled();
+      final (message, key) = switch (type) {
+        .chapters => ('failed to fetch cover for chapter', 'chapter_id'),
+        .volumes => ('failed to fetch cover for volume', 'volume_id'),
+        _ => ('failed to fetch cover for series', 'series_id'),
+      };
       log.error(
-        'failed to fetch cover for series',
+        message,
         error: e,
         stacktrace: stacktrace,
-        attributes: {'series_id': seriesId},
+        attributes: {key: id},
       );
     }
   }
@@ -241,6 +329,7 @@ class const DownloadRepository({
   /// Removes all locally stored pages for [chapterId].
   Future<void> deleteChapter({required int chapterId}) async {
     await _db.downloadDao.deleteChapter(chapterId: chapterId);
+    await _storage.deletePrefix(StorageAdapter.chapterDir(chapterId));
     log.info(
       'deleted local pages for chapter',
       attributes: {'chapter_id': chapterId},
@@ -257,9 +346,12 @@ class const DownloadRepository({
     );
   }
 
-  /// Cancels and deletes all downloaded pages for the chapters in [chapterIds].
+  /// Cancels and deletes all downloaded pages for the chapters in [volumeId].
   Future<void> deleteVolume(int volumeId) async {
-    await _db.downloadDao.deleteVolume(volumeId: volumeId);
+    final chapterIds = await _db.downloadDao.deleteVolume(volumeId: volumeId);
+    for (final id in chapterIds) {
+      await _storage.deletePrefix(StorageAdapter.chapterDir(id));
+    }
   }
 
   /// Emits the download progress as a percentage for all chapters belonging to [seriesId].
@@ -271,6 +363,50 @@ class const DownloadRepository({
 
   /// Cancels and deletes all downloaded pages for every chapter in [seriesId].
   Future<void> deleteSeries({required int seriesId}) async {
-    await _db.downloadDao.deleteSeries(seriesId: seriesId);
+    final chapterIds = await _db.downloadDao.deleteSeries(seriesId: seriesId);
+    for (final id in chapterIds) {
+      await _storage.deletePrefix(StorageAdapter.chapterDir(id));
+    }
+  }
+
+  static Stream<List<int>> _withChunkTimeout(Stream<List<int>> source) {
+    // Keep cancelOnError completion inside the caller's zone (fakeAsync) when
+    // source.cancel() returns dart:async's root-zoned Future._nullFuture.
+    StreamSubscription<List<int>>? sub;
+    late final StreamController<List<int>> controller;
+    void fail(Object error, [StackTrace? stackTrace]) {
+      sub?.cancel().ignore();
+      if (!controller.isClosed) {
+        controller.addError(error, stackTrace);
+        unawaited(controller.close());
+      }
+    }
+
+    controller = StreamController<List<int>>(
+      onListen: () => sub = source
+          .timeout(
+            _requestTimeout,
+            onTimeout: (sink) {
+              sink.addError(
+                TimeoutException(
+                  'Timed out streaming chapter',
+                  _requestTimeout,
+                ),
+              );
+              sink.close();
+            },
+          )
+          .listen(
+            controller.add,
+            onError: fail,
+            onDone: () {
+              if (!controller.isClosed) unawaited(controller.close());
+            },
+          ),
+      onPause: () => sub?.pause(),
+      onResume: () => sub?.resume(),
+      onCancel: () => sub?.cancel().ignore(),
+    );
+    return controller.stream;
   }
 }

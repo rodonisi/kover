@@ -1,15 +1,23 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:html/dom.dart';
 import 'package:kover/database/app_database.dart';
-import 'package:kover/database/converters/page_content_converter.dart';
 import 'package:kover/models/book_chapter_model.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/models/page_content.dart';
 import 'package:kover/models/pdf_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
 import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/book_sync_operations.dart';
 import 'package:kover/utils/chunked_fetch.dart';
+import 'package:kover/utils/epub_font_parser.dart';
+import 'package:kover/utils/epub_resource_normalizer.dart';
 import 'package:kover/utils/logging.dart';
+import 'package:kover/utils/sha256_hex.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'book_repository.g.dart';
@@ -17,19 +25,19 @@ part 'book_repository.g.dart';
 @Riverpod(keepAlive: true)
 BookRepository bookRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
+  final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
   final apiKey = ref.watch(apiKeyProvider);
 
   final client = BookSyncOperations(client: restClient, apiKey: apiKey!);
-  return BookRepository(db, client);
+  return BookRepository(db: db, storage: storage, client: client);
 }
 
-class BookRepository {
-  final AppDatabase _db;
-  final BookSyncOperations _client;
-
-  BookRepository(this._db, this._client);
-
+class const BookRepository({
+  required final AppDatabase _db,
+  required final StorageAdapter _storage,
+  required final BookSyncOperations _client,
+}) {
   /// Watch TOC for [chapterId]
   Stream<List<BookChapterModel>> watchBookChapters(int chapterId) {
     return _db.bookDao.watchToc(chapterId).map(_buildTree);
@@ -42,27 +50,38 @@ class BookRepository {
     required int chapterId,
     required int page,
   }) async {
-    final isDownloaded = await _db.downloadDao
-        .isChapterDownloaded(chapterId: chapterId)
-        .getSingle();
-
-    if (isDownloaded) {
-      log.debug(
-        'using downloaded page for chapter',
-        attributes: {
-          'chapter_id': chapterId,
-          'page': page,
-        },
-      );
-      final p = await _db.downloadDao
-          .getPage(chapterId: chapterId, page: page)
-          .getSingle();
-      return pageContentConverter.fromSql(p.data);
+    final path = await _downloadedPagePath(chapterId, page);
+    if (path == null) {
+      return _client.getPageContent(chapterId: chapterId, page: page);
     }
 
-    return _client.getPageContent(
-      chapterId: chapterId,
-      page: page,
+    log.debug(
+      'using downloaded page for chapter',
+      attributes: {'chapter_id': chapterId, 'page': page},
+    );
+    final root = await _readStoredEpubFragment(chapterId, page, path);
+    if (root == null) {
+      return _client.getPageContent(chapterId: chapterId, page: page);
+    }
+
+    final fonts = EpubFontParser.parse(root.querySelectorAll('style'));
+    final imageKeys = EpubResourceNormalizer.collectEpubImageKeys(root);
+    final resources = <String, Uint8List>{};
+    for (final key in imageKeys) {
+      final resourceKey = StorageAdapter.chapterResourceKey(
+        chapterId,
+        sha256Hex(key),
+      );
+      final resourceBytes = await _storage.readBytes(resourceKey);
+      if (resourceBytes != null && resourceBytes.isNotEmpty) {
+        resources[key] = resourceBytes;
+      }
+    }
+
+    return PageContent(
+      root: root,
+      fonts: fonts,
+      resources: resources.isEmpty ? const {} : Map.unmodifiable(resources),
     );
   }
 
@@ -71,51 +90,77 @@ class BookRepository {
   Future<ImageModel> getImagePage({
     required int chapterId,
     required int page,
-  }) async {
-    if (await _db.downloadDao
-        .isChapterDownloaded(chapterId: chapterId)
-        .getSingle()) {
-      log.debug(
-        'using downloaded page for chapter',
-        attributes: {
-          'chapter_id': chapterId,
-          'page': page,
-        },
-      );
-      final p = await _db.downloadDao
-          .getPage(chapterId: chapterId, page: page)
-          .getSingle();
+  }) => _readStoredOrRemote(
+    chapterId: chapterId,
+    page: page,
+    fetch: () => _client.getImagePage(chapterId: chapterId, page: page),
+    fromFile: (path) => ImageModel.file(path: path),
+    fromBytes: (bytes) => ImageModel(data: bytes),
+  );
 
-      return ImageModel(data: p.data);
+  Future<PdfModel> getPdf({required int chapterId}) => _readStoredOrRemote(
+    chapterId: chapterId,
+    page: 0,
+    fetch: () => _client.getPdf(chapterId: chapterId),
+    fromFile: (path) => PdfModel.file(path: path),
+    fromBytes: (bytes) => PdfModel(data: bytes),
+  );
+
+  Future<T> _readStoredOrRemote<T>({
+    required int chapterId,
+    required int page,
+    required Future<Uint8List> Function() fetch,
+    required T Function(String path) fromFile,
+    required T Function(Uint8List bytes) fromBytes,
+  }) async {
+    final path = await _downloadedPagePath(chapterId, page);
+    if (path == null) {
+      return fromBytes(await fetch());
     }
 
-    return ImageModel(
-      data: await _client.getImagePage(chapterId: chapterId, page: page),
+    log.debug(
+      'using downloaded page for chapter',
+      attributes: {'chapter_id': chapterId, 'page': page},
     );
+    if (await _storage.resolveFilePath(path) case final filePath?) {
+      return fromFile(filePath);
+    }
+    final bytes = await _storage.readBytes(path);
+    if (bytes != null && bytes.isNotEmpty) {
+      return fromBytes(bytes);
+    }
+
+    return fromBytes(await fetch());
   }
 
-  Future<PdfModel> getPdf({
-    required int chapterId,
-  }) async {
-    if (await _db.downloadDao
+  Future<String?> _downloadedPagePath(int chapterId, int page) async {
+    if (!await _db.downloadDao
         .isChapterDownloaded(chapterId: chapterId)
         .getSingle()) {
-      log.debug(
-        'using downloaded PDF for chapter',
-        attributes: {
-          'chapter_id': chapterId,
-        },
-      );
-      final p = await _db.downloadDao
-          .getPage(chapterId: chapterId, page: 0)
-          .getSingle();
-
-      return PdfModel(data: p.data);
+      return null;
     }
+    final row = await _db.downloadDao
+        .getPage(chapterId: chapterId, page: page)
+        .getSingleOrNull();
+    return row?.path;
+  }
 
-    return PdfModel(
-      data: await _client.getPdf(chapterId: chapterId),
-    );
+  Future<DocumentFragment?> _readStoredEpubFragment(
+    int chapterId,
+    int page,
+    String path,
+  ) async {
+    try {
+      final bytes = await _storage.readBytes(path);
+      if (bytes == null || bytes.isEmpty) return null;
+      return DocumentFragment.html(utf8.decode(bytes));
+    } on FormatException catch (e) {
+      log.warning(
+        'failed to read local epub page',
+        attributes: {'chapter_id': chapterId, 'page': page, 'error': e},
+      );
+      return null;
+    }
   }
 
   /// Refresh the table of contents for [chapterId] by fetching it from the

@@ -5,6 +5,7 @@ import 'package:kover/models/enums/sort_direction.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/models/series_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/models/enums/order_by_option.dart';
 import 'package:kover/sync/chapter_sync_operations.dart';
@@ -12,6 +13,7 @@ import 'package:kover/sync/series_sync_operations.dart';
 import 'package:kover/sync/volume_sync_operations.dart';
 import 'package:kover/utils/chunked_fetch.dart';
 import 'package:kover/utils/logging.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -20,12 +22,14 @@ part 'series_repository.g.dart';
 @Riverpod(keepAlive: true)
 SeriesRepository seriesRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
+  final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
   final client = SeriesSyncOperations(client: restClient);
   final volumeClient = VolumeSyncOperations(client: restClient);
   final chapterClient = ChapterSyncOperations(client: restClient);
   return SeriesRepository(
     db: db,
+    storage: storage,
     client: client,
     volumeClient: volumeClient,
     chapterClient: chapterClient,
@@ -34,6 +38,7 @@ SeriesRepository seriesRepository(Ref ref) {
 
 class const SeriesRepository({
   required final AppDatabase _db,
+  required final StorageAdapter _storage,
   required final SeriesSyncOperations _client,
   required final VolumeSyncOperations _volumeClient,
   required final ChapterSyncOperations _chapterClient,
@@ -143,17 +148,20 @@ class const SeriesRepository({
     return _db.seriesDao
         .seriesCover(seriesId: seriesId)
         .watchSingleOrNull()
+        .distinct()
         .asyncMap((
           cover,
         ) async {
           if (cover != null) {
-            final image = ImageModel(data: cover.image);
-            return image;
+            final bytes = await _storage.readBytes(cover.path);
+            if (bytes != null && bytes.isNotEmpty) {
+              return ImageModel(data: bytes);
+            }
           }
           try {
             final remoteCover = await _client.getSeriesCover(seriesId);
             if (remoteCover != null) {
-              return ImageModel(data: remoteCover.image.value);
+              return ImageModel(data: remoteCover);
             }
           } catch (e, stacktrace) {
             log.error(
@@ -468,7 +476,7 @@ class const SeriesRepository({
     final missingIds = await _db.seriesDao.getMissingCovers();
     await chunkedFetch(
       items: missingIds,
-      fetchCallback: (id) => _client.getSeriesCover(id),
+      fetchCallback: _fetchAndStoreSeriesCover,
       upsertCallback: (batch) =>
           _db.seriesDao.upsertSeriesCoversBatch(batch.whereType()),
     );
@@ -476,7 +484,7 @@ class const SeriesRepository({
 
   /// Refresh all covers for series [seriesId], including volume and chapter covers.
   Future<void> refreshCovers({required int seriesId}) async {
-    final seriesCover = await _client.getSeriesCover(seriesId);
+    final seriesCover = await _fetchAndStoreSeriesCover(seriesId);
     if (seriesCover != null) {
       await _db.seriesDao.upsertSeriesCover(seriesCover);
     }
@@ -484,10 +492,9 @@ class const SeriesRepository({
     final volumeIds = details.volumes.map((v) => v.volume.id.value).toList();
     await chunkedFetch(
       items: volumeIds,
-      fetchCallback: (id) => _volumeClient.getVolumeCover(id),
-      upsertCallback: (covers) async => _db.volumesDao.upsertVolumeCoversBatch(
-        covers.whereType<VolumeCoversCompanion>(),
-      ),
+      fetchCallback: _fetchAndStoreVolumeCover,
+      upsertCallback: (covers) =>
+          _db.volumesDao.upsertVolumeCoversBatch(covers.whereType()),
     );
     final chapters = details.volumes.expand((v) => v.chapters).toList();
     chapters.addAll(details.chapters);
@@ -495,11 +502,47 @@ class const SeriesRepository({
     final chapterIds = chapters.map((c) => c.chapter.id.value).toSet();
     await chunkedFetch(
       items: chapterIds,
-      fetchCallback: (id) => _chapterClient.getChapterCover(id),
-      upsertCallback: (covers) async =>
-          _db.chaptersDao.upsertChapterCoversBatch(
-            covers.whereType<ChapterCoversCompanion>(),
-          ),
+      fetchCallback: _fetchAndStoreChapterCover,
+      upsertCallback: (covers) =>
+          _db.chaptersDao.upsertChapterCoversBatch(covers.whereType()),
+    );
+  }
+
+  Future<SeriesCoversCompanion?> _fetchAndStoreSeriesCover(int seriesId) async {
+    final bytes = await _client.getSeriesCover(seriesId);
+    if (bytes == null) return null;
+    final path = StorageAdapter.coverKey(.series, seriesId);
+    await _storage.writeBytes(path, bytes);
+    return SeriesCoversCompanion.insert(
+      seriesId: Value(seriesId),
+      path: path,
+      updatedAt: DateTime.timestamp().microsecondsSinceEpoch,
+    );
+  }
+
+  Future<VolumeCoversCompanion?> _fetchAndStoreVolumeCover(int volumeId) async {
+    final bytes = await _volumeClient.getVolumeCover(volumeId);
+    if (bytes == null) return null;
+    final path = StorageAdapter.coverKey(.volumes, volumeId);
+    await _storage.writeBytes(path, bytes);
+    return VolumeCoversCompanion.insert(
+      volumeId: Value(volumeId),
+      path: path,
+      updatedAt: DateTime.timestamp().microsecondsSinceEpoch,
+    );
+  }
+
+  Future<ChapterCoversCompanion?> _fetchAndStoreChapterCover(
+    int chapterId,
+  ) async {
+    final bytes = await _chapterClient.getChapterCover(chapterId);
+    if (bytes == null) return null;
+    final path = StorageAdapter.coverKey(.chapters, chapterId);
+    await _storage.writeBytes(path, bytes);
+    return ChapterCoversCompanion.insert(
+      chapterId: Value(chapterId),
+      path: path,
+      updatedAt: DateTime.timestamp().microsecondsSinceEpoch,
     );
   }
 }

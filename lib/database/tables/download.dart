@@ -20,7 +20,7 @@ class DownloadedPages extends Table {
     onDelete: KeyAction.cascade,
   )();
   IntColumn get page => integer()();
-  BlobColumn get data => blob()();
+  TextColumn get path => text()();
 
   DateTimeColumn get created => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get lastSync => dateTime().withDefault(currentDateAndTime)();

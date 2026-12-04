@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/chapter_model.dart';
 import 'package:kover/models/enums/order_by_option.dart';
@@ -5,9 +6,11 @@ import 'package:kover/models/enums/sort_direction.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/models/reading_list_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/reading_list_sync_operations.dart';
 import 'package:kover/utils/chunked_fetch.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'reading_lists_repository.g.dart';
@@ -15,14 +18,16 @@ part 'reading_lists_repository.g.dart';
 @Riverpod(keepAlive: true)
 ReadingListsRepository readingListsRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
+  final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
   final client = ReadingListSyncOperations(client: restClient);
 
-  return ReadingListsRepository(db: db, client: client);
+  return ReadingListsRepository(db: db, storage: storage, client: client);
 }
 
 class const ReadingListsRepository({
   required final AppDatabase _db,
+  required final StorageAdapter _storage,
   required final ReadingListSyncOperations _client,
 }) {
   /// Watch all reading lists, optionally filtered by [query] and ordered by
@@ -79,9 +84,13 @@ class const ReadingListsRepository({
     return _db.readingListsDao
         .readingListCover(readingListId: readingListId)
         .watchSingleOrNull()
+        .distinct()
         .asyncMap((cover) async {
           if (cover != null) {
-            return ImageModel(data: cover.image);
+            final bytes = await _storage.readBytes(cover.path);
+            if (bytes != null && bytes.isNotEmpty) {
+              return ImageModel(data: bytes);
+            }
           }
 
           try {
@@ -89,7 +98,7 @@ class const ReadingListsRepository({
               readingListId,
             );
             if (remoteCover != null) {
-              return ImageModel(data: remoteCover.image.value);
+              return ImageModel(data: remoteCover);
             }
           } catch (_) {
             return null;
@@ -121,7 +130,17 @@ class const ReadingListsRepository({
 
     await chunkedFetch(
       items: missingIds,
-      fetchCallback: (id) => _client.getReadingListCover(id),
+      fetchCallback: (id) async {
+        final bytes = await _client.getReadingListCover(id);
+        if (bytes == null) return null;
+        final path = StorageAdapter.coverKey(.readingLists, id);
+        await _storage.writeBytes(path, bytes);
+        return ReadingListCoversCompanion.insert(
+          readingListId: Value(id),
+          path: path,
+          updatedAt: DateTime.timestamp().microsecondsSinceEpoch,
+        );
+      },
       upsertCallback: (batch) =>
           _db.readingListsDao.upsertReadingListCoversBatch(batch.whereType()),
     );

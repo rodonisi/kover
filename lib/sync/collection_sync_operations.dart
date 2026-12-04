@@ -56,14 +56,14 @@ class const CollectionSyncOperations({required final Openapi _client}) {
   }
 
   /// Fetch collection cover for [collectionId]
-  Future<CollectionCoversCompanion?> getCollectionCover(
+  Future<Uint8List?> getCollectionCover(
     int collectionId,
   ) async {
     final res = await _client.apiImageCollectionCoverGet(
       collectionTagId: collectionId,
     );
 
-    if (!res.isSuccessful) {
+    if (!res.isSuccessful || res.bodyBytes.isEmpty) {
       log.debug(
         'failed to download collection cover',
         attributes: {
@@ -74,9 +74,6 @@ class const CollectionSyncOperations({required final Openapi _client}) {
       return null;
     }
 
-    return CollectionCoversCompanion(
-      collectionId: Value(collectionId),
-      image: Value(res.bodyBytes),
-    );
+    return res.bodyBytes;
   }
 }

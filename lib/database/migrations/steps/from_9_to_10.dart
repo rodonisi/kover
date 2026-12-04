@@ -5,9 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:html/parser.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/app_database.steps.dart';
-import 'package:kover/database/converters/page_content_converter.dart';
 import 'package:kover/models/enums/format.dart';
-import 'package:kover/models/page_content.dart';
 import 'package:kover/utils/epub_font_parser.dart';
 import 'package:kover/utils/logging.dart';
 
@@ -28,7 +26,7 @@ final pageBlobConverter = TypeConverter.jsonb<Map<String, dynamic>>(
 );
 
 /// Moves the font bytes embedded in pre-migration epub page blobs into the
-/// fonts table and rewrites the blobs to only carry [FontFace] models.
+/// fonts table and rewrites the blobs to only carry font face descriptors.
 ///
 /// Legacy blobs embed their bytes as a `{family: [bytes]}` map whose order
 /// matches the order of the `@font-face` sources declared in the stored
@@ -38,39 +36,36 @@ final pageBlobConverter = TypeConverter.jsonb<Map<String, dynamic>>(
 /// leaving the legacy map behind would break JSON decoding of the page at
 /// read time.
 Future<void> _migrateLegacyPageFonts(AppDatabase db) async {
-  final relevantChaptersQuery =
-      db.selectOnly(db.chapters).join([
-          innerJoin(
-            db.downloadedPages,
-            db.chapters.id.equalsExp(db.downloadedPages.chapterId),
-          ),
-        ])
-        ..addColumns([db.chapters.id])
-        ..where(db.chapters.format.equals(Format.epub.name))
-        ..groupBy([db.chapters.id]);
-
-  final relevantChapters = await relevantChaptersQuery
-      .map((result) => result.read(db.chapters.id))
+  final chapterRows = await db
+      .customSelect(
+        'SELECT DISTINCT c.id AS id FROM chapters c '
+        'INNER JOIN downloaded_pages dp ON c.id = dp.chapter_id '
+        'WHERE c.format = ?',
+        variables: [Variable.withString(Format.epub.name)],
+      )
       .get();
 
-  for (final id in relevantChapters) {
-    if (id == null) continue;
+  for (final chapterRow in chapterRows) {
+    final id = chapterRow.read<int>('id');
 
-    final pagesQuery = db.select(db.downloadedPages)
-      ..where((tbl) => tbl.chapterId.equals(id));
-    final pages = await pagesQuery.get();
+    final pageRows = await db
+        .customSelect(
+          'SELECT page, data FROM downloaded_pages WHERE chapter_id = ?',
+          variables: [Variable.withInt(id)],
+        )
+        .get();
 
-    for (final page in pages) {
+    for (final pageRow in pageRows) {
+      final pageNum = pageRow.read<int>('page');
+      final rawData = pageRow.read<Uint8List>('data');
+
       try {
-        final blob = pageBlobConverter.fromSql(page.data);
-
+        final blob = pageBlobConverter.fromSql(rawData);
         final legacyFonts = blob['fonts'];
         if (legacyFonts is List) continue;
 
         final root = parseFragment(blob['root'] as String? ?? '');
-        final faces = EpubFontParser.parse(
-          root.querySelectorAll('style'),
-        );
+        final faces = EpubFontParser.parse(root.querySelectorAll('style'));
 
         final consumedPerFamily = <String, int>{};
         for (final face in faces) {
@@ -89,49 +84,49 @@ Future<void> _migrateLegacyPageFonts(AppDatabase db) async {
           final data = Uint8List.fromList(
             base64Decode(familyBytes[index] as String),
           );
-          await db
-              .into(db.fonts)
-              .insert(
-                FontsCompanion.insert(
-                  family: face.family,
-                  weight: Value(face.weight),
-                  url: face.url,
-                  data: data,
-                ),
-                onConflict: DoUpdate(
-                  (_) => FontsCompanion.insert(
-                    family: face.family,
-                    weight: Value(face.weight),
-                    url: face.url,
-                    data: data,
-                  ),
-                  target: [db.fonts.url],
-                ),
-              );
+          await db.customStatement(
+            'INSERT INTO fonts (family, weight, url, data) '
+            'VALUES (?, ?, ?, ?) '
+            'ON CONFLICT(url) DO UPDATE SET '
+            'family = excluded.family, '
+            'weight = excluded.weight, '
+            'data = excluded.data',
+            [face.family, face.weight, face.url, data],
+          );
         }
 
-        blob['fonts'] = [for (final face in faces) face.toJson()];
-        final updatedContent = PageContent.fromJson(blob);
+        final updatedBlob = <String, dynamic>{
+          'root': root.outerHtml,
+          'fonts': [
+            for (final face in faces)
+              {
+                'family': face.family,
+                'weight': face.weight,
+                'url': face.url,
+              },
+          ],
+        };
 
-        await (db.update(db.downloadedPages)..where(
-              (tbl) => tbl.chapterId.equals(id) & tbl.page.equals(page.page),
-            ))
-            .write(
-              DownloadedPagesCompanion(
-                data: Value(pageContentConverter.toSql(updatedContent)),
-              ),
-            );
+        await db.customUpdate(
+          'UPDATE downloaded_pages SET data = ? '
+          'WHERE chapter_id = ? AND page = ?',
+          variables: [
+            Variable.withBlob(pageBlobConverter.toSql(updatedBlob)),
+            Variable.withInt(id),
+            Variable.withInt(pageNum),
+          ],
+        );
 
         log.info(
           'migrated legacy epub page fonts',
-          attributes: {'chapter_id': id, 'page': page.page},
+          attributes: {'chapter_id': id, 'page': pageNum},
         );
       } catch (e, stacktrace) {
         log.error(
           'failed to migrate fonts of downloaded epub page',
           error: e,
           stacktrace: stacktrace,
-          attributes: {'chapter_id': id, 'page': page.page},
+          attributes: {'chapter_id': id, 'page': pageNum},
         );
       }
     }

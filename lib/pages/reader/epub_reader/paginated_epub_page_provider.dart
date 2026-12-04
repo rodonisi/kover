@@ -87,7 +87,7 @@ Future<PaginatedEpubPageModel> paginatedEpubPage(
   if (settings.fontFamily case final family?) {
     await fontManager.ensureServerFontLoaded(family);
   }
-  await fontManager.ensureLoaded(content.fonts);
+  await fontManager.ensureLoaded(chapterId, content.fonts);
 
   final scrollId = page == reader.initialPage ? reader.bookScrollId : null;
 

@@ -71,8 +71,8 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
-  /// Fetches a specific page blob by chapterId + page index.
-  SingleSelectable<DownloadedPage> getPage({
+  /// Fetches a specific page entry by [chapterId] and [page] index.
+  Selectable<DownloadedPage> getPage({
     required int chapterId,
     required int page,
   }) {
@@ -106,27 +106,26 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
-  Future<void> deleteVolume({required int volumeId}) async {
-    await transaction(() async {
+  Future<List<int>> deleteVolume({required int volumeId}) =>
+      _deletePagesWhere(chapters.volumeId.equals(volumeId));
+
+  Future<List<int>> deleteSeries({required int seriesId}) =>
+      _deletePagesWhere(chapters.seriesId.equals(seriesId));
+
+  Future<List<int>> _deletePagesWhere(Expression<bool> chapterFilter) {
+    return transaction(() async {
       final chapterIdsQuery = selectOnly(chapters)
         ..addColumns([chapters.id])
-        ..where(chapters.volumeId.equals(volumeId));
+        ..where(chapterFilter);
+      final chapterIds = await chapterIdsQuery
+          .map((row) => row.read(chapters.id)!)
+          .get();
 
       await (delete(
         downloadedPages,
       )..where((tbl) => tbl.chapterId.isInQuery(chapterIdsQuery))).go();
-    });
-  }
 
-  Future<void> deleteSeries({required int seriesId}) async {
-    await transaction(() async {
-      final chapterIdsQuery = selectOnly(chapters)
-        ..addColumns([chapters.id])
-        ..where(chapters.seriesId.equals(seriesId));
-
-      await (delete(
-        downloadedPages,
-      )..where((tbl) => tbl.chapterId.isInQuery(chapterIdsQuery))).go();
+      return chapterIds;
     });
   }
 

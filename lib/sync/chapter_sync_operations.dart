@@ -1,6 +1,6 @@
-import 'package:drift/drift.dart';
+import 'dart:typed_data';
+
 import 'package:kover/api/openapi.swagger.dart';
-import 'package:kover/database/app_database.dart';
 import 'package:kover/utils/logging.dart';
 
 class const ChapterSyncOperations({required final Openapi _client}) {
@@ -23,10 +23,10 @@ class const ChapterSyncOperations({required final Openapi _client}) {
   }
 
   /// Fetch chapter cover for [chapterId]
-  Future<ChapterCoversCompanion?> getChapterCover(int chapterId) async {
+  Future<Uint8List?> getChapterCover(int chapterId) async {
     final res = await _client.apiImageChapterCoverGet(chapterId: chapterId);
 
-    if (!res.isSuccessful) {
+    if (!res.isSuccessful || res.bodyBytes.isEmpty) {
       log.debug(
         'failed to download chapter cover',
         attributes: {
@@ -37,9 +37,6 @@ class const ChapterSyncOperations({required final Openapi _client}) {
       return null;
     }
 
-    return ChapterCoversCompanion(
-      chapterId: Value(chapterId),
-      image: Value(res.bodyBytes),
-    );
+    return res.bodyBytes;
   }
 }

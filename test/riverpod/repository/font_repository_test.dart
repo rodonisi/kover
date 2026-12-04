@@ -1,214 +1,268 @@
-import 'package:drift/drift.dart' hide isNull, isNotNull;
-import 'package:drift/native.dart';
-import 'package:fake_async/fake_async.dart';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kover/database/app_database.dart';
 import 'package:kover/models/font_face.dart';
 import 'package:kover/riverpod/repository/font_repository.dart';
 import 'package:kover/sync/book_sync_operations.dart';
+import 'package:kover/utils/cancellation_token.dart';
+import 'package:kover/utils/sha256_hex.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
+import '../../utils/storage/memory_storage_adapter.dart';
 import 'font_repository_test.mocks.dart';
 
 @GenerateNiceMocks([MockSpec<BookSyncOperations>()])
 void main() {
-  late AppDatabase database;
+  late MemoryStorageAdapter storage;
   late MockBookSyncOperations client;
   late FontRepository repository;
 
+  const face = FontFace(family: 'TestFont', url: 'fonts/regular.ttf');
+  final fontBytes = Uint8List.fromList([1, 2, 3]);
+
   setUp(() {
-    database = AppDatabase(
-      DatabaseConnection(
-        NativeDatabase.memory(),
-        // Recommended for widget tests to avoid test errors.
-        closeStreamsSynchronously: true,
-      ),
-    );
+    storage = MemoryStorageAdapter();
     client = MockBookSyncOperations();
-    repository = FontRepository(db: database, client: client);
+    repository = FontRepository(storage: storage, client: client);
   });
-
-  tearDown(() async {
-    await database.close();
-  });
-
-  const face = FontFace(family: 'TestFont', url: 'fonts://t/regular.ttf');
-
-  final fontBytes = (
-    bytes: Uint8List.fromList([1, 2, 3]),
-    mimeType: 'font/ttf',
-  );
 
   group('FontRepository', () {
     group('getFontData', () {
       test(
         'when the font is cached, then returns the cached bytes',
-        () {
-          fakeAsync((async) {
-            Uint8List? data;
+        () async {
+          final key = StorageAdapter.chapterResourceKey(7, sha256Hex(face.url));
+          await storage.writeBytes(key, Uint8List.fromList([9, 9]));
 
-            database.fontDao
-                .upsertFont(
-                  FontsCompanion.insert(
-                    family: face.family,
-                    url: face.url,
-                    data: Uint8List.fromList([9, 9]),
-                  ),
-                )
-                .then((_) {});
+          final data = await repository.getFontData(chapterId: 7, font: face);
 
-            repository.getFontData(face).then((v) => data = v);
-
-            async.flushMicrotasks();
-
-            expect(data, Uint8List.fromList([9, 9]));
-            verifyNever(client.getFontBytes(any));
-          });
+          expect(data, Uint8List.fromList([9, 9]));
+          verifyNever(
+            client.getBookResource(
+              chapterId: anyNamed('chapterId'),
+              file: anyNamed('file'),
+            ),
+          );
         },
       );
 
       test(
         'when the font is not cached, then fetches and returns its bytes',
-        () {
-          fakeAsync((async) {
-            Uint8List? data;
-            List<Font> rows = [];
+        () async {
+          final otherKey = StorageAdapter.chapterResourceKey(
+            1,
+            sha256Hex(face.url),
+          );
+          await storage.writeBytes(otherKey, Uint8List.fromList([9, 9]));
+          when(
+            client.getBookResource(chapterId: 2, file: face.url),
+          ).thenAnswer((_) async => fontBytes);
 
-            when(client.getFontBytes(any)).thenAnswer((_) async => fontBytes);
+          final data = await repository.getFontData(chapterId: 2, font: face);
 
-            repository.getFontData(face).then((v) => data = v);
-            database.select(database.fonts).get().then((v) => rows = v);
-
-            async.flushMicrotasks();
-
-            expect(data, fontBytes.bytes);
-            verify(client.getFontBytes(face.url)).called(1);
-            expect(rows, isEmpty);
-          });
+          expect(data, fontBytes);
+          verify(client.getBookResource(chapterId: 2, file: face.url))
+              .called(1);
+          expect(
+            await storage.exists(
+              StorageAdapter.chapterResourceKey(2, sha256Hex(face.url)),
+            ),
+            isFalse,
+          );
         },
       );
 
       test(
         'when the fetch fails, then returns null',
-        () {
-          fakeAsync((async) {
-            Uint8List? data;
+        () async {
+          when(
+            client.getBookResource(chapterId: 7, file: face.url),
+          ).thenAnswer((_) async => null);
 
-            when(client.getFontBytes(any)).thenAnswer((_) async => null);
-
-            repository.getFontData(face).then((v) => data = v);
-
-            async.flushMicrotasks();
-
-            expect(data, isNull);
-          });
+          expect(
+            await repository.getFontData(chapterId: 7, font: face),
+            isNull,
+          );
         },
       );
+
+      test('skips external font urls', () async {
+        for (final url in [
+          'https://cdn.example/f.ttf',
+          '//cdn.example/f.ttf',
+          'data:font/ttf;base64,AAAA',
+        ]) {
+          expect(
+            await repository.getFontData(
+              chapterId: 7,
+              font: FontFace(family: 'Ext', url: url),
+            ),
+            isNull,
+          );
+        }
+        verifyNever(
+          client.getBookResource(
+            chapterId: anyNamed('chapterId'),
+            file: anyNamed('file'),
+          ),
+        );
+      });
     });
 
     group('saveFonts', () {
       test(
         'when a font is new, then fetches and persists it',
-        () {
-          fakeAsync((async) {
-            List<Font> rows = [];
+        () async {
+          when(
+            client.getBookResource(
+              chapterId: 4,
+              file: face.url,
+              cancellationToken: anyNamed('cancellationToken'),
+            ),
+          ).thenAnswer((_) async => fontBytes);
 
-            when(client.getFontBytes(any)).thenAnswer((_) async => fontBytes);
+          await repository.saveFonts(chapterId: 4, fonts: [face]);
 
-            repository.saveFonts([face]).then((_) {
-              database.select(database.fonts).get().then((v) => rows = v);
-            });
-
-            async.flushMicrotasks();
-
-            expect(rows, hasLength(1));
-            expect(rows.single.family, face.family);
-            expect(rows.single.url, face.url);
-            expect(rows.single.data, fontBytes.bytes);
-            expect(rows.single.mimeType, fontBytes.mimeType);
-          });
+          final key = StorageAdapter.chapterResourceKey(4, sha256Hex(face.url));
+          expect(await storage.readBytes(key), fontBytes);
         },
       );
 
       test(
         'when a font is already cached, then does not fetch it again',
-        () {
-          fakeAsync((async) {
-            List<Font> rows = [];
+        () async {
+          final key = StorageAdapter.chapterResourceKey(4, sha256Hex(face.url));
+          await storage.writeBytes(key, fontBytes);
 
-            when(client.getFontBytes(any)).thenAnswer((_) async => fontBytes);
+          await repository.saveFonts(chapterId: 4, fonts: [face]);
 
-            repository.saveFonts([face]).then((_) {});
-
-            async.flushMicrotasks();
-            clearInteractions(client);
-
-            repository.saveFonts([face]).then((_) {
-              database.select(database.fonts).get().then((v) => rows = v);
-            });
-
-            async.flushMicrotasks();
-
-            verifyNever(client.getFontBytes(any));
-            expect(rows, hasLength(1));
-          });
+          verifyNever(
+            client.getBookResource(
+              chapterId: anyNamed('chapterId'),
+              file: anyNamed('file'),
+              cancellationToken: anyNamed('cancellationToken'),
+            ),
+          );
         },
       );
 
       test(
         'when a fetch fails, then still saves the remaining fonts',
-        () {
-          fakeAsync((async) {
-            List<Font> rows = [];
-            const otherFace = FontFace(
-              family: 'OtherFont',
-              url: 'fonts://o/regular.ttf',
-            );
+        () async {
+          const otherFace = FontFace(
+            family: 'OtherFont',
+            url: 'fonts/other.ttf',
+          );
+          const extFace = FontFace(
+            family: 'ExtFont',
+            url: 'https://cdn.example/ext.ttf',
+          );
+          when(
+            client.getBookResource(
+              chapterId: 4,
+              file: face.url,
+              cancellationToken: anyNamed('cancellationToken'),
+            ),
+          ).thenAnswer((_) async => null);
+          when(
+            client.getBookResource(
+              chapterId: 4,
+              file: otherFace.url,
+              cancellationToken: anyNamed('cancellationToken'),
+            ),
+          ).thenAnswer((_) async => fontBytes);
 
-            when(client.getFontBytes(face.url)).thenAnswer((_) async => null);
-            when(client.getFontBytes(otherFace.url))
-                .thenAnswer((_) async => fontBytes);
+          await repository.saveFonts(
+            chapterId: 4,
+            fonts: [extFace, face, otherFace],
+          );
 
-            repository.saveFonts([face, otherFace]).then((_) {
-              database.select(database.fonts).get().then((v) => rows = v);
-            });
-
-            async.flushMicrotasks();
-
-            expect(rows.map((r) => r.family), ['OtherFont']);
-          });
+          expect(
+            await storage.exists(
+              StorageAdapter.chapterResourceKey(4, sha256Hex(extFace.url)),
+            ),
+            isFalse,
+          );
+          expect(
+            await storage.exists(
+              StorageAdapter.chapterResourceKey(4, sha256Hex(face.url)),
+            ),
+            isFalse,
+          );
+          expect(
+            await storage.exists(
+              StorageAdapter.chapterResourceKey(4, sha256Hex(otherFace.url)),
+            ),
+            isTrue,
+          );
         },
       );
 
       test(
-        'when two fonts share an url, then only one row and one fetch happen',
-        () {
-          fakeAsync((async) {
-            List<Font> rows = [];
+        'when two fonts share an url, then only one file and one fetch happen',
+        () async {
+          when(
+            client.getBookResource(
+              chapterId: 4,
+              file: face.url,
+              cancellationToken: anyNamed('cancellationToken'),
+            ),
+          ).thenAnswer((_) async => fontBytes);
 
-            when(client.getFontBytes(any)).thenAnswer((_) async => fontBytes);
+          await repository.saveFonts(
+            chapterId: 4,
+            fonts: [
+              face,
+              FontFace(family: 'SameFile', weight: 700, url: face.url),
+            ],
+          );
 
-            repository
-                .saveFonts([
-                  face,
-                  FontFace(
-                    family: 'SameFile',
-                    weight: 700,
-                    url: face.url,
-                  ),
-                ])
-                .then((_) {
-                  database.select(database.fonts).get().then((v) => rows = v);
-                });
-
-            async.flushMicrotasks();
-
-            verify(client.getFontBytes(face.url)).called(1);
-            expect(rows, hasLength(1));
-          });
+          verify(
+            client.getBookResource(
+              chapterId: 4,
+              file: face.url,
+              cancellationToken: anyNamed('cancellationToken'),
+            ),
+          ).called(1);
+          expect(
+            await storage.exists(
+              StorageAdapter.chapterResourceKey(4, sha256Hex(face.url)),
+            ),
+            isTrue,
+          );
         },
       );
+
+      test('aborts before writing when cancelled', () async {
+        final token = CancellationToken();
+        when(
+          client.getBookResource(
+            chapterId: 4,
+            file: face.url,
+            cancellationToken: token,
+          ),
+        ).thenAnswer((_) async {
+          token.cancel();
+          return fontBytes;
+        });
+
+        await expectLater(
+          repository.saveFonts(
+            chapterId: 4,
+            fonts: [face],
+            cancellationToken: token,
+          ),
+          throwsA(isA<CancellationException>()),
+        );
+        expect(
+          await storage.exists(
+            StorageAdapter.chapterResourceKey(4, sha256Hex(face.url)),
+          ),
+          isFalse,
+        );
+      });
     });
   });
 }
