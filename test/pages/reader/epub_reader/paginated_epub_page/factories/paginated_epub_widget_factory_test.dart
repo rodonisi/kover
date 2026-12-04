@@ -169,6 +169,34 @@ void main() {
         );
       });
 
+      test('matches svg extension on path only', () {
+        final factory = PaginatedEpubWidgetFactory(
+          resources: {
+            'OEBPS/photo.png?from=cover.svg': _pngBytes,
+            '../Images/vec 1.SVG?x=1#id': _svgBytes,
+          },
+        );
+
+        expect(
+          factory.imageProviderFromNetwork('OEBPS/photo.png?from=cover.svg'),
+          isA<MemoryImage>(),
+        );
+        expect(
+          factory.imageProviderFromNetwork(
+            'https://example.com/bg.png?source=cover.svg#icon.svg',
+          ),
+          isA<NetworkImage>(),
+        );
+        expect(
+          factory.imageProviderFromNetwork('../Images/vec 1.SVG?x=1#id'),
+          isNull,
+        );
+        expect(
+          factory.imageProviderFromNetwork('https://example.com/bg.svg?v=1'),
+          isNull,
+        );
+      });
+
       testWidgets('renders raster and svg resources', (tester) async {
         const html =
             '<div style="background-image: url(\'OEBPS/bg.svg\'); '

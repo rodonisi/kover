@@ -193,6 +193,27 @@ void main() {
     );
   }
 
+  Future<void> seedCachedPageImages(int chapterId) async {
+    final path = (await storage.resolveFilePath(
+      StorageAdapter.chapterPageKey(chapterId, 0),
+    ))!;
+    final base = FileImage(File(path));
+    final resized = ResizeImage(base, width: 200);
+    final image = await createTestImage();
+    addTearDown(image.dispose);
+    for (final provider in <ImageProvider<Object>>[base, resized]) {
+      final key = await provider.obtainKey(ImageConfiguration.empty);
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        key,
+        () => OneFrameImageStreamCompleter(
+          Future.value(ImageInfo(image: image.clone())),
+        ),
+      );
+    }
+    await pumpEventQueue();
+    expect(PaintingBinding.instance.imageCache.currentSize, 2);
+  }
+
   test(
     'includes storage files in database size and refreshes on deletes',
     () async {
@@ -238,6 +259,26 @@ void main() {
       expect(await container.read(databaseSizeProvider.future), baseSize);
     },
   );
+
+  test('evicts cached file and resized images on deletes', () async {
+    final container = buildContainer();
+    final manager = await initManager(container);
+    await seedDownloadedChapter(id: 5, volumeId: 1, seriesId: 1);
+    await seedDownloadedChapter(id: 6, volumeId: 1, seriesId: 1);
+    await seedDownloadedChapter(id: 7, volumeId: 2, seriesId: 1);
+
+    await seedCachedPageImages(5);
+    await manager.deleteChapter(5);
+    expect(PaintingBinding.instance.imageCache.currentSize, 0);
+
+    await seedCachedPageImages(6);
+    await manager.deleteVolume(1);
+    expect(PaintingBinding.instance.imageCache.currentSize, 0);
+
+    await seedCachedPageImages(7);
+    await manager.deleteSeries(1);
+    expect(PaintingBinding.instance.imageCache.currentSize, 0);
+  });
 
   test('clears downloads, covers, and database storage', () async {
     await seedAllBuckets();

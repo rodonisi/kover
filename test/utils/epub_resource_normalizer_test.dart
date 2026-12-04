@@ -254,4 +254,37 @@ void main() {
       'OEBPS/block.png',
     );
   });
+
+  test('preserves svg and distinct image ids when unwrapping', () {
+    final fragment = EpubResourceNormalizer.normalize(
+      parseFragment('''
+        <svg id="svg-only"><image xlink:href="api/Book/1/book-resources?file=a.jpg&amp;apiKey=k"/></svg>
+        <svg><image id="img-only" xlink:href="api/Book/1/book-resources?file=b.jpg&amp;apiKey=k"/></svg>
+        <p><svg id="wrap-id"><image id="inner-id" href="api/Book/1/book-resources?file=c.jpg&amp;apiKey=k"/></svg></p>
+        <svg id="same-id"><image id="same-id" href="api/Book/1/book-resources?file=d.jpg&amp;apiKey=k"/></svg>
+      '''),
+    );
+
+    final wrappers = fragment.children;
+    expect(wrappers[0].attributes['id'], 'svg-only');
+    expect(
+      wrappers[0].querySelector('img')?.attributes.containsKey('id'),
+      isFalse,
+    );
+
+    expect(wrappers[1].attributes.containsKey('id'), isFalse);
+    expect(wrappers[1].querySelector('img')?.attributes['id'], 'img-only');
+
+    expect(fragment.querySelector('p > span')?.attributes['id'], 'wrap-id');
+    expect(
+      fragment.querySelector('p > span > img')?.attributes['id'],
+      'inner-id',
+    );
+
+    expect(wrappers[3].attributes['id'], 'same-id');
+    expect(
+      wrappers[3].querySelector('img')?.attributes.containsKey('id'),
+      isFalse,
+    );
+  });
 }

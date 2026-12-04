@@ -115,8 +115,47 @@ void main() {
         expect(await adapter.exists('chapters/10/0'), isTrue);
         expect(await adapter.exists('covers/series/1'), isTrue);
       });
+
+      test('isolates stored bytes from buffer mutations', () async {
+        final writeKey = StorageAdapter.coverKey(.series, 2);
+        final input = Uint8List.fromList([1, 2, 3]);
+        await adapter.writeBytes(writeKey, input);
+        input[0] = 99;
+
+        final read = (await adapter.readBytes(writeKey))!;
+        expect(read, [1, 2, 3]);
+        read[1] = 88;
+        expect(await adapter.readBytes(writeKey), [1, 2, 3]);
+
+        final streamKey = StorageAdapter.chapterPageKey(2, 0);
+        final chunk = Uint8List.fromList([4, 5, 6]);
+        Stream<List<int>> mutatedStream() async* {
+          yield chunk;
+          chunk[0] = 77;
+        }
+
+        await adapter.writeStream(streamKey, mutatedStream());
+        expect(await adapter.readBytes(streamKey), [4, 5, 6]);
+      });
     });
   }
+
+  test('recovers when root directory creation initially fails', () async {
+    final blockedPath = p.join(tempDir.path, 'blocked');
+    await File(blockedPath).writeAsBytes([1]);
+    final io = StorageAdapter(baseDir: blockedPath);
+    final key = StorageAdapter.coverKey(.series, 1);
+
+    expect(await io.exists(key), isFalse);
+    await expectLater(
+      io.writeBytes(key, Uint8List.fromList([4, 5])),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    await File(blockedPath).delete();
+    await io.writeBytes(key, Uint8List.fromList([4, 5]));
+    expect(await io.readBytes(key), [4, 5]);
+  });
 
   test('resolves native paths and ignores empty files', () async {
     final io = StorageAdapter(baseDir: tempDir.path);

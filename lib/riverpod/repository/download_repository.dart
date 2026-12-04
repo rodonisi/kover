@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' hide CancellationException;
+import 'package:flutter/painting.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:kover/riverpod/providers/client.dart';
@@ -45,7 +46,13 @@ DownloadRepository downloadRepository(Ref ref) {
     volumeClient: VolumeSyncOperations(client: client),
     seriesClient: SeriesSyncOperations(client: client),
   );
-  ref.onDispose(repo.dispose);
+  final deletedSub = repo.onDeleted.listen(
+    (_) => PaintingBinding.instance.imageCache.clear(),
+  );
+  ref.onDispose(() {
+    unawaited(deletedSub.cancel());
+    repo.dispose();
+  });
   return repo;
 }
 
@@ -58,7 +65,7 @@ class DownloadRepository({
   required final VolumeSyncOperations _volumeClient,
   required final SeriesSyncOperations _seriesClient,
 }) {
-  final _deletedController = StreamController<void>.broadcast();
+  final _deletedController = StreamController<void>.broadcast(sync: true);
 
   /// Fires after local chapter, volume, or series download files are deleted.
   Stream<void> get onDeleted => _deletedController.stream;

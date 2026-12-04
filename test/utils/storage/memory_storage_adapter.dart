@@ -14,16 +14,19 @@ class MemoryStorageAdapter() implements StorageAdapter {
   Future<bool> exists(String key) async => _entries[key]?.isNotEmpty ?? false;
 
   @override
-  Future<Uint8List?> readBytes(String key) async => _entries[key];
+  Future<Uint8List?> readBytes(String key) async => switch (_entries[key]) {
+    final bytes? => Uint8List.fromList(bytes),
+    null => null,
+  };
 
   @override
   Future<void> writeBytes(String key, Uint8List bytes) async {
-    _entries[key] = bytes;
+    _entries[key] = Uint8List.fromList(bytes);
   }
 
   @override
   Future<void> writeStream(String key, Stream<List<int>> chunks) async {
-    final builder = BytesBuilder(copy: false);
+    final builder = BytesBuilder();
     await for (final chunk in chunks) {
       builder.add(chunk);
     }

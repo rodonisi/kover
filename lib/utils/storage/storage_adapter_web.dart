@@ -55,14 +55,11 @@ extension type _IDBTransaction._(JSObject _) implements JSObject {
 }
 
 extension type _IDBObjectStore._(JSObject _) implements JSObject {
+  external _IDBRequest<JSNumber> count(JSAny query);
   external _IDBRequest<JSAny?> get(JSAny query);
   external _IDBRequest<JSAny?> put(JSAny value, JSAny key);
   external _IDBRequest<JSAny?> delete(JSAny query);
   external _IDBRequest<JSAny?> clear();
-}
-
-extension _JSUint8ArrayLength on JSUint8Array {
-  external int get byteLength;
 }
 
 /// IndexedDB-backed [StorageAdapter] for Web (`dart2js` and `dart2wasm`).
@@ -77,20 +74,34 @@ class WebStorageAdapter() implements StorageAdapter {
   Future<String?> resolveFilePath(String key) async => null;
 
   @override
-  Future<bool> exists(String key) async =>
-      ((await _getJsBytes(key, 'check'))?.byteLength ?? 0) > 0;
+  Future<bool> exists(String key) async {
+    try {
+      final count = await _tx(
+        'readonly',
+        (_, store) => _awaitReq(store.count(key.toJS)),
+      );
+      return count.toDartInt > 0;
+    } on Object catch (e) {
+      log.warning(
+        'failed to check web storage entry',
+        attributes: {'key': key, 'error': e},
+      );
+      return false;
+    }
+  }
 
   @override
   Future<Uint8List?> readBytes(String key) async =>
-      (await _getJsBytes(key, 'read'))?.toDart;
+      (await _getJsBytes(key))?.toDart;
 
   @override
-  Future<void> writeBytes(String key, Uint8List bytes) =>
-      _write((store) => store.put(bytes.toJS, key.toJS));
+  Future<void> writeBytes(String key, Uint8List bytes) => bytes.isEmpty
+      ? delete(key)
+      : _write((store) => store.put(bytes.toJS, key.toJS));
 
   @override
   Future<void> writeStream(String key, Stream<List<int>> chunks) async {
-    final builder = BytesBuilder(copy: false);
+    final builder = BytesBuilder();
     await for (final chunk in chunks) {
       builder.add(chunk);
     }
@@ -112,7 +123,7 @@ class WebStorageAdapter() implements StorageAdapter {
   @override
   Future<int> totalSizeBytes() async => 0;
 
-  Future<JSUint8Array?> _getJsBytes(String key, String action) async {
+  Future<JSUint8Array?> _getJsBytes(String key) async {
     try {
       final raw = await _tx(
         'readonly',
@@ -123,7 +134,7 @@ class WebStorageAdapter() implements StorageAdapter {
           : null;
     } on Object catch (e) {
       log.warning(
-        'failed to $action web storage entry',
+        'failed to read web storage entry',
         attributes: {'key': key, 'error': e},
       );
       return null;

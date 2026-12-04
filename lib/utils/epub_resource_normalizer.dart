@@ -261,13 +261,17 @@ void _normalizeSvgImages(DocumentFragment fragment) {
     if (image.parent case final svg?
         when svg.localName == 'svg' && _isSingleImageSvgWrapper(svg, image)) {
       final wrapper = Element.tag(_hasParagraphAncestor(svg) ? 'span' : 'div');
+      final svgId = svg.attributes['id'];
+      if (svgId != null) {
+        wrapper.attributes['id'] = svgId;
+      }
       if (svg.attributes['class'] case final cls?) {
         wrapper.attributes['class'] = cls;
       }
       if (svg.attributes['style'] case final style?) {
         wrapper.attributes['style'] = style;
       }
-      wrapper.append(_buildImgFromSvgImage(image, src));
+      wrapper.append(_buildImgFromSvgImage(image, src, svgId: svgId));
       svg.replaceWith(wrapper);
     }
   }
@@ -337,8 +341,11 @@ bool _isSingleImageSvgWrapper(Element svg, Element image) {
   return seenImage;
 }
 
-Element _buildImgFromSvgImage(Element image, String src) {
+Element _buildImgFromSvgImage(Element image, String src, {String? svgId}) {
   final img = Element.tag('img')..attributes['src'] = src;
+  if (image.attributes['id'] case final id? when id != svgId) {
+    img.attributes['id'] = id;
+  }
   for (final attr in _copiedSvgImageAttrs) {
     if (image.attributes[attr] case final value?) {
       img.attributes[attr] = value;

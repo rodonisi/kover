@@ -14,7 +14,7 @@ import 'package:kover/pages/reader/epub_reader/paginated_epub_page/selection/epu
 import 'package:kover/utils/constants/html_constants.dart';
 import 'package:kover/widgets/util/link_hit_region.dart';
 
-final _svgUrlRegExp = RegExp(r'\.svg(?:[?#]|$)', caseSensitive: false);
+final _svgUrlRegExp = RegExp(r'^[^?#]*\.svg(?:[?#]|$)', caseSensitive: false);
 
 /// A [WidgetFactory] that adjusts rendering for paginated EPUB content.
 class PaginatedEpubWidgetFactory({

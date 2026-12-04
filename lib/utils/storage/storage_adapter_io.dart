@@ -19,12 +19,12 @@ class IoStorageAdapter({final String? baseDir}) implements StorageAdapter {
   static const _defaultSubdir = 'storage';
   static final _random = Random();
 
-  late final Future<Directory> _root = _initRoot();
+  Future<Directory>? _root;
 
   @override
   Future<String?> resolveFilePath(String key) async {
     try {
-      final file = File(_pathFor(await _root, key));
+      final file = File(_pathFor(await _openRoot(), key));
       final stat = await file.stat();
       return stat.type == .file && stat.size > 0 ? file.path : null;
     } on FileSystemException {
@@ -38,7 +38,7 @@ class IoStorageAdapter({final String? baseDir}) implements StorageAdapter {
   @override
   Future<Uint8List?> readBytes(String key) async {
     try {
-      final file = File(_pathFor(await _root, key));
+      final file = File(_pathFor(await _openRoot(), key));
       return await file.readAsBytes();
     } on PathNotFoundException {
       return null;
@@ -57,7 +57,7 @@ class IoStorageAdapter({final String? baseDir}) implements StorageAdapter {
 
   @override
   Future<void> writeStream(String key, Stream<List<int>> chunks) async {
-    final target = File(_pathFor(await _root, key));
+    final target = File(_pathFor(await _openRoot(), key));
     await target.parent.create(recursive: true);
     final temp = _tempSibling(target);
     try {
@@ -82,20 +82,20 @@ class IoStorageAdapter({final String? baseDir}) implements StorageAdapter {
 
   @override
   Future<void> delete(String key) async =>
-      _deleteFileBestEffort(File(_pathFor(await _root, key)));
+      _deleteFileBestEffort(File(_pathFor(await _openRoot(), key)));
 
   @override
   Future<void> deletePrefix(String prefix) async {
     if (prefix.isEmpty) return;
-    await _deleteDirBestEffort(Directory(_pathFor(await _root, prefix)));
+    await _deleteDirBestEffort(Directory(_pathFor(await _openRoot(), prefix)));
   }
 
   @override
-  Future<void> clear() async => _deleteChildren(await _root);
+  Future<void> clear() async => _deleteChildren(await _openRoot());
 
   @override
   Future<int> totalSizeBytes() async {
-    final root = await _root;
+    final root = await _openRoot();
     var total = 0;
     await for (final entity in _listSafe(root, recursive: true)) {
       if (entity is! File) continue;
@@ -108,13 +108,23 @@ class IoStorageAdapter({final String? baseDir}) implements StorageAdapter {
     return total;
   }
 
+  Future<Directory> _openRoot() => _root ??= _initRoot();
+
   Future<Directory> _initRoot() async {
-    final path =
-        baseDir ??
-        p.join((await getApplicationSupportDirectory()).path, _defaultSubdir);
-    final dir = Directory(path);
-    await dir.create(recursive: true);
-    return dir;
+    try {
+      final path =
+          baseDir ??
+          p.join(
+            (await getApplicationSupportDirectory()).path,
+            _defaultSubdir,
+          );
+      final dir = Directory(path);
+      await dir.create(recursive: true);
+      return dir;
+    } on Object {
+      _root = null;
+      rethrow;
+    }
   }
 
   Future<void> _deleteFileBestEffort(File file) async {
@@ -127,7 +137,7 @@ class IoStorageAdapter({final String? baseDir}) implements StorageAdapter {
       log.warning(
         'skipping undeletable storage file during delete',
         attributes: {
-          'key': _toPosixKey(await _root, file.path),
+          'key': _toPosixKey(await _openRoot(), file.path),
           'errno': ?e.osError?.errorCode,
         },
       );
