@@ -1,0 +1,49 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:kover/utils/storage/storage_adapter.dart';
+
+/// In-memory [StorageAdapter] for unit tests.
+class MemoryStorageAdapter() implements StorageAdapter {
+  final _entries = <String, Uint8List>{};
+
+  @override
+  Future<String?> resolveFilePath(String key) async => null;
+
+  @override
+  Future<bool> exists(String key) async => _entries[key]?.isNotEmpty ?? false;
+
+  @override
+  Future<Uint8List?> readBytes(String key) async => _entries[key];
+
+  @override
+  Future<void> writeBytes(String key, Uint8List bytes) async {
+    _entries[key] = bytes;
+  }
+
+  @override
+  Future<void> writeStream(String key, Stream<List<int>> chunks) async {
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in chunks) {
+      builder.add(chunk);
+    }
+    _entries[key] = builder.takeBytes();
+  }
+
+  @override
+  Future<void> delete(String key) async => _entries.remove(key);
+
+  @override
+  Future<void> deletePrefix(String prefix) async {
+    if (prefix.isEmpty) return;
+    final dir = '$prefix/';
+    _entries.removeWhere((key, _) => key.startsWith(dir));
+  }
+
+  @override
+  Future<void> clear() async => _entries.clear();
+
+  @override
+  Future<int> totalSizeBytes() async =>
+      _entries.values.fold<int>(0, (sum, bytes) => sum + bytes.length);
+}
