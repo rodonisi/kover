@@ -300,9 +300,8 @@ class PaginatedEpubPageController({
     _pendingSubpage = null;
     final target =
         anchorSubpage ??
-        (_resumePending
-            ? _resumeSubpage() ?? 0
-            : pendingSubpage ?? _currentSubpage);
+        pendingSubpage ??
+        (_resumePending ? _resumeSubpage() ?? 0 : _currentSubpage);
     _resumePending = false;
     _status = .ready;
     _currentSubpage = count == 0 ? 0 : target.clamp(0, count - 1);
