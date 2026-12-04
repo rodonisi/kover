@@ -11,6 +11,7 @@ import 'package:kover/utils/constants/html_constants.dart';
 
 const _singlePage = '<div><p>First</p></div>';
 const _twoPages = '<div><p id="first">First</p><p id="target">Second</p></div>';
+const _threePages = '<div><p>First</p><p>Second</p><p>Third</p></div>';
 const _longPage = '<div><p>AAAA BBBB CCCC</p></div>';
 
 final _resumeStyles = {
@@ -277,6 +278,20 @@ void main() {
         );
 
         expect(controller.currentSubpage, 1);
+      });
+
+      test('queued navigation takes precedence over the initial scroll id', () {
+        final scrollId = _scrollId(_threePages, 1);
+        late PaginatedEpubPageController controller;
+        controller = _controller(
+          _threePages,
+          initialXpath: scrollId,
+          onSubpagesCountChanged: (_) => controller.jumpToSubpage(2),
+        );
+
+        _paginate(controller);
+
+        expect(controller.currentSubpage, 2);
       });
 
       test('reports the scroll id for a subpage', () {
