@@ -72,6 +72,7 @@ void main() {
   });
 
   tearDown(() async {
+    repository.dispose();
     await database.close();
   });
 
@@ -170,6 +171,7 @@ void main() {
         volumeClient: volumeClient,
         seriesClient: seriesClient,
       );
+      addTearDown(probedRepo.dispose);
       var sourceCancelled = false;
       final stalled = StreamController<List<int>>(
         onCancel: () => sourceCancelled = true,

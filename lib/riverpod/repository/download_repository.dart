@@ -36,7 +36,7 @@ DownloadRepository downloadRepository(Ref ref) {
   final fontsRepository = ref.watch(fontRepositoryProvider);
   final apiKey = ref.watch(apiKeyProvider);
 
-  return DownloadRepository(
+  final repo = DownloadRepository(
     db: db,
     storage: storage,
     fontsRepository: fontsRepository,
@@ -45,9 +45,11 @@ DownloadRepository downloadRepository(Ref ref) {
     volumeClient: VolumeSyncOperations(client: client),
     seriesClient: SeriesSyncOperations(client: client),
   );
+  ref.onDispose(repo.dispose);
+  return repo;
 }
 
-class const DownloadRepository({
+class DownloadRepository({
   required final AppDatabase _db,
   required final StorageAdapter _storage,
   required final FontRepository _fontsRepository,
@@ -56,6 +58,13 @@ class const DownloadRepository({
   required final VolumeSyncOperations _volumeClient,
   required final SeriesSyncOperations _seriesClient,
 }) {
+  final _deletedController = StreamController<void>.broadcast();
+
+  /// Fires after local chapter, volume, or series download files are deleted.
+  Stream<void> get onDeleted => _deletedController.stream;
+
+  void dispose() => unawaited(_deletedController.close());
+
   /// Whether every page of [chapterId] is persisted locally.
   Future<bool> isChapterDownloaded({required int chapterId}) {
     return _db.downloadDao
@@ -330,6 +339,7 @@ class const DownloadRepository({
   Future<void> deleteChapter({required int chapterId}) async {
     await _db.downloadDao.deleteChapter(chapterId: chapterId);
     await _storage.deletePrefix(StorageAdapter.chapterDir(chapterId));
+    if (!_deletedController.isClosed) _deletedController.add(null);
     log.info(
       'deleted local pages for chapter',
       attributes: {'chapter_id': chapterId},
@@ -352,6 +362,7 @@ class const DownloadRepository({
     for (final id in chapterIds) {
       await _storage.deletePrefix(StorageAdapter.chapterDir(id));
     }
+    if (!_deletedController.isClosed) _deletedController.add(null);
   }
 
   /// Emits the download progress as a percentage for all chapters belonging to [seriesId].
@@ -367,6 +378,7 @@ class const DownloadRepository({
     for (final id in chapterIds) {
       await _storage.deletePrefix(StorageAdapter.chapterDir(id));
     }
+    if (!_deletedController.isClosed) _deletedController.add(null);
   }
 
   static Stream<List<int>> _withChunkTimeout(Stream<List<int>> source) {
