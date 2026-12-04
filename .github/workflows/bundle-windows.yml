@@ -20,7 +20,7 @@ on:
         required: true
 
 env:
-  RELEASE_NAME: Kover-${{ inputs.version }}-windows-x64
+  RELEASE_NAME: Kover-${{ inputs.version }}-windows-x86_64
 
 jobs:
   build-windows:
@@ -91,7 +91,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload ${{ inputs.version }} "dist/signed/$RELEASE_NAME.zip"
+          gh release upload ${{ inputs.version }} "dist/signed/$RELEASE_NAME.zip" --repo "${{ github.repository }}"
 
   build-msix:
     name: Sign and upload MSIX build
@@ -154,4 +154,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload ${{ inputs.version }} "dist/signed/$RELEASE_NAME.msix"
+          gh release upload ${{ inputs.version }} "dist/signed/$($env:RELEASE_NAME).msix" --repo "${{ github.repository }}"
