@@ -129,6 +129,7 @@ jobs:
           dart run msix:create --build-windows false --install-certificate false `
             --version "${{ inputs.version }}.${{ inputs.build_number }}" `
             --publisher "${{ vars.SIGNPATH_CERT_SUBJECT }}" `
+            --sign-msix false `
             --output-path "dist/msix" `
             --output-name "$env:RELEASE_NAME"
 
