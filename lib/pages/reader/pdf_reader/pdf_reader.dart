@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:kover/models/pdf_model.dart';
 import 'package:kover/pages/reader/overlay/reader_overlay.dart';
 import 'package:kover/pages/reader/pdf_reader/horizontal_page_layout.dart';
 import 'package:kover/pages/reader/pdf_reader/pdf_reader_provider.dart';
@@ -194,53 +195,64 @@ class PdfReader extends HookConsumerWidget {
                 ),
               };
 
-              final content = PdfViewer.data(
-                pdf.data,
-                controller: controller,
-                sourceName: chapterId.toString(),
-                initialPageNumber: data.reader.initialPage + 1,
-                params: PdfViewerParams(
-                  scrollPhysics: scrollPhysics,
-                  panAxis:
-                      data.settings.lockHorizontalPan &&
-                          data.settings.readerMode == .vertical
-                      ? .vertical
-                      : .free,
-                  textSelectionParams: PdfTextSelectionParams(
-                    onTextSelectionChange: (selection) {
-                      if (selection.hasSelectedText != hasSelection.value) {
-                        hasSelection.value = selection.hasSelectedText;
-                      }
-                    },
-                  ),
-                  onViewerReady: (document, controller) async {
-                    fitZoom.value = controller.currentZoom;
-                    if (data.settings.defaultZoom > 1.0) {
-                      unawaited(
-                        _goToPage(
-                          controller: controller,
-                          pageNumber: data.reader.initialPage + 1,
-                          fitZoom: fitZoom.value,
-                          zoomFactor: data.settings.defaultZoom,
-                        ),
-                      );
+              final initialPageNumber = data.reader.initialPage + 1;
+              final params = PdfViewerParams(
+                scrollPhysics: scrollPhysics,
+                panAxis:
+                    data.settings.lockHorizontalPan &&
+                        data.settings.readerMode == .vertical
+                    ? .vertical
+                    : .free,
+                textSelectionParams: PdfTextSelectionParams(
+                  onTextSelectionChange: (selection) {
+                    if (selection.hasSelectedText != hasSelection.value) {
+                      hasSelection.value = selection.hasSelectedText;
                     }
-                    toc.value = await document.loadOutline();
                   },
-                  onPageChanged: (page) {
-                    if (page == null) return;
-
-                    ref
-                        .read(navProvider.notifier)
-                        .jumpToPage(page - 1, fromObserver: true);
-                  },
-                  layoutStrategy: layoutStrategy,
-                  calculateCurrentPageNumber:
-                      layoutStrategy is HorizontalPageLayout
-                      ? layoutStrategy.calculateCurrentPageNumber
-                      : null,
                 ),
+                onViewerReady: (document, controller) async {
+                  fitZoom.value = controller.currentZoom;
+                  if (data.settings.defaultZoom > 1.0) {
+                    unawaited(
+                      _goToPage(
+                        controller: controller,
+                        pageNumber: initialPageNumber,
+                        fitZoom: fitZoom.value,
+                        zoomFactor: data.settings.defaultZoom,
+                      ),
+                    );
+                  }
+                  toc.value = await document.loadOutline();
+                },
+                onPageChanged: (page) {
+                  if (page == null) return;
+
+                  ref
+                      .read(navProvider.notifier)
+                      .jumpToPage(page - 1, fromObserver: true);
+                },
+                layoutStrategy: layoutStrategy,
+                calculateCurrentPageNumber:
+                    layoutStrategy is HorizontalPageLayout
+                    ? layoutStrategy.calculateCurrentPageNumber
+                    : null,
               );
+
+              final content = switch (pdf) {
+                BytesPdfModel(data: final bytes) => PdfViewer.data(
+                  bytes,
+                  controller: controller,
+                  sourceName: chapterId.toString(),
+                  initialPageNumber: initialPageNumber,
+                  params: params,
+                ),
+                FilePdfModel(:final path) => PdfViewer.file(
+                  path,
+                  controller: controller,
+                  initialPageNumber: initialPageNumber,
+                  params: params,
+                ),
+              };
 
               if (data.settings.ignoreSafeAreas) {
                 return content;

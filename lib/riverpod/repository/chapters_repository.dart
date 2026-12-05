@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/chapters_dao.dart';
 import 'package:kover/models/chapter_model.dart';
@@ -5,10 +6,12 @@ import 'package:kover/models/enums/order_by_option.dart';
 import 'package:kover/models/enums/sort_direction.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/chapter_sync_operations.dart';
 import 'package:kover/utils/chunked_fetch.dart';
 import 'package:kover/utils/logging.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -17,14 +20,16 @@ part 'chapters_repository.g.dart';
 @Riverpod(keepAlive: true)
 ChaptersRepository chaptersRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
+  final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
   final client = ChapterSyncOperations(client: restClient);
 
-  return ChaptersRepository(db: db, client: client);
+  return ChaptersRepository(db: db, storage: storage, client: client);
 }
 
 class const ChaptersRepository({
   required final AppDatabase _db,
+  required final StorageAdapter _storage,
   required final ChapterSyncOperations _client,
 }) {
   /// Get chapter by [chapterId]
@@ -121,17 +126,20 @@ class const ChaptersRepository({
     return _db.chaptersDao
         .chapterCover(chapterId: chapterId)
         .watchSingleOrNull()
+        .distinct()
         .asyncMap((
           cover,
         ) async {
           if (cover != null) {
-            final image = ImageModel(data: cover.image);
-            return image;
+            final bytes = await _storage.readBytes(cover.path);
+            if (bytes != null && bytes.isNotEmpty) {
+              return ImageModel(data: bytes);
+            }
           }
           try {
             final remoteCover = await _client.getChapterCover(chapterId);
             if (remoteCover != null) {
-              return ImageModel(data: remoteCover.image.value);
+              return ImageModel(data: remoteCover);
             }
           } catch (e, stacktrace) {
             log.error(
@@ -151,7 +159,17 @@ class const ChaptersRepository({
     final missing = await _db.chaptersDao.getMissingCovers();
     await chunkedFetch(
       items: missing,
-      fetchCallback: (id) => _client.getChapterCover(id),
+      fetchCallback: (id) async {
+        final bytes = await _client.getChapterCover(id);
+        if (bytes == null) return null;
+        final path = StorageAdapter.coverKey(.chapters, id);
+        await _storage.writeBytes(path, bytes);
+        return ChapterCoversCompanion.insert(
+          chapterId: Value(id),
+          path: path,
+          updatedAt: DateTime.timestamp().microsecondsSinceEpoch,
+        );
+      },
       upsertCallback: (batch) =>
           _db.chaptersDao.upsertChapterCoversBatch(batch.whereType()),
     );

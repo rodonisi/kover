@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/age_rating.dart';
 import 'package:kover/models/enums/publication_status.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 
 void main() {
   late AppDatabase database;
@@ -60,7 +61,7 @@ void main() {
                     DownloadedPagesCompanion.insert(
                       chapterId: chapterId,
                       page: i,
-                      data: Uint8List.fromList([]),
+                      path: StorageAdapter.chapterPageKey(chapterId, i),
                     ),
                   );
             }
@@ -111,7 +112,7 @@ void main() {
                   DownloadedPagesCompanion.insert(
                     chapterId: chapterId,
                     page: 0,
-                    data: Uint8List.fromList([]),
+                    path: StorageAdapter.chapterPageKey(chapterId, 0),
                   ),
                 );
 
@@ -162,7 +163,7 @@ void main() {
                     DownloadedPagesCompanion.insert(
                       chapterId: chapterId,
                       page: i,
-                      data: Uint8List.fromList([]),
+                      path: StorageAdapter.chapterPageKey(chapterId, i),
                     ),
                   );
             }
@@ -231,7 +232,7 @@ void main() {
                 DownloadedPagesCompanion.insert(
                   chapterId: chapterId,
                   page: page,
-                  data: Uint8List.fromList([]),
+                  path: StorageAdapter.chapterPageKey(chapterId, page),
                 ),
               );
         }
@@ -254,7 +255,7 @@ void main() {
               DownloadedPagesCompanion.insert(
                 chapterId: chapterId,
                 page: 0,
-                data: Uint8List.fromList([]),
+                path: StorageAdapter.chapterPageKey(chapterId, 0),
               ),
             );
 
@@ -274,7 +275,7 @@ void main() {
               DownloadedPagesCompanion.insert(
                 chapterId: chapterId,
                 page: 0,
-                data: Uint8List.fromList([]),
+                path: StorageAdapter.chapterPageKey(chapterId, 0),
               ),
             );
 
@@ -283,6 +284,63 @@ void main() {
             .getSingle();
 
         expect(percent, 0.0);
+      });
+    });
+
+    group('deleteVolume and deleteSeries', () {
+      test('deletes pages and returns chapter ids', () async {
+        final now = DateTime.utc(2026);
+        for (final (id, volId, serId) in [(10, 1, 1), (11, 2, 1), (20, 3, 2)]) {
+          await database
+              .into(database.chapters)
+              .insert(
+                ChaptersCompanion.insert(
+                  id: Value(id),
+                  volumeId: volId,
+                  seriesId: serId,
+                  format: .image,
+                  minNumber: 1,
+                  maxNumber: 1,
+                  sortOrder: 1,
+                  ageRating: AgeRating.unknown,
+                  publicationStatus: PublicationStatus.unknown,
+                  wordCount: 0,
+                  releaseDate: now,
+                  created: now,
+                  lastModified: now,
+                  pages: 1,
+                ),
+              );
+          await database.downloadDao.insertPage(
+            DownloadedPagesCompanion.insert(
+              chapterId: id,
+              page: 0,
+              path: StorageAdapter.chapterPageKey(id, 0),
+            ),
+          );
+        }
+
+        final volIds = await database.downloadDao.deleteVolume(volumeId: 1);
+        expect(volIds, [10]);
+        expect(
+          await database.downloadDao.downloadedPageNumbers(chapterId: 10),
+          isEmpty,
+        );
+        expect(
+          await database.downloadDao.downloadedPageNumbers(chapterId: 11),
+          {0},
+        );
+
+        final serIds = await database.downloadDao.deleteSeries(seriesId: 1);
+        expect(serIds.toSet(), {10, 11});
+        expect(
+          await database.downloadDao.downloadedPageNumbers(chapterId: 11),
+          isEmpty,
+        );
+        expect(
+          await database.downloadDao.downloadedPageNumbers(chapterId: 20),
+          {0},
+        );
       });
     });
   });

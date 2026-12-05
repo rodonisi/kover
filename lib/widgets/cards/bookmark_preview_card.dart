@@ -8,6 +8,7 @@ import 'package:kover/riverpod/providers/router.dart';
 import 'package:kover/riverpod/providers/volume.dart';
 import 'package:kover/riverpod/repository/bookmark_repository.dart';
 import 'package:kover/utils/constants/kover_icons.dart';
+import 'package:kover/utils/extensions/image_model.dart';
 import 'package:kover/utils/logging.dart';
 import 'package:kover/widgets/cards/cover_image.dart';
 import 'package:kover/widgets/util/async_value.dart';
@@ -111,12 +112,12 @@ class BookmarkPreviewCard extends ConsumerWidget {
                   );
                   return const _BookmarkPlaceholder();
                 },
-                data: (data) => Image.memory(
-                  data.data,
+                data: (data) => data.buildImage(
                   fit: .cover,
                   width: double.infinity,
                   height: double.infinity,
                   gaplessPlayback: true,
+                  errorBuilder: (_, _, _) => const _BookmarkPlaceholder(),
                 ),
               ),
             ),

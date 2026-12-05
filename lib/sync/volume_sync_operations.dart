@@ -1,6 +1,6 @@
-import 'package:drift/drift.dart';
+import 'dart:typed_data';
+
 import 'package:kover/api/openapi.swagger.dart';
-import 'package:kover/database/app_database.dart';
 import 'package:kover/utils/logging.dart';
 
 class const VolumeSyncOperations({required final Openapi _client}) {
@@ -23,12 +23,12 @@ class const VolumeSyncOperations({required final Openapi _client}) {
   }
 
   /// Get cover for volume [volumeId]
-  Future<VolumeCoversCompanion?> getVolumeCover(int volumeId) async {
+  Future<Uint8List?> getVolumeCover(int volumeId) async {
     final res = await _client.apiImageVolumeCoverGet(
       volumeId: volumeId,
     );
 
-    if (!res.isSuccessful) {
+    if (!res.isSuccessful || res.bodyBytes.isEmpty) {
       log.debug(
         'failed to download volume cover',
         attributes: {
@@ -39,9 +39,6 @@ class const VolumeSyncOperations({required final Openapi _client}) {
       return null;
     }
 
-    return VolumeCoversCompanion(
-      volumeId: Value(volumeId),
-      image: Value(res.bodyBytes),
-    );
+    return res.bodyBytes;
   }
 }

@@ -1,19 +1,18 @@
 import 'dart:typed_data';
 
-import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:kover/utils/converters/uint8list_converter.dart';
+sealed class PdfModel {
+  const new _();
 
-part 'pdf_model.freezed.dart';
-part 'pdf_model.g.dart';
+  const factory PdfModel({required Uint8List data}) = BytesPdfModel;
 
-@freezed
-sealed class PdfModel with _$PdfModel {
-  const PdfModel._();
+  const factory PdfModel.file({required String path}) = FilePdfModel;
+}
 
-  const factory PdfModel({
-    @Uint8ListConverter() required Uint8List data,
-  }) = _PdfModel;
+final class const BytesPdfModel({required final Uint8List data})
+    extends PdfModel {
+  this : super._();
+}
 
-  factory PdfModel.fromJson(Map<String, Object?> json) =>
-      _$PdfModelFromJson(json);
+final class const FilePdfModel({required final String path}) extends PdfModel {
+  this : super._();
 }

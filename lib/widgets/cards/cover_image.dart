@@ -2,6 +2,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:kover/riverpod/providers/theme.dart' hide Theme;
 import 'package:kover/utils/constants/kover_icons.dart';
 import 'package:kover/utils/constants/layout_constants.dart';
+import 'package:kover/utils/extensions/image_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/models/image_model.dart';
@@ -223,8 +224,7 @@ class PlaceholderCoverImage extends StatelessWidget {
           : const SizedBox.shrink();
     }
 
-    return Image.memory(
-      image!.data,
+    return image!.buildImage(
       fit: fit,
       height: height,
       width: width,

@@ -1,13 +1,16 @@
+import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/order_by_option.dart';
 import 'package:kover/models/enums/sort_direction.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/models/volume_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/volume_sync_operations.dart';
 import 'package:kover/utils/chunked_fetch.dart';
 import 'package:kover/utils/logging.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -16,13 +19,15 @@ part 'volumes_repository.g.dart';
 @Riverpod(keepAlive: true)
 VolumesRepository volumesRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
+  final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
   final client = VolumeSyncOperations(client: restClient);
-  return VolumesRepository(db: db, client: client);
+  return VolumesRepository(db: db, storage: storage, client: client);
 }
 
 class const VolumesRepository({
   required final AppDatabase _db,
+  required final StorageAdapter _storage,
   required final VolumeSyncOperations _client,
 }) {
   /// Watch volume [volumeId]
@@ -87,17 +92,20 @@ class const VolumesRepository({
     return _db.volumesDao
         .volumeCover(volumeId: volumeId)
         .watchSingleOrNull()
+        .distinct()
         .asyncMap((
           cover,
         ) async {
           if (cover != null) {
-            final image = ImageModel(data: cover.image);
-            return image;
+            final bytes = await _storage.readBytes(cover.path);
+            if (bytes != null && bytes.isNotEmpty) {
+              return ImageModel(data: bytes);
+            }
           }
           try {
             final remoteCover = await _client.getVolumeCover(volumeId);
             if (remoteCover != null) {
-              return ImageModel(data: remoteCover.image.value);
+              return ImageModel(data: remoteCover);
             }
           } catch (e, stacktrace) {
             log.error(
@@ -139,7 +147,17 @@ class const VolumesRepository({
     final missing = await _db.volumesDao.getMissingCovers();
     await chunkedFetch(
       items: missing,
-      fetchCallback: (id) => _client.getVolumeCover(id),
+      fetchCallback: (id) async {
+        final bytes = await _client.getVolumeCover(id);
+        if (bytes == null) return null;
+        final path = StorageAdapter.coverKey(.volumes, id);
+        await _storage.writeBytes(path, bytes);
+        return VolumeCoversCompanion.insert(
+          volumeId: Value(id),
+          path: path,
+          updatedAt: DateTime.timestamp().microsecondsSinceEpoch,
+        );
+      },
       upsertCallback: (batch) =>
           _db.volumesDao.upsertVolumeCoversBatch(batch.whereType()),
     );

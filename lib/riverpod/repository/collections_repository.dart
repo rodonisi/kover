@@ -1,12 +1,15 @@
+import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/collection_model.dart';
 import 'package:kover/models/enums/order_by_option.dart';
 import 'package:kover/models/enums/sort_direction.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/collection_sync_operations.dart';
 import 'package:kover/utils/chunked_fetch.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'collections_repository.g.dart';
@@ -14,14 +17,16 @@ part 'collections_repository.g.dart';
 @Riverpod(keepAlive: true)
 CollectionsRepository collectionsRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
+  final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
   final client = CollectionSyncOperations(client: restClient);
 
-  return CollectionsRepository(db: db, client: client);
+  return CollectionsRepository(db: db, storage: storage, client: client);
 }
 
 class const CollectionsRepository({
   required final AppDatabase _db,
+  required final StorageAdapter _storage,
   required final CollectionSyncOperations _client,
 }) {
   /// Watch all collections, optionally filtered by [query] and ordered by
@@ -57,15 +62,19 @@ class const CollectionsRepository({
     return _db.collectionsDao
         .collectionCover(collectionId: collectionId)
         .watchSingleOrNull()
+        .distinct()
         .asyncMap((cover) async {
           if (cover != null) {
-            return ImageModel(data: cover.image);
+            final bytes = await _storage.readBytes(cover.path);
+            if (bytes != null && bytes.isNotEmpty) {
+              return ImageModel(data: bytes);
+            }
           }
 
           try {
             final remoteCover = await _client.getCollectionCover(collectionId);
             if (remoteCover != null) {
-              return ImageModel(data: remoteCover.image.value);
+              return ImageModel(data: remoteCover);
             }
           } catch (_) {
             return null;
@@ -98,7 +107,17 @@ class const CollectionsRepository({
 
     await chunkedFetch(
       items: missingIds,
-      fetchCallback: (id) => _client.getCollectionCover(id),
+      fetchCallback: (id) async {
+        final bytes = await _client.getCollectionCover(id);
+        if (bytes == null) return null;
+        final path = StorageAdapter.coverKey(.collections, id);
+        await _storage.writeBytes(path, bytes);
+        return CollectionCoversCompanion.insert(
+          collectionId: Value(id),
+          path: path,
+          updatedAt: DateTime.timestamp().microsecondsSinceEpoch,
+        );
+      },
       upsertCallback: (batch) =>
           _db.collectionsDao.upsertCollectionCoversBatch(batch.whereType()),
     );

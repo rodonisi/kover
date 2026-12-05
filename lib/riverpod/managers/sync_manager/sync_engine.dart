@@ -30,6 +30,7 @@ import 'package:kover/sync/server_settings_sync_operations.dart';
 import 'package:kover/sync/smart_filters_sync_operations.dart';
 import 'package:kover/sync/volume_sync_operations.dart';
 import 'package:kover/sync/want_to_read_sync_operations.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:pool/pool.dart';
 
 class SyncEngine({
@@ -58,6 +59,7 @@ class SyncEngine({
     bool ignoreCertificateValidation = false,
   }) {
     final db = AppDatabase();
+    final storage = StorageAdapter();
     final chopper = getChopperClient(
       Uri.parse(url),
       apiKey,
@@ -68,13 +70,15 @@ class SyncEngine({
 
     final seriesRepo = SeriesRepository(
       db: db,
+      storage: storage,
       client: SeriesSyncOperations(client: client),
       volumeClient: VolumeSyncOperations(client: client),
       chapterClient: ChapterSyncOperations(client: client),
     );
     final bookRepo = BookRepository(
-      db,
-      BookSyncOperations(client: client, apiKey: apiKey),
+      db: db,
+      storage: storage,
+      client: BookSyncOperations(client: client, apiKey: apiKey),
     );
     final bookmarkRepo = BookmarkRepository(db, BookmarkSyncOperations(client));
     final annotationRepo = AnnotationRepository(
@@ -95,10 +99,12 @@ class SyncEngine({
     );
     final volumesRepo = VolumesRepository(
       db: db,
+      storage: storage,
       client: VolumeSyncOperations(client: client),
     );
     final chaptersRepo = ChaptersRepository(
       db: db,
+      storage: storage,
       client: ChapterSyncOperations(client: client),
     );
     final serverSettingsRepo = ServerSettingsRepository(
@@ -107,14 +113,17 @@ class SyncEngine({
     );
     final serverFontsRepo = ServerFontsRepository(
       db: db,
+      storage: storage,
       client: FontSyncOperations(client: client),
     );
     final collectionsRepo = CollectionsRepository(
       db: db,
+      storage: storage,
       client: CollectionSyncOperations(client: client),
     );
     final readingListsRepo = ReadingListsRepository(
       db: db,
+      storage: storage,
       client: ReadingListSyncOperations(client: client),
     );
     final smartFiltersRepo = SmartFiltersRepository(

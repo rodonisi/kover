@@ -12,15 +12,17 @@ import 'package:kover/utils/extensions/navbar_destination.dart';
 import 'package:kover/utils/constants/layout_constants.dart';
 import 'package:kover/utils/safe_platform.dart';
 import 'package:kover/widgets/util/async_value.dart';
+import 'package:kover/widgets/util/downloads_cleared_popup.dart';
 import 'package:kover/widgets/util/monitoring_opt_out_popup.dart';
 
-class NavigatorContainer extends ConsumerWidget {
+class NavigatorContainer extends HookConsumerWidget {
   final StatefulNavigationShell navigationShell;
 
-  const NavigatorContainer({super.key, required this.navigationShell});
+  const new({super.key, required this.navigationShell});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isShowingPopup = useRef(false);
     final oneOffs = ref.watch(oneOffsProvider);
     final destinations = ref.watch(
       generalSettingsProvider.select(
@@ -30,19 +32,50 @@ class NavigatorContainer extends ConsumerWidget {
       ),
     );
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      oneOffs.whenData((oneOffs) async {
-        if (!oneOffs.monitoringOptOutPopupShown) {
-          await showDialog(
-            context: context,
-            builder: (context) => const MonitoringOptOutPopup(),
-          );
-          await ref
-              .read(oneOffsProvider.notifier)
-              .setMonitoringOptOutPopupShown();
+    final pendingOneOffs = oneOffs.value;
+    if (!isShowingPopup.value &&
+        pendingOneOffs != null &&
+        (!pendingOneOffs.monitoringOptOutPopupShown ||
+            pendingOneOffs.showDownloadsClearedPopup)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!context.mounted || isShowingPopup.value) return;
+        final initial = ref.read(oneOffsProvider).value;
+        if (initial == null ||
+            (initial.monitoringOptOutPopupShown &&
+                !initial.showDownloadsClearedPopup)) {
+          return;
+        }
+
+        isShowingPopup.value = true;
+        try {
+          if (!initial.monitoringOptOutPopupShown) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => const MonitoringOptOutPopup(),
+            );
+            if (!context.mounted) return;
+            await ref
+                .read(oneOffsProvider.notifier)
+                .setMonitoringOptOutPopupShown();
+            if (!context.mounted) return;
+          }
+
+          final latest = ref.read(oneOffsProvider).value;
+          if (latest != null && latest.showDownloadsClearedPopup) {
+            await showDialog<void>(
+              context: context,
+              builder: (context) => const DownloadsClearedPopup(),
+            );
+            if (!context.mounted) return;
+            await ref
+                .read(oneOffsProvider.notifier)
+                .dismissDownloadsClearedPopup();
+          }
+        } finally {
+          isShowingPopup.value = false;
         }
       });
-    });
+    }
 
     return Async(
       asyncValue: destinations,

@@ -39,7 +39,8 @@ class CollectionCovers extends Table {
     #id,
     onDelete: KeyAction.cascade,
   )();
-  BlobColumn get image => blob()();
+  TextColumn get path => text()();
+  IntColumn get updatedAt => integer()();
 
   @override
   Set<Column<Object>>? get primaryKey => {collectionId};

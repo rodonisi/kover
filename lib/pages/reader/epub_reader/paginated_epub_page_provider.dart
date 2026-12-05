@@ -1,4 +1,4 @@
-import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_settings.dart';
@@ -11,16 +11,34 @@ import 'package:kover/riverpod/providers/settings/epub_reader_settings.dart';
 import 'package:kover/riverpod/providers/theme.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'paginated_epub_page_provider.freezed.dart';
 part 'paginated_epub_page_provider.g.dart';
 
-@freezed
-class PaginatedEpubPageModel({
+class const PaginatedEpubPageModel({
   required final dom.DocumentFragment html,
   required final PaginatedEpubPageSettings settings,
   required final String? resumeScrollId,
+  final Map<String, Uint8List> resources = const {},
   final List<PaginatedEpubAnnotation> annotations = const [],
-}) with _$PaginatedEpubPageModel;
+}) {
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PaginatedEpubPageModel &&
+          other.html == html &&
+          other.settings == settings &&
+          other.resumeScrollId == resumeScrollId &&
+          identical(other.resources, resources) &&
+          listEquals(other.annotations, annotations);
+
+  @override
+  int get hashCode => Object.hash(
+    html,
+    settings,
+    resumeScrollId,
+    identityHashCode(resources),
+    Object.hashAll(annotations),
+  );
+}
 
 @riverpod
 Future<PaginatedEpubPageModel> paginatedEpubPage(
@@ -69,7 +87,7 @@ Future<PaginatedEpubPageModel> paginatedEpubPage(
   if (settings.fontFamily case final family?) {
     await fontManager.ensureServerFontLoaded(family);
   }
-  await fontManager.ensureLoaded(content.fonts);
+  await fontManager.ensureLoaded(chapterId, content.fonts);
 
   final scrollId = page == reader.initialPage ? reader.bookScrollId : null;
 
@@ -81,6 +99,7 @@ Future<PaginatedEpubPageModel> paginatedEpubPage(
 
   return PaginatedEpubPageModel(
     html: content.root,
+    resources: content.resources,
     resumeScrollId: scrollId,
     annotations: epubAnnotations,
     settings: PaginatedEpubPageSettings(

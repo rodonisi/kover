@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/css_engine.dart';
@@ -260,6 +263,54 @@ void main() {
         expect(lines.last.bottomInset, greaterThanOrEqualTo(32));
       });
     });
+
+    group('svg resources', () {
+      testWidgets('measures decoded svg height', (tester) async {
+        final svgBytes = Uint8List.fromList(
+          utf8.encode(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 180" '
+            'width="100" height="180">'
+            '<rect width="100" height="180" fill="#224466"/></svg>',
+          ),
+        );
+        final html = _preprocess(
+          '<div><img src="../Images/ornament 1.SVG?v=1#top"/></div>',
+        );
+
+        final result = await _measure(
+          tester,
+          html,
+          resources: {'../Images/ornament 1.SVG?v=1#top': svgBytes},
+          settleAsync: true,
+        );
+
+        final leaf = result.measurements.units.whereType<EpubLeafUnit>().single;
+        expect(leaf.nodeIndex, _nodeIndex(html, 'img'));
+        expect(leaf.bottom - leaf.top, greaterThanOrEqualTo(150));
+      });
+
+      testWidgets(
+        'settles when svg bytes are corrupt',
+        (tester) async {
+          final corruptSvg = Uint8List.fromList(utf8.encode('<svg><unclosed'));
+          final html = _preprocess(
+            '<div><p>Fallback text</p><img src="OEBPS/broken.svg"/></div>',
+          );
+
+          final result = await _measure(
+            tester,
+            html,
+            resources: {'OEBPS/broken.svg': corruptSvg},
+            settleAsync: true,
+          );
+
+          expect(
+            result.measurements.units.whereType<EpubLineUnit>(),
+            isNotEmpty,
+          );
+        },
+      );
+    });
   });
 }
 
@@ -282,7 +333,9 @@ Future<({EpubMeasurements measurements, Size viewport})> _measure(
   WidgetTester tester,
   dom.DocumentFragment html, {
   PaginatedEpubPageSettings settings = _settings,
+  Map<String, Uint8List> resources = const {},
   Size outerSize = const Size(320, 240),
+  bool settleAsync = false,
   Iterable<PaginatedEpubAnnotation> annotations = const [],
   Map<String, Map<String, String>> additionalStyles = const {},
 }) async {
@@ -298,6 +351,7 @@ Future<({EpubMeasurements measurements, Size viewport})> _measure(
           child: EpubMeasurementsCollector(
             html: html,
             settings: settings,
+            resources: resources,
             annotations: annotations.toList(growable: false),
             cssEngine: CssEngine(
               root: html,
@@ -314,6 +368,10 @@ Future<({EpubMeasurements measurements, Size viewport})> _measure(
     ),
   );
   await tester.pump();
+  for (var i = 0; settleAsync && measurements == null && i < 20; i++) {
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+  }
 
   expect(measurements, isNotNull, reason: 'collector did not report a value');
   return (measurements: measurements!, viewport: viewport!);

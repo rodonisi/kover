@@ -159,7 +159,7 @@ void main() {
     await container.pump();
 
     final image = await container.read(bookmarkImageProvider(target).future);
-    expect(image.data, [1, 2, 3]);
+    expect(image, ImageModel(data: Uint8List.fromList([1, 2, 3])));
     expect(attempts, 2);
   });
 

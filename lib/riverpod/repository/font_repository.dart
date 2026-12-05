@@ -1,10 +1,14 @@
-import 'package:drift/drift.dart';
-import 'package:kover/database/app_database.dart';
+import 'dart:typed_data';
+
 import 'package:kover/models/font_face.dart';
 import 'package:kover/riverpod/providers/client.dart';
 import 'package:kover/riverpod/providers/settings/credentials.dart';
-import 'package:kover/riverpod/repository/database.dart';
+import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/sync/book_sync_operations.dart';
+import 'package:kover/utils/cancellation_token.dart';
+import 'package:kover/utils/epub_resource_normalizer.dart';
+import 'package:kover/utils/sha256_hex.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'font_repository.g.dart';
@@ -12,7 +16,7 @@ part 'font_repository.g.dart';
 @Riverpod(keepAlive: true)
 FontRepository fontRepository(Ref ref) {
   return FontRepository(
-    db: ref.watch(databaseProvider),
+    storage: ref.watch(storageAdapterProvider),
     client: BookSyncOperations(
       client: ref.watch(restClientProvider),
       apiKey: ref.watch(apiKeyProvider)!,
@@ -21,38 +25,57 @@ FontRepository fontRepository(Ref ref) {
 }
 
 class const FontRepository({
-  required final AppDatabase _db,
+  required final StorageAdapter _storage,
   required final BookSyncOperations _client,
 }) {
-  /// Returns the bytes of [font], reading them from the cache first and
-  /// fetching them from the server when missing.
-  Future<Uint8List?> getFontData(FontFace font) async {
-    final cached = await _db.fontDao.getByUrl(url: font.url);
-    if (cached != null) return cached.data;
+  /// Returns the bytes of [font] for [chapterId], reading from chapter resource
+  /// storage first and fetching from the server when missing.
+  Future<Uint8List?> getFontData({
+    required int chapterId,
+    required FontFace font,
+  }) async {
+    if (!isLocalBookResource(font.url)) return null;
 
-    final fetched = await _client.getFontBytes(font.url);
-    if (fetched == null || fetched.bytes.isEmpty) return null;
+    final key = StorageAdapter.chapterResourceKey(
+      chapterId,
+      sha256Hex(font.url),
+    );
+    final cached = await _storage.readBytes(key);
+    if (cached != null && cached.isNotEmpty) return cached;
 
-    return fetched.bytes;
+    return _client.getBookResource(
+      chapterId: chapterId,
+      file: font.url,
+    );
   }
 
-  /// Fetches any missing font in [fonts] and persists them into the db.
-  Future<void> saveFonts(List<FontFace> fonts) async {
+  /// Fetches any missing local font in [fonts] for [chapterId] and writes its
+  /// bytes into chapter resource storage.
+  Future<void> saveFonts({
+    required int chapterId,
+    required List<FontFace> fonts,
+    CancellationToken? cancellationToken,
+  }) async {
+    final seen = <String>{};
     for (final font in fonts) {
-      if (await _db.fontDao.getByUrl(url: font.url) != null) continue;
+      cancellationToken?.throwIfCancelled();
+      if (!isLocalBookResource(font.url) || !seen.add(font.url)) continue;
 
-      final fetched = await _client.getFontBytes(font.url);
-      if (fetched == null || fetched.bytes.isEmpty) continue;
-
-      await _db.fontDao.upsertFont(
-        FontsCompanion.insert(
-          family: font.family,
-          weight: Value(font.weight),
-          url: font.url,
-          data: fetched.bytes,
-          mimeType: Value(fetched.mimeType),
-        ),
+      final key = StorageAdapter.chapterResourceKey(
+        chapterId,
+        sha256Hex(font.url),
       );
+      if (await _storage.exists(key)) continue;
+
+      final fetched = await _client.getBookResource(
+        chapterId: chapterId,
+        file: font.url,
+        cancellationToken: cancellationToken,
+      );
+      cancellationToken?.throwIfCancelled();
+      if (fetched == null || fetched.isEmpty) continue;
+
+      await _storage.writeBytes(key, fetched);
     }
   }
 }

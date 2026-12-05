@@ -342,6 +342,7 @@ class _Page extends HookConsumerWidget {
         child: PaginatedEpubPage(
           controller: controller,
           html: data.html,
+          resources: data.resources,
           settings: data.settings,
           annotations: data.annotations,
           resumeScrollId: data.resumeScrollId,

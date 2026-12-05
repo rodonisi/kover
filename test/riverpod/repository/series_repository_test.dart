@@ -1,13 +1,21 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNotNull, isNull;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/series_dao.dart';
+import 'package:kover/models/enums/format.dart';
+import 'package:kover/models/enums/library_type.dart';
+import 'package:kover/models/image_model.dart';
 import 'package:kover/riverpod/repository/series_repository.dart';
 import 'package:kover/sync/chapter_sync_operations.dart';
 import 'package:kover/sync/series_sync_operations.dart';
 import 'package:kover/sync/volume_sync_operations.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:mockito/annotations.dart';
-import 'package:kover/database/app_database.dart';
 import 'package:mockito/mockito.dart';
+
+import '../../utils/storage/memory_storage_adapter.dart';
+import 'series_repository_test.mocks.dart';
 
 @GenerateNiceMocks([
   MockSpec<AppDatabase>(),
@@ -17,8 +25,6 @@ import 'package:mockito/mockito.dart';
   MockSpec<ChapterSyncOperations>(),
   MockSpec<VolumeSyncOperations>(),
 ])
-import 'series_repository_test.mocks.dart';
-
 void main() {
   late MockAppDatabase mockAppDatabase;
   late MockSeriesDao mockSeriesDao;
@@ -48,15 +54,19 @@ void main() {
     );
   });
 
+  SeriesRepository buildMockRepo() {
+    return SeriesRepository(
+      db: mockAppDatabase,
+      storage: MemoryStorageAdapter(),
+      client: mockSeriesSyncOperations,
+      volumeClient: mockVolumeSyncOperations,
+      chapterClient: mockChapterSyncOperations,
+    );
+  }
+
   group('series sync', () {
     test('upserts fetched series and removes series not on server', () async {
-      final repo = SeriesRepository(
-        db: mockAppDatabase,
-        client: mockSeriesSyncOperations,
-        volumeClient: mockVolumeSyncOperations,
-        chapterClient: mockChapterSyncOperations,
-      );
-
+      final repo = buildMockRepo();
       final now = DateTime.now();
 
       final entries = [
@@ -103,7 +113,6 @@ void main() {
       when(mockSeriesSyncOperations.getAllSeries()).thenAnswer(
         (_) async => entries,
       );
-
       when(selectable.get()).thenAnswer((_) async => existingRows);
 
       await repo.refreshAllSeries();
@@ -113,12 +122,7 @@ void main() {
     });
 
     test('fetches details for ids returned by the outdated query', () async {
-      final repo = SeriesRepository(
-        db: mockAppDatabase,
-        client: mockSeriesSyncOperations,
-        volumeClient: mockVolumeSyncOperations,
-        chapterClient: mockChapterSyncOperations,
-      );
+      final repo = buildMockRepo();
 
       when(mockSeriesDao.getOutdatedDetailsSeriesIds()).thenAnswer(
         (_) async => [1, 2],
@@ -132,12 +136,7 @@ void main() {
     });
 
     test('does not fetch details when no outdated ids', () async {
-      final repo = SeriesRepository(
-        db: mockAppDatabase,
-        client: mockSeriesSyncOperations,
-        volumeClient: mockVolumeSyncOperations,
-        chapterClient: mockChapterSyncOperations,
-      );
+      final repo = buildMockRepo();
 
       when(mockSeriesDao.getOutdatedDetailsSeriesIds()).thenAnswer(
         (_) async => [],
@@ -171,13 +170,7 @@ void main() {
     test(
       'when remote not on deck and no dirty progress, removal is added',
       () async {
-        final repo = SeriesRepository(
-          db: mockAppDatabase,
-          client: mockSeriesSyncOperations,
-          volumeClient: mockVolumeSyncOperations,
-          chapterClient: mockChapterSyncOperations,
-        );
-
+        final repo = buildMockRepo();
         final now = DateTime.now();
 
         when(mockSeriesSyncOperations.getOnDeck()).thenAnswer((_) async => []);
@@ -205,13 +198,7 @@ void main() {
     test(
       'when remote on deck and dirty removal is outdated, removal is cleared',
       () async {
-        final repo = SeriesRepository(
-          db: mockAppDatabase,
-          client: mockSeriesSyncOperations,
-          volumeClient: mockVolumeSyncOperations,
-          chapterClient: mockChapterSyncOperations,
-        );
-
+        final repo = buildMockRepo();
         final now = DateTime.now();
         final yesterday = now.subtract(const Duration(days: 1));
 
@@ -257,13 +244,7 @@ void main() {
     );
 
     test('when dirty removal is not outdated, removal is pushed', () async {
-      final repo = SeriesRepository(
-        db: mockAppDatabase,
-        client: mockSeriesSyncOperations,
-        volumeClient: mockVolumeSyncOperations,
-        chapterClient: mockChapterSyncOperations,
-      );
-
+      final repo = buildMockRepo();
       final now = DateTime.now();
       final yesterday = now.subtract(const Duration(days: 1));
 
@@ -292,13 +273,7 @@ void main() {
     });
 
     test('when push fails, dirty removal is not cleared', () async {
-      final repo = SeriesRepository(
-        db: mockAppDatabase,
-        client: mockSeriesSyncOperations,
-        volumeClient: mockVolumeSyncOperations,
-        chapterClient: mockChapterSyncOperations,
-      );
-
+      final repo = buildMockRepo();
       final now = DateTime.now();
       final yesterday = now.subtract(const Duration(days: 1));
 
@@ -323,6 +298,145 @@ void main() {
 
       verify(mockSeriesSyncOperations.removeFromOnDeck(seriesId: 1)).called(1);
       verifyNever(mockSeriesDao.clearDirtyOnDeckRemovalForSeries(any));
+    });
+  });
+
+  group('series covers', () {
+    late AppDatabase db;
+    late MemoryStorageAdapter storage;
+    late SeriesRepository repo;
+
+    setUp(() {
+      db = AppDatabase(
+        DatabaseConnection(
+          NativeDatabase.memory(),
+          closeStreamsSynchronously: true,
+        ),
+      );
+      storage = MemoryStorageAdapter();
+      repo = SeriesRepository(
+        db: db,
+        storage: storage,
+        client: mockSeriesSyncOperations,
+        volumeClient: mockVolumeSyncOperations,
+        chapterClient: mockChapterSyncOperations,
+      );
+    });
+
+    tearDown(() => db.close());
+
+    test('falls back online when cover file is missing', () async {
+      final path = StorageAdapter.coverKey(.series, 5);
+      await db.seriesDao.upsertSeriesCover(
+        SeriesCoversCompanion.insert(
+          seriesId: const Value(5),
+          path: path,
+          updatedAt: 100,
+        ),
+      );
+      when(mockSeriesSyncOperations.getSeriesCover(5)).thenAnswer(
+        (_) async => Uint8List.fromList([7, 8, 9]),
+      );
+
+      final fallback = await repo.watchSeriesCover(5).first;
+
+      expect(fallback, ImageModel(data: Uint8List.fromList([7, 8, 9])));
+      expect(
+        await db.seriesDao.seriesCover(seriesId: 5).getSingleOrNull(),
+        isNotNull,
+      );
+    });
+
+    test('skips empty covers and stores fetched ones', () async {
+      await db
+          .into(db.libraries)
+          .insert(
+            LibrariesCompanion.insert(
+              id: const Value(1),
+              name: 'Lib',
+              type: LibraryType.manga,
+            ),
+          );
+      for (final id in [1, 2]) {
+        await db
+            .into(db.series)
+            .insert(
+              SeriesCompanion.insert(
+                id: Value(id),
+                libraryId: 1,
+                name: 'S$id',
+                format: Format.archive,
+                created: DateTime.utc(2026),
+              ),
+            );
+      }
+
+      when(
+        mockSeriesSyncOperations.getSeriesCover(1),
+      ).thenAnswer((_) async => null);
+      when(mockSeriesSyncOperations.getSeriesCover(2)).thenAnswer(
+        (_) async => Uint8List.fromList([4, 5]),
+      );
+
+      await repo.fetchMissingCovers();
+
+      expect(
+        await db.seriesDao.seriesCover(seriesId: 1).getSingleOrNull(),
+        isNull,
+      );
+      final stored = await db.seriesDao
+          .seriesCover(seriesId: 2)
+          .getSingleOrNull();
+      expect(stored?.path, StorageAdapter.coverKey(.series, 2));
+      expect(stored?.updatedAt, greaterThan(0));
+      expect(
+        await storage.readBytes(StorageAdapter.coverKey(.series, 2)),
+        Uint8List.fromList([4, 5]),
+      );
+    });
+
+    test('emits updated cover only when timestamp changes', () async {
+      final path = StorageAdapter.coverKey(.series, 7);
+      await storage.writeBytes(path, Uint8List.fromList([1, 2, 3]));
+      await db.seriesDao.upsertSeriesCover(
+        SeriesCoversCompanion.insert(
+          seriesId: const Value(7),
+          path: path,
+          updatedAt: 100,
+        ),
+      );
+
+      final emissions = <ImageModel?>[];
+      final sub = repo.watchSeriesCover(7).listen(emissions.add);
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      expect(emissions, [
+        ImageModel(data: Uint8List.fromList([1, 2, 3])),
+      ]);
+
+      await storage.writeBytes(path, Uint8List.fromList([4, 5, 6]));
+      await db.seriesDao.upsertSeriesCover(
+        SeriesCoversCompanion.insert(
+          seriesId: const Value(7),
+          path: path,
+          updatedAt: 100,
+        ),
+      );
+      await pumpEventQueue();
+      expect(emissions, hasLength(1));
+
+      await db.seriesDao.upsertSeriesCover(
+        SeriesCoversCompanion.insert(
+          seriesId: const Value(7),
+          path: path,
+          updatedAt: 200,
+        ),
+      );
+      await pumpEventQueue();
+      expect(emissions, [
+        ImageModel(data: Uint8List.fromList([1, 2, 3])),
+        ImageModel(data: Uint8List.fromList([4, 5, 6])),
+      ]);
     });
   });
 }

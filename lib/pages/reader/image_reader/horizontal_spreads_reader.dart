@@ -5,6 +5,7 @@ import 'package:kover/pages/reader/image_reader/horizontal_spreads_reader_provid
 import 'package:kover/pages/reader/overlay/reader_overlay.dart';
 import 'package:kover/riverpod/providers/book.dart';
 import 'package:kover/riverpod/providers/reader/image_spreads_reader.dart';
+import 'package:kover/utils/extensions/image_model.dart';
 import 'package:kover/utils/extensions/iterable.dart';
 import 'package:kover/utils/constants/layout_constants.dart';
 import 'package:kover/widgets/util/async_value.dart';
@@ -297,8 +298,7 @@ class _RenderPage extends ConsumerWidget {
       data: (data) {
         return _OrientationDetector(
           alignment: alignment,
-          image: Image.memory(
-            data.data,
+          image: data.buildImage(
             fit: .contain,
             alignment: alignment,
             cacheWidth: imageCacheWidth,
