@@ -18,7 +18,7 @@ An unofficial cross-platform [Kavita](https://www.kavitareader.com/) client.
 
 - Dedicated Kavita client, directly integrating with the Kavita API.
 - Library synchronization with support for both streaming chapters, or downloading them for offline reading.
-- ePub, image and PDF readers with support for various reading modes, navigation options and customizations.
+- EPUB, image and PDF readers with support for various reading modes, navigation options and customizations.
 - Reading progress stored locally and automatically synchronized with the server when a connection is available.
 - Library browsing with support for filtering, sorting and searching.
 - Built with Flutter with the goal of keeping all platforms supported, i.e. mobile, desktop and (because why not) web.
@@ -39,11 +39,13 @@ pushed to the closed beta track, so there is no need for existing testers to swa
 
 An APK build is also available in the [releases](https://github.com/rodonisi/kover/releases/latest) section of this repository.
 
-#### Other platforms
+#### Linux
 
-The remainder platforms are currently not packaged automatically. It is planned setup pipelines for Windows, Linux and MacOS and push builds to the release page in the future.
+An AppImage build is available in the [releases](https://github.com/rodonisi/kover/releases/latest) section of this repository.
 
-For now, those could still be built from source for local use by following the instructions below.
+#### Windows
+
+Windows builds are available in the [releases](https://github.com/rodonisi/kover/releases/latest) section of this repository.
 
 ### Building from Source
 
