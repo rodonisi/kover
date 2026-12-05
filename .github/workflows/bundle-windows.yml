@@ -82,6 +82,7 @@ jobs:
           organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_PORTABLE_ARTIFACT_CONFIGURATION_SLUG }}
           github-artifact-id: ${{ needs.build-windows.outputs.portable-artifact-id }}
           wait-for-completion: true
           output-artifact-directory: dist/signed
@@ -127,6 +128,8 @@ jobs:
         run: |
           dart run msix:create --build-windows false --install-certificate false `
             --version "${{ inputs.version }}.${{ inputs.build_number }}" `
+            --publisher "${{ vars.SIGNPATH_CERT_SUBJECT }}" `
+            --sign-msix false `
             --output-path "dist/msix" `
             --output-name "$env:RELEASE_NAME"
 
@@ -145,6 +148,7 @@ jobs:
           organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
           project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
           signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_MSIX_ARTIFACT_CONFIGURATION_SLUG }}
           github-artifact-id: ${{ steps.upload-msix.outputs.artifact-id }}
           wait-for-completion: true
           output-artifact-directory: dist/signed
