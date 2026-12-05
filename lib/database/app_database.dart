@@ -190,6 +190,7 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> vacuum() async {
     await customStatement('VACUUM');
+    await customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
     log.info('reclaimed database space');
   }
 

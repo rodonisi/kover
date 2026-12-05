@@ -53,10 +53,18 @@ Future<int?> databaseSize(Ref ref) async {
   }
 
   final applicationSubbportDir = await getApplicationSupportDirectory();
-  final dbFile = File(
-    p.join(applicationSubbportDir.path, '${AppDatabase.dbName}.sqlite'),
+  final dbPath = p.join(
+    applicationSubbportDir.path,
+    '${AppDatabase.dbName}.sqlite',
   );
-  final dbBytes = await dbFile.exists() ? await dbFile.length() : 0;
+  var dbBytes = 0;
+  for (final suffix in const ['', '-wal', '-shm']) {
+    try {
+      dbBytes += await File('$dbPath$suffix').length();
+    } on PathNotFoundException {
+      // Sidecar files only exist while WAL mode is active.
+    }
+  }
   return dbBytes + await storage.totalSizeBytes();
 }
 

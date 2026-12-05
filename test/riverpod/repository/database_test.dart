@@ -24,6 +24,7 @@ import 'package:path/path.dart' as p;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
 
   late AppDatabase database;
   late Directory appSupportDir;
@@ -309,5 +310,51 @@ void main() {
     expect(await storage.exists(StorageAdapter.coverKey(.series, 1)), isFalse);
     expect(await storage.exists(StorageAdapter.serverFontKey(7)), isFalse);
     expect(await storage.totalSizeBytes(), 0);
+  });
+
+  test('includes WAL sidecars in database size', () async {
+    final dbPath = p.join(appSupportDir.path, '${AppDatabase.dbName}.sqlite');
+    await File(dbPath).writeAsBytes(Uint8List(100));
+    await File('$dbPath-wal').writeAsBytes(Uint8List(40));
+    await File('$dbPath-shm').writeAsBytes(Uint8List(16));
+
+    final container = buildContainer();
+    final sizeSub = container.listen(databaseSizeProvider, (_, _) {});
+    addTearDown(sizeSub.close);
+
+    expect(await container.read(databaseSizeProvider.future), 156);
+  });
+
+  test('checkpoints and truncates WAL on vacuum', () async {
+    final dbFile = File(
+      p.join(appSupportDir.path, '${AppDatabase.dbName}.sqlite'),
+    );
+    final walDb = AppDatabase(
+      DatabaseConnection(
+        NativeDatabase(
+          dbFile,
+          setup: (rawDb) => rawDb.execute('pragma journal_mode = WAL;'),
+        ),
+        closeStreamsSynchronously: true,
+      ),
+    );
+    addTearDown(walDb.close);
+
+    final payload = 'x' * 8192;
+    await walDb.batch((batch) {
+      batch.insertAll(walDb.riverpodStorage, [
+        for (var i = 0; i < 64; i++)
+          RiverpodStorageCompanion.insert(key: 'k_$i', data: payload),
+      ]);
+    });
+    await walDb.customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
+    final grownDbBytes = await dbFile.length();
+    expect(grownDbBytes, greaterThan(256 * 1024));
+
+    await walDb.delete(walDb.riverpodStorage).go();
+    await walDb.vacuum();
+
+    expect(await dbFile.length(), lessThan(grownDbBytes ~/ 2));
+    expect(await File('${dbFile.path}-wal').length(), 0);
   });
 }
