@@ -16,7 +16,10 @@ class FontSyncOperations({
       throw Exception('Failed to load server fonts: ${res.error}');
     }
 
-    return res.body!.map((dto) => dto.toServerFontsCompanion()).toList();
+    return res.body!
+        .map((dto) => dto.toServerFontsCompanion())
+        .whereType<ServerFontsCompanion>()
+        .toList();
   }
 
   /// Fetches the raw file for server font [fontId].
