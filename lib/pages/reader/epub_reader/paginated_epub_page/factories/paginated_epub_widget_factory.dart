@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:csslib/parser.dart' as css;
@@ -6,16 +7,20 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:html/dom.dart' as dom;
+import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/epub_anchor_target.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/selection/epub_selection_registry.dart';
 import 'package:kover/utils/constants/html_constants.dart';
 import 'package:kover/widgets/util/link_hit_region.dart';
 
+final _svgUrlRegExp = RegExp(r'^[^?#]*\.svg(?:[?#]|$)', caseSensitive: false);
+
 /// A [WidgetFactory] that adjusts rendering for paginated EPUB content.
 class PaginatedEpubWidgetFactory({
   final Size viewport = const Size(double.infinity, double.infinity),
   final bool removeParagraphIndent = false,
+  final Map<String, EncodedBytes> resources = const {},
   final void Function(EpubAnchorTarget)? onAnchorTap,
   Iterable<PaginatedEpubAnnotation> annotations = const [],
   final void Function(PaginatedEpubAnnotation)? onAnnotationTap,
@@ -126,6 +131,34 @@ class PaginatedEpubWidgetFactory({
       subpageIndex: subpageIndex,
       child: child,
     );
+  }
+
+  @override
+  String? urlFull(String url) {
+    if (resources[url] case EncodedBytes(:final bytes)) {
+      if (bytes.isEmpty) return null;
+      return _isSvgUrl(url)
+          ? 'data:image/svg+xml;base64,${base64Encode(bytes)}'
+          : url;
+    }
+    return super.urlFull(url);
+  }
+
+  @override
+  ImageProvider? imageProviderFromNetwork(String url) {
+    if (_isSvgUrl(url)) return null;
+    if (resources[url] case EncodedBytes(:final bytes)) {
+      return bytes.isEmpty ? null : MemoryImage(bytes);
+    }
+
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'http' && uri.scheme != 'https')) {
+      return null;
+    }
+
+    return super.imageProviderFromNetwork(url);
   }
 
   @override
@@ -373,3 +406,5 @@ class PaginatedEpubWidgetFactory({
     return Size(size.width * scale, size.height * scale);
   }
 }
+
+bool _isSvgUrl(String url) => _svgUrlRegExp.hasMatch(url);

@@ -1,4 +1,5 @@
-import 'package:drift/drift.dart';
+import 'dart:typed_data';
+
 import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/mapping/dto/reading_list_dto_mappings.dart';
@@ -60,14 +61,14 @@ class const ReadingListSyncOperations({required final Openapi _client}) {
   }
 
   /// Fetch collection cover for [readingListId]
-  Future<ReadingListCoversCompanion?> getReadingListCover(
+  Future<Uint8List?> getReadingListCover(
     int readingListId,
   ) async {
     final res = await _client.apiImageReadinglistCoverGet(
       readingListId: readingListId,
     );
 
-    if (!res.isSuccessful) {
+    if (!res.isSuccessful || res.bodyBytes.isEmpty) {
       log.debug(
         'failed to fetch reading list cover',
         attributes: {
@@ -78,9 +79,6 @@ class const ReadingListSyncOperations({required final Openapi _client}) {
       return null;
     }
 
-    return ReadingListCoversCompanion.insert(
-      readingListId: Value(readingListId),
-      image: res.bodyBytes,
-    );
+    return res.bodyBytes;
   }
 }

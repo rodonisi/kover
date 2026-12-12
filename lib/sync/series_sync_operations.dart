@@ -97,10 +97,10 @@ class const SeriesSyncOperations({required final Openapi _client}) {
     return res.body!.toSeriesCompanion();
   }
 
-  Future<SeriesCoversCompanion?> getSeriesCover(int seriesId) async {
+  Future<Uint8List?> getSeriesCover(int seriesId) async {
     final res = await _client.apiImageSeriesCoverGet(seriesId: seriesId);
 
-    if (!res.isSuccessful) {
+    if (!res.isSuccessful || res.bodyBytes.isEmpty) {
       log.debug(
         'failed to download series cover',
         attributes: {
@@ -111,10 +111,7 @@ class const SeriesSyncOperations({required final Openapi _client}) {
       return null;
     }
 
-    return SeriesCoversCompanion(
-      seriesId: Value(seriesId),
-      image: Value(res.bodyBytes),
-    );
+    return res.bodyBytes;
   }
 
   /// Get series metadata for [seriesId]

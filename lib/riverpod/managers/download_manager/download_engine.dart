@@ -8,6 +8,7 @@ import 'package:kover/sync/chapter_sync_operations.dart';
 import 'package:kover/sync/series_sync_operations.dart';
 import 'package:kover/sync/volume_sync_operations.dart';
 import 'package:kover/utils/cancellation_token.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 
 /// Engine class responsible for downloading and storing chapters.
 ///
@@ -25,6 +26,7 @@ class const DownloadEngine({
     bool ignoreCertificateValidation = false,
   }) {
     final db = AppDatabase();
+    final storage = StorageAdapter();
     final chopper = getChopperClient(
       Uri.parse(url),
       apiKey,
@@ -33,18 +35,18 @@ class const DownloadEngine({
     );
     final client = Openapi.create(client: chopper);
 
-    final fontRepo = FontRepository(
-      db: db,
-      client: BookSyncOperations(client: client, apiKey: apiKey),
-    );
-
     final bookClient = BookSyncOperations(client: client, apiKey: apiKey);
+    final fontRepo = FontRepository(
+      storage: storage,
+      client: bookClient,
+    );
     final chapterClient = ChapterSyncOperations(client: client);
     final volumeClient = VolumeSyncOperations(client: client);
     final seriesClient = SeriesSyncOperations(client: client);
 
     final downloadRepo = DownloadRepository(
       db: db,
+      storage: storage,
       fontsRepository: fontRepo,
       bookClient: bookClient,
       chapterClient: chapterClient,

@@ -1,7 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:html/dom.dart' as dom;
+import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/css_engine.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/epub_anchor_target.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/factories/paginated_epub_widget_factory.dart';
@@ -85,6 +88,102 @@ void main() {
         expect(paragraph.text.style?.color, const Color(0xFF123456));
       },
     );
+
+    group('resources', () {
+      test('resolves bundled resource urls', () {
+        final sample = EncodedBytes(Uint8List.fromList([1]));
+        final factory = PaginatedEpubWidgetFactory(
+          resources: {
+            '../Images/cover 1.png': sample,
+            'OEBPS/diagram.svg#layer': sample,
+          },
+        );
+
+        expect(
+          factory.urlFull('../Images/cover 1.png'),
+          '../Images/cover 1.png',
+        );
+        expect(
+          factory.urlFull('OEBPS/diagram.svg#layer'),
+          'data:image/svg+xml;base64,AQ==',
+        );
+        expect(factory.urlFull('OEBPS/missing.svg'), isNull);
+        expect(factory.urlFull('OEBPS/missing.png'), isNull);
+        expect(
+          factory.urlFull('https://example.com/cover.png'),
+          'https://example.com/cover.png',
+        );
+      });
+
+      test('skips svg and unknown urls', () {
+        final rawBytes = Uint8List.fromList([1]);
+        final factory = PaginatedEpubWidgetFactory(
+          resources: {
+            'OEBPS/photo.png': EncodedBytes(rawBytes),
+            'OEBPS/empty.png': EncodedBytes(Uint8List(0)),
+            'OEBPS/empty.svg': EncodedBytes(Uint8List(0)),
+            'OEBPS/icon.SVG?v=1#top': EncodedBytes(rawBytes),
+          },
+        );
+
+        final raster = factory.imageProviderFromNetwork('OEBPS/photo.png');
+        expect(raster, isA<MemoryImage>());
+        expect((raster! as MemoryImage).bytes, same(rawBytes));
+        expect(factory.imageProviderFromNetwork('OEBPS/empty.png'), isNull);
+        expect(factory.urlFull('OEBPS/empty.svg'), isNull);
+        expect(
+          factory.imageProviderFromNetwork('OEBPS/icon.SVG?v=1#top'),
+          isNull,
+        );
+        expect(
+          factory.imageProviderFromNetwork('https://example.com/bg.svg'),
+          isNull,
+        );
+        expect(factory.imageProviderFromNetwork('OEBPS/missing.png'), isNull);
+        expect(
+          factory.imageProviderFromNetwork('https://example.com/bg.png'),
+          isA<NetworkImage>(),
+        );
+      });
+
+      test('matches svg extension on path only', () {
+        final sample = EncodedBytes(Uint8List.fromList([1]));
+        final factory = PaginatedEpubWidgetFactory(
+          resources: {
+            'OEBPS/photo.png?from=cover.svg': sample,
+            '../Images/vec 1.SVG?x=1#id': sample,
+          },
+        );
+
+        expect(
+          factory.urlFull('OEBPS/photo.png?from=cover.svg'),
+          'OEBPS/photo.png?from=cover.svg',
+        );
+        expect(
+          factory.imageProviderFromNetwork('OEBPS/photo.png?from=cover.svg'),
+          isA<MemoryImage>(),
+        );
+        expect(
+          factory.imageProviderFromNetwork(
+            'https://example.com/bg.png?source=cover.svg#icon.svg',
+          ),
+          isA<NetworkImage>(),
+        );
+        expect(
+          factory.urlFull('../Images/vec 1.SVG?x=1#id'),
+          'data:image/svg+xml;base64,AQ==',
+        );
+        expect(factory.urlFull('../Images/missing 1.SVG?x=1#id'), isNull);
+        expect(
+          factory.imageProviderFromNetwork('../Images/vec 1.SVG?x=1#id'),
+          isNull,
+        );
+        expect(
+          factory.imageProviderFromNetwork('https://example.com/bg.svg?v=1'),
+          isNull,
+        );
+      });
+    });
   });
 
   group('text indent', () {
@@ -300,6 +399,7 @@ Future<void> _pumpHtml(
   String html,
   Size viewport, {
   Map<String, Map<String, String>> additionalStyles = const {},
+  Map<String, EncodedBytes> resources = const {},
   bool removeParagraphIndent = false,
   void Function(EpubAnchorTarget)? onAnchorTap,
   Iterable<PaginatedEpubAnnotation> annotations = const [],
@@ -314,16 +414,21 @@ Future<void> _pumpHtml(
   await tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
-        body: HtmlWidget(
-          root.outerHtml,
-          factoryBuilder: () => PaginatedEpubWidgetFactory(
-            viewport: viewport,
-            removeParagraphIndent: removeParagraphIndent,
-            onAnchorTap: onAnchorTap,
-            annotations: annotations,
-            onAnnotationTap: onAnnotationTap,
+        body: SizedBox(
+          width: viewport.width,
+          child: HtmlWidget(
+            root.outerHtml,
+            factoryBuilder: () => PaginatedEpubWidgetFactory(
+              viewport: viewport,
+              removeParagraphIndent: removeParagraphIndent,
+              resources: resources,
+              onAnchorTap: onAnchorTap,
+              annotations: annotations,
+              onAnnotationTap: onAnnotationTap,
+            ),
+            customStylesBuilder: (element) =>
+                engine.stylesFor(element: element),
           ),
-          customStylesBuilder: (element) => engine.stylesFor(element: element),
         ),
       ),
     ),

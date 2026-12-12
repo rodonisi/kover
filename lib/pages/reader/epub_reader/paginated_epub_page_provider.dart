@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:html/dom.dart' as dom;
+import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_settings.dart';
 import 'package:kover/riverpod/managers/font_manager.dart';
@@ -14,11 +15,12 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'paginated_epub_page_provider.freezed.dart';
 part 'paginated_epub_page_provider.g.dart';
 
-@freezed
+@Freezed(makeCollectionsUnmodifiable: false)
 class PaginatedEpubPageModel({
   required final dom.DocumentFragment html,
   required final PaginatedEpubPageSettings settings,
   required final String? resumeScrollId,
+  final Map<String, EncodedBytes> resources = const {},
   final List<PaginatedEpubAnnotation> annotations = const [],
 }) with _$PaginatedEpubPageModel;
 
@@ -69,7 +71,7 @@ Future<PaginatedEpubPageModel> paginatedEpubPage(
   if (settings.fontFamily case final family?) {
     await fontManager.ensureServerFontLoaded(family);
   }
-  await fontManager.ensureLoaded(content.fonts);
+  await fontManager.ensureLoaded(chapterId, content.fonts);
 
   final scrollId = page == reader.initialPage ? reader.bookScrollId : null;
 
@@ -81,6 +83,7 @@ Future<PaginatedEpubPageModel> paginatedEpubPage(
 
   return PaginatedEpubPageModel(
     html: content.root,
+    resources: content.resources,
     resumeScrollId: scrollId,
     annotations: epubAnnotations,
     settings: PaginatedEpubPageSettings(

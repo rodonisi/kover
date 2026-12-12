@@ -51,7 +51,9 @@ Stream<double> readingListProgress(Ref ref, {required int readingListId}) {
 @riverpod
 Stream<ImageModel?> readingListCover(Ref ref, {required int readingListId}) {
   final readingListsRepository = ref.watch(readingListsRepositoryProvider);
-  return readingListsRepository.watchReadingListCover(
-    readingListId: readingListId,
-  );
+  return readingListsRepository
+      .watchReadingListCover(
+        readingListId: readingListId,
+      )
+      .distinct();
 }

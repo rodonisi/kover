@@ -1,12 +1,17 @@
 import 'dart:io';
 
+import 'package:flutter/painting.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:kover/database/app_database.dart';
 import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
+import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/storage.dart';
+import 'package:kover/riverpod/repository/download_repository.dart';
 import 'package:kover/utils/safe_platform.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:path/path.dart' as p;
-import 'package:kover/database/app_database.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -32,16 +37,35 @@ Future<int?> databaseSize(Ref ref) async {
     return null;
   }
 
-  final applicationSubbportDir = await getApplicationSupportDirectory();
-  final dbFile = File(
-    p.join(applicationSubbportDir.path, '${AppDatabase.dbName}.sqlite'),
-  );
-  if (await dbFile.exists()) {
-    final bytes = await dbFile.length();
-    return bytes;
-  } else {
-    return 0;
+  final storage = ref.watch(storageAdapterProvider);
+  final settings = ref.watch(credentialsProvider).value;
+  final url = settings?.url;
+  if (url != null &&
+      settings?.apiKey != null &&
+      ref.watch(apiKeyProvider) != null &&
+      Uri.tryParse(url) != null) {
+    final deletedSub = ref.watch(downloadRepositoryProvider).onDeleted.listen((
+      _,
+    ) {
+      if (ref.mounted) ref.invalidateSelf();
+    });
+    ref.onDispose(deletedSub.cancel);
   }
+
+  final applicationSubbportDir = await getApplicationSupportDirectory();
+  final dbPath = p.join(
+    applicationSubbportDir.path,
+    '${AppDatabase.dbName}.sqlite',
+  );
+  var dbBytes = 0;
+  for (final suffix in const ['', '-wal', '-shm']) {
+    try {
+      dbBytes += await File('$dbPath$suffix').length();
+    } on PathNotFoundException {
+      // Sidecar files only exist while WAL mode is active.
+    }
+  }
+  return dbBytes + await storage.totalSizeBytes();
 }
 
 @riverpod
@@ -62,12 +86,18 @@ class ClearDatabase extends _$ClearDatabase {
   }
 
   Future<void> clearDatabase() async {
+    final downloadManager = ref.read(downloadManagerProvider.notifier);
+    final db = ref.read(databaseProvider);
+    final storage = ref.read(storageAdapterProvider);
     await ref
         .read(clearOperationProvider.notifier)
         .performOperation(
           type: .clearDatabase,
           operation: () async {
-            await ref.read(databaseProvider).clearDb();
+            await downloadManager.cancelAll();
+            PaintingBinding.instance.imageCache.clear();
+            await db.clearDb();
+            await storage.clear();
           },
         );
   }
@@ -91,12 +121,18 @@ class ClearDownloads extends _$ClearDownloads {
   }
 
   Future<void> clearDownloads() async {
+    final downloadManager = ref.read(downloadManagerProvider.notifier);
+    final db = ref.read(databaseProvider);
+    final storage = ref.read(storageAdapterProvider);
     await ref
         .read(clearOperationProvider.notifier)
         .performOperation(
           type: .clearDownloads,
           operation: () async {
-            await ref.read(databaseProvider).clearDownloads();
+            await downloadManager.cancelAll();
+            PaintingBinding.instance.imageCache.clear();
+            await db.clearDownloads();
+            await storage.deletePrefix(StorageAdapter.chaptersDir);
           },
         );
   }
@@ -120,12 +156,16 @@ class ClearCovers extends _$ClearCovers {
   }
 
   Future<void> clearCovers() async {
+    final db = ref.read(databaseProvider);
+    final storage = ref.read(storageAdapterProvider);
     await ref
         .read(clearOperationProvider.notifier)
         .performOperation(
           type: .clearCovers,
           operation: () async {
-            await ref.read(databaseProvider).clearCovers();
+            PaintingBinding.instance.imageCache.clear();
+            await db.clearCovers();
+            await storage.deletePrefix(StorageAdapter.coversDir);
           },
         );
   }

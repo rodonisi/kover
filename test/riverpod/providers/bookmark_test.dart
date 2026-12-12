@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kover/models/bookmark_model.dart';
 import 'package:kover/models/chapter_model.dart';
+import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/riverpod/providers/bookmark.dart';
 import 'package:kover/riverpod/providers/connectivity.dart';
@@ -70,7 +71,7 @@ class _FakeSpreads extends Spreads {
 }
 
 void main() {
-  provideDummy<ImageModel>(ImageModel(data: Uint8List(0)));
+  provideDummy<ImageModel>(ImageModel(data: EncodedBytes(Uint8List(0))));
   provideDummy<ChapterModel>(
     const ChapterModel(
       id: 1,
@@ -129,7 +130,7 @@ void main() {
     when(repo.getImagePage(chapterId: 10, page: 1)).thenAnswer((_) async {
       attempts++;
       if (attempts == 1) throw Exception('offline');
-      return ImageModel(data: Uint8List.fromList([1, 2, 3]));
+      return ImageModel(data: EncodedBytes(Uint8List.fromList([1, 2, 3])));
     });
 
     final connectivity = StreamController<bool>();
@@ -159,7 +160,10 @@ void main() {
     await container.pump();
 
     final image = await container.read(bookmarkImageProvider(target).future);
-    expect(image.data, [1, 2, 3]);
+    expect(
+      image,
+      ImageModel(data: EncodedBytes(Uint8List.fromList([1, 2, 3]))),
+    );
     expect(attempts, 2);
   });
 

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/age_rating.dart';
 import 'package:kover/models/enums/publication_status.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
 
 void main() {
   late AppDatabase database;
@@ -56,7 +57,7 @@ void main() {
           DownloadedPagesCompanion.insert(
             chapterId: chapterId,
             page: 0,
-            data: Uint8List.fromList([]),
+            path: StorageAdapter.chapterPageKey(chapterId, 0),
           ),
         );
   }

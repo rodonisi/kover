@@ -7,9 +7,9 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'font_manager.g.dart';
 
-/// Loads fonts into the Flutter engine, pulling their bytes from the db or the
-/// server on demand, and ensuring each unique font family is only registered
-/// once per session.
+/// Loads fonts into the Flutter engine, pulling their bytes from local storage
+/// or the server on demand, and ensuring each unique font family is only
+/// registered once per session.
 @Riverpod(keepAlive: true)
 class FontManager extends _$FontManager {
   @override
@@ -24,12 +24,12 @@ class FontManager extends _$FontManager {
     await _register(family, data);
   }
 
-  /// Registers every font face in [fonts] with the engine.
-  Future<void> ensureLoaded(List<FontFace> fonts) async {
+  /// Registers every font face in [fonts] for [chapterId] with the engine.
+  Future<void> ensureLoaded(int chapterId, List<FontFace> fonts) async {
     final grouped = <String, List<Uint8List>>{};
 
     for (final face in fonts) {
-      final data = await _loadFaceBytes(face);
+      final data = await _loadFaceBytes(chapterId, face);
       if (data == null || data.isEmpty) continue;
 
       grouped.putIfAbsent(face.family, () => []).add(data);
@@ -41,29 +41,33 @@ class FontManager extends _$FontManager {
   }
 
   Future<List<Uint8List>?> _loadFamilyBytes(String family) async {
+    final provider = fontFamilyProvider(family: family);
     try {
-      return await ref.read(fontFamilyProvider(family: family).future);
+      final bytes = await ref.read(provider.future);
+      if (bytes.isNotEmpty) return bytes;
     } catch (e) {
       log.debug(
         'failed to load server font family, ignoring',
         attributes: {'family': family, 'error': e},
       );
-      ref.invalidate(fontFamilyProvider(family: family));
-      return null;
     }
+    if (ref.mounted) ref.invalidate(provider);
+    return null;
   }
 
-  Future<Uint8List?> _loadFaceBytes(FontFace face) async {
+  Future<Uint8List?> _loadFaceBytes(int chapterId, FontFace face) async {
+    final provider = fontFaceProvider(chapterId: chapterId, face: face);
     try {
-      return await ref.read(fontFaceProvider(face: face).future);
+      final bytes = await ref.read(provider.future);
+      if (bytes != null && bytes.isNotEmpty) return bytes;
     } catch (e) {
       log.debug(
         'failed to load font face, ignoring',
-        attributes: {'url': face.url, 'error': e},
+        attributes: {'chapter_id': chapterId, 'url': face.url, 'error': e},
       );
-      ref.invalidate(fontFaceProvider(face: face));
-      return null;
     }
+    if (ref.mounted) ref.invalidate(provider);
+    return null;
   }
 
   Future<void> _register(String family, List<Uint8List> datas) async {
@@ -96,9 +100,13 @@ class FontManager extends _$FontManager {
 }
 
 @Riverpod(keepAlive: true)
-Future<Uint8List?> fontFace(Ref ref, {required FontFace face}) async {
+Future<Uint8List?> fontFace(
+  Ref ref, {
+  required int chapterId,
+  required FontFace face,
+}) async {
   final repository = ref.watch(fontRepositoryProvider);
-  return repository.getFontData(face);
+  return repository.getFontData(chapterId: chapterId, font: face);
 }
 
 @Riverpod(keepAlive: true)

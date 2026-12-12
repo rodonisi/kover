@@ -14,6 +14,7 @@ sealed class OneOffsState with _$OneOffsState {
 
   const factory OneOffsState({
     @Default(false) bool monitoringOptOutPopupShown,
+    @Default(true) bool downloadClearedPopupShown,
     @Default(null) String? lastAppVersion,
     @Default(null) String? lastBuildNumber,
   }) = _OneOffsState;
@@ -35,9 +36,29 @@ class OneOffs extends _$OneOffs {
   }
 
   Future<void> setMonitoringOptOutPopupShown() async {
-    final current = await future;
-    state = AsyncData(current.copyWith(monitoringOptOutPopupShown: true));
-    log.info('set monitoring opt-out popup shown');
+    final keepAlive = ref.keepAlive();
+    try {
+      final current = await future;
+      if (current.monitoringOptOutPopupShown) return;
+
+      state = .data(current.copyWith(monitoringOptOutPopupShown: true));
+      log.info('set monitoring opt-out popup shown');
+    } finally {
+      keepAlive.close();
+    }
+  }
+
+  Future<void> setDownloadClearedPopupShown() async {
+    final keepAlive = ref.keepAlive();
+    try {
+      final current = await future;
+      if (current.downloadClearedPopupShown) return;
+
+      state = .data(current.copyWith(downloadClearedPopupShown: true));
+      log.info('set download cleared popup shown');
+    } finally {
+      keepAlive.close();
+    }
   }
 
   Future<void> setLastAppVersion({

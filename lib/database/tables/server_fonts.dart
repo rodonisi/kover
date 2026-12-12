@@ -9,7 +9,7 @@ class ServerFonts extends Table {
   TextColumn get fileName => text().nullable()();
   TextColumn get style => text().nullable()();
   TextColumn get weight => text().nullable()();
-  BlobColumn get data => blob()();
+  TextColumn get path => text()();
 
   @override
   Set<Column<Object>>? get primaryKey => {id};

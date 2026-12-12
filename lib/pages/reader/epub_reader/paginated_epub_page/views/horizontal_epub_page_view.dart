@@ -1,4 +1,5 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/epub_anchor_target.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_annotation.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/paginated_epub_page_content.dart';
@@ -12,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 class HorizontalEpubPageView extends HookWidget {
   final PaginatedEpubPageController controller;
   final PaginatedEpubPageSettings settings;
+  final Map<String, EncodedBytes> resources;
   final void Function(EpubAnchorTarget)? onAnchorTap;
   final void Function(PaginatedEpubAnnotation)? onAnnotationTap;
   final EpubSelectionRegistry? selectionRegistry;
@@ -20,6 +22,7 @@ class HorizontalEpubPageView extends HookWidget {
     super.key,
     required this.controller,
     required this.settings,
+    this.resources = const {},
     this.onAnchorTap,
     this.onAnnotationTap,
     this.selectionRegistry,
@@ -70,6 +73,7 @@ class HorizontalEpubPageView extends HookWidget {
                 settings: settings,
                 viewport: viewport,
                 cssEngine: controller.cssEngine,
+                resources: resources,
                 annotations: controller.annotations,
                 onAnchorTap: onAnchorTap,
                 onAnnotationTap: onAnnotationTap,

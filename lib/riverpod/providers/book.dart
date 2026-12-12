@@ -21,13 +21,9 @@ Future<PageContent> epubPage(
   Ref ref, {
   required int chapterId,
   required int page,
-}) async {
+}) {
   final repo = ref.watch(bookRepositoryProvider);
-  final content = await repo.getEpubPage(chapterId: chapterId, page: page);
-
-  return content.copyWith(
-    root: content.root,
-  );
+  return repo.getEpubPage(chapterId: chapterId, page: page);
 }
 
 @riverpod

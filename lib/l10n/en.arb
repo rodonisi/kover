@@ -1185,5 +1185,21 @@
     "removeBookmark": "Remove bookmark",
     "@removeBookmark": {
         "description": "Tooltip for removing a bookmark"
+    },
+    "downloadsClearedDialogTitle": "Downloads cleared",
+    "@downloadsClearedDialogTitle": {
+        "description": "Title for the one-time dialog shown when an update clears downloaded chapters"
+    },
+    "downloadsClearedDescription": "Offline chapters are now stored separately to handle large files more reliably.",
+    "@downloadsClearedDescription": {
+        "description": "Explanation shown in the downloads cleared dialog"
+    },
+    "downloadsClearedNote": "Saved chapters were cleared for this update and can be downloaded again. Your reading progress is unaffected.",
+    "@downloadsClearedNote": {
+        "description": "Follow-up note shown in the downloads cleared dialog"
+    },
+    "gotIt": "Got it",
+    "@gotIt": {
+        "description": "Label for the confirmation button in informational dialogs"
     }
 }

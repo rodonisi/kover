@@ -2,14 +2,12 @@
 // ignore_for_file: unused_local_variable, unused_import
 import 'dart:convert';
 
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift_dev/api/migrations_native.dart';
-import 'package:html/parser.dart';
-import 'package:kover/database/converters/page_content_converter.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kover/database/migrations/steps/from_9_to_10.dart';
 import 'package:kover/database/tables/series_metadata.dart';
+import 'package:kover/models/enums/font_provider.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/publication_status.dart';
@@ -31,6 +29,8 @@ import 'generated/schema_v12.dart' as v12;
 import 'generated/schema_v13.dart' as v13;
 import 'generated/schema_v14.dart' as v14;
 import 'generated/schema_v15.dart' as v15;
+import 'generated/schema_v16.dart' as v16;
+import 'generated/schema_v17.dart' as v17;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -374,234 +374,6 @@ void main() {
     });
   });
 
-  group('from 9 to 10', () {
-    // Font payloads are opaque to the migration; headers only mimic real
-    // font files.
-    final font = Uint8List.fromList([0, 1, 2, 3]);
-    final font2 = Uint8List.fromList([4, 2]);
-
-    Map<String, dynamic> legacyPage({
-      String root =
-          '<style>@font-face { font-family: TestFont; '
-          'src: url(fonts://t/regular.ttf); }</style>'
-          '<p>hello</p>',
-      Object? fonts,
-    }) => {
-      'root': root,
-      'styles': <String, Map<String, String>>{},
-      'fonts': fonts ?? <String, dynamic>{},
-    };
-
-    Future<void> insertEpubChapter(
-      v9.DatabaseAtV9 oldDb,
-      int id, {
-      String format = 'epub',
-    }) => oldDb
-        .into(oldDb.chapters)
-        .insert(
-          v9.ChaptersCompanion.insert(
-            id: Value(id),
-            volumeId: 1,
-            seriesId: 1,
-            minNumber: 1.0,
-            maxNumber: 1.0,
-            pages: 1,
-            wordCount: 0,
-            sortOrder: 1.0,
-            format: format,
-            ageRating: 0,
-            publicationStatus: PublicationStatus.unknown.name,
-            releaseDate: DateTime.now().millisecondsSinceEpoch,
-            created: DateTime.now().millisecondsSinceEpoch,
-            lastModified: DateTime.now().millisecondsSinceEpoch,
-          ),
-        );
-
-    Future<void> insertLegacyPage(
-      v9.DatabaseAtV9 oldDb,
-      int chapterId,
-      int page,
-      Uint8List data,
-    ) => oldDb
-        .into(oldDb.downloadedPages)
-        .insert(
-          v9.DownloadedPagesCompanion.insert(
-            chapterId: chapterId,
-            page: page,
-            data: data,
-          ),
-        );
-
-    Future<v10.DatabaseAtV10> migrateTo10(dynamic schema) async {
-      final db = AppDatabase(schema.newConnection());
-      await verifier.migrateAndValidate(db, 10);
-      await db.close();
-      return v10.DatabaseAtV10(schema.newConnection());
-    }
-
-    test('moves embedded epub page fonts into the fonts table', () async {
-      final page = legacyPage(
-        root: parseFragment(
-          '<style>@font-face { font-family: TestFont; '
-          'src: url(fonts://t/regular.ttf); }</style>'
-          '<style>@font-face { font-family: TestFont; font-weight: 700; '
-          'src: url(fonts://t/bold.ttf); }</style>'
-          '<p>hello</p>',
-        ).outerHtml,
-        fonts: {
-          'TestFont': [base64Encode(font), base64Encode(font2)],
-        },
-      );
-
-      final schema = await verifier.schemaAt(9);
-      final oldDb = v9.DatabaseAtV9(schema.newConnection());
-      await insertEpubChapter(oldDb, 1);
-      await insertLegacyPage(oldDb, 1, 0, pageBlobConverter.toSql(page));
-      await oldDb.close();
-
-      final migratedDb = await migrateTo10(schema);
-
-      final fonts = await migratedDb.select(migratedDb.fonts).get();
-      expect(fonts, hasLength(2));
-
-      final regular = fonts.firstWhere(
-        (f) => f.url == 'fonts://t/regular.ttf',
-      );
-      expect(regular.family, 'TestFont');
-      expect(regular.weight, null);
-      expect(regular.data, font);
-
-      final bold = fonts.firstWhere((f) => f.url == 'fonts://t/bold.ttf');
-      expect(bold.family, 'TestFont');
-      expect(bold.weight, 700);
-      expect(bold.data, font2);
-
-      final storedPage = await migratedDb
-          .select(migratedDb.downloadedPages)
-          .getSingle();
-      final rewritten = pageBlobConverter.fromSql(storedPage.data);
-      expect(rewritten['root'], page['root']);
-      expect(rewritten['fonts'], [
-        {'family': 'TestFont', 'weight': null, 'url': 'fonts://t/regular.ttf'},
-        {'family': 'TestFont', 'weight': 700, 'url': 'fonts://t/bold.ttf'},
-      ]);
-
-      await migratedDb.close();
-    });
-
-    test('rewrites pages without embedded fonts to the new format', () async {
-      final page = legacyPage(root: '<p>hello</p>');
-
-      final schema = await verifier.schemaAt(9);
-      final oldDb = v9.DatabaseAtV9(schema.newConnection());
-      await insertEpubChapter(oldDb, 1);
-      await insertLegacyPage(oldDb, 1, 0, pageBlobConverter.toSql(page));
-      await oldDb.close();
-
-      final migratedDb = await migrateTo10(schema);
-
-      expect(await migratedDb.select(migratedDb.fonts).get(), isEmpty);
-
-      final storedPage = await migratedDb
-          .select(migratedDb.downloadedPages)
-          .getSingle();
-      final rewritten = pageBlobConverter.fromSql(storedPage.data);
-      expect(rewritten['fonts'], isEmpty);
-
-      await migratedDb.close();
-    });
-
-    test(
-      'drops fonts from pages whose only fonts are unsupported formats',
-      () async {
-        final page = legacyPage(
-          root:
-              '<style>@font-face { font-family: TestFont; '
-              'src: url(fonts://t/book.woff); }</style>'
-              '<p>hello</p>',
-          fonts: {
-            'TestFont': [base64Encode(font)],
-          },
-        );
-
-        final schema = await verifier.schemaAt(9);
-        final oldDb = v9.DatabaseAtV9(schema.newConnection());
-        await insertEpubChapter(oldDb, 1);
-        await insertLegacyPage(oldDb, 1, 0, pageBlobConverter.toSql(page));
-        await oldDb.close();
-
-        final migratedDb = await migrateTo10(schema);
-
-        expect(await migratedDb.select(migratedDb.fonts).get(), isEmpty);
-
-        final storedPage = await migratedDb
-            .select(migratedDb.downloadedPages)
-            .getSingle();
-        final rewritten = pageBlobConverter.fromSql(storedPage.data);
-        expect(rewritten['fonts'], isEmpty);
-
-        await migratedDb.close();
-      },
-    );
-
-    test('skips undecodable blobs and keeps migrating', () async {
-      final page = legacyPage(root: '<p>hello</p>');
-
-      final schema = await verifier.schemaAt(9);
-      final oldDb = v9.DatabaseAtV9(schema.newConnection());
-      await insertEpubChapter(oldDb, 1);
-      await insertLegacyPage(
-        oldDb,
-        1,
-        0,
-        Uint8List.fromList([0x89, 0x50, 0x4e, 0x47]),
-      );
-      await insertLegacyPage(oldDb, 1, 1, pageBlobConverter.toSql(page));
-      await oldDb.close();
-
-      final migratedDb = await migrateTo10(schema);
-
-      expect(await migratedDb.select(migratedDb.fonts).get(), isEmpty);
-
-      final pages = await migratedDb.select(migratedDb.downloadedPages).get();
-      expect(pages, hasLength(2));
-
-      // The corrupt row is left exactly as it was stored.
-      final corrupt = pages.singleWhere((p) => p.page == 0);
-      expect(corrupt.data, [0x89, 0x50, 0x4e, 0x47]);
-
-      // The decodable row is rewritten to the new format.
-      final rewritten = pages.singleWhere((p) => p.page == 1);
-      expect(
-        pageBlobConverter.fromSql(rewritten.data)['fonts'],
-        isEmpty,
-      );
-
-      await migratedDb.close();
-    });
-
-    test('leaves downloads of other formats untouched', () async {
-      final rawBytes = Uint8List.fromList([0xff, 0xd8, 0xff, 0xe0]);
-
-      final schema = await verifier.schemaAt(9);
-      final oldDb = v9.DatabaseAtV9(schema.newConnection());
-      await insertEpubChapter(oldDb, 2, format: 'archive');
-      await insertLegacyPage(oldDb, 2, 0, rawBytes);
-      await oldDb.close();
-
-      final migratedDb = await migrateTo10(schema);
-
-      expect(await migratedDb.select(migratedDb.fonts).get(), isEmpty);
-
-      final storedPage = await migratedDb
-          .select(migratedDb.downloadedPages)
-          .getSingle();
-      expect(storedPage.data, rawBytes);
-
-      await migratedDb.close();
-    });
-  });
-
   group('from 12 to 13', () {
     test('does not corrupt existing chapters', () async {
       final schema = await verifier.schemaAt(12);
@@ -714,6 +486,332 @@ void main() {
       expect(personLinks.first.smartFilterId, 3);
       expect(personLinks.first.personId, 30);
       expect(personLinks.first.sortOrder, 0);
+
+      await migratedDb.close();
+    });
+  });
+
+  group('from 16 to 17', () {
+    final sampleBlob = Uint8List.fromList([1, 2, 3, 4]);
+
+    Future<v17.DatabaseAtV17> migrateTo17(InitializedSchema schema) async {
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(
+        db,
+        17,
+        options: const ValidationOptions(validateDropped: true),
+      );
+      await db.close();
+      return v17.DatabaseAtV17(schema.newConnection());
+    }
+
+    Future<v17.RiverpodStorageData?> readStorage(
+      v17.DatabaseAtV17 db,
+      String key,
+    ) => (db.select(
+      db.riverpodStorage,
+    )..where((row) => row.key.equals(key))).getSingleOrNull();
+
+    Map<String, Object?> parseOneOffs(v17.RiverpodStorageData row) =>
+        jsonDecode(row.data) as Map<String, Object?>;
+
+    Future<void> insertDownloadedPage(v16.DatabaseAtV16 oldDb) => oldDb
+        .into(oldDb.downloadedPages)
+        .insert(
+          v16.DownloadedPagesCompanion.insert(
+            chapterId: 1,
+            page: 0,
+            data: sampleBlob,
+          ),
+        );
+
+    Future<void> seedBlobTables(v16.DatabaseAtV16 oldDb) async {
+      await insertDownloadedPage(oldDb);
+      await oldDb
+          .into(oldDb.fonts)
+          .insert(
+            v16.FontsCompanion.insert(
+              family: 'BookFont',
+              url: 'fonts://book.ttf',
+              data: sampleBlob,
+            ),
+          );
+      await oldDb
+          .into(oldDb.serverFonts)
+          .insert(
+            v16.ServerFontsCompanion.insert(
+              id: const Value(1),
+              family: 'ServerFont',
+              provider: FontProvider.system.name,
+              data: sampleBlob,
+            ),
+          );
+      await oldDb
+          .into(oldDb.seriesCovers)
+          .insert(
+            v16.SeriesCoversCompanion.insert(
+              seriesId: const Value(1),
+              image: sampleBlob,
+            ),
+          );
+      await oldDb
+          .into(oldDb.volumeCovers)
+          .insert(
+            v16.VolumeCoversCompanion.insert(
+              volumeId: const Value(1),
+              image: sampleBlob,
+            ),
+          );
+      await oldDb
+          .into(oldDb.chapterCovers)
+          .insert(
+            v16.ChapterCoversCompanion.insert(
+              chapterId: const Value(1),
+              image: sampleBlob,
+            ),
+          );
+      await oldDb
+          .into(oldDb.collectionCovers)
+          .insert(
+            v16.CollectionCoversCompanion.insert(
+              collectionId: const Value(1),
+              image: sampleBlob,
+            ),
+          );
+      await oldDb
+          .into(oldDb.readingListCovers)
+          .insert(
+            v16.ReadingListCoversCompanion.insert(
+              readingListId: const Value(1),
+              image: sampleBlob,
+            ),
+          );
+    }
+
+    Future<void> seedPreservedRows(v16.DatabaseAtV16 oldDb) async {
+      await oldDb
+          .into(oldDb.libraries)
+          .insert(
+            v16.LibrariesCompanion.insert(
+              id: const Value(1),
+              name: 'Test Library',
+              type: LibraryType.book.name,
+            ),
+          );
+      await oldDb
+          .into(oldDb.riverpodStorage)
+          .insert(
+            v16.RiverpodStorageCompanion.insert(
+              key: 'GeneralSettings',
+              data: '{"theme":"dark"}',
+            ),
+          );
+      await oldDb
+          .into(oldDb.annotations)
+          .insert(
+            v16.AnnotationsCompanion.insert(
+              seriesId: 1,
+              volumeId: 1,
+              chapterId: 1,
+              libraryId: 1,
+              pageNumber: 0,
+              ownerUserId: 7,
+              xPath: '//body/p[1]',
+              endingXPath: '//body/p[1]',
+              selectedText: 'Highlighted quote',
+              selectedSlotIndex: 2,
+              likes: const Value('[1,2]'),
+              created: 1700000000,
+              lastModified: 1700000000,
+            ),
+          );
+      await oldDb
+          .into(oldDb.highlightSlots)
+          .insert(
+            v16.HighlightSlotsCompanion.insert(
+              slotNumber: const Value(2),
+              red: const Value(255),
+              green: const Value(200),
+              blue: const Value(0),
+              alpha: const Value(0.4),
+            ),
+          );
+    }
+
+    test('clears all blob tables and drops fonts', () async {
+      final schema = await verifier.schemaAt(16);
+      final oldDb = v16.DatabaseAtV16(schema.newConnection());
+      await seedBlobTables(oldDb);
+      await oldDb.close();
+
+      final migratedDb = await migrateTo17(schema);
+
+      for (final table in <TableInfo<Table, Object>>[
+        migratedDb.downloadedPages,
+        migratedDb.seriesCovers,
+        migratedDb.volumeCovers,
+        migratedDb.chapterCovers,
+        migratedDb.collectionCovers,
+        migratedDb.readingListCovers,
+        migratedDb.serverFonts,
+      ]) {
+        expect(
+          await migratedDb.select(table).get(),
+          isEmpty,
+          reason: table.actualTableName,
+        );
+      }
+
+      await migratedDb.close();
+    });
+
+    test(
+      'preserves annotations, highlight slots, and unrelated rows',
+      () async {
+        final schema = await verifier.schemaAt(16);
+        final oldDb = v16.DatabaseAtV16(schema.newConnection());
+        await seedPreservedRows(oldDb);
+        await insertDownloadedPage(oldDb);
+        await oldDb.close();
+
+        final migratedDb = await migrateTo17(schema);
+        final annotation = await migratedDb
+            .select(migratedDb.annotations)
+            .getSingle();
+        final slot = await migratedDb
+            .select(migratedDb.highlightSlots)
+            .getSingle();
+
+        expect(
+          (await migratedDb.select(migratedDb.libraries).getSingle()).name,
+          'Test Library',
+        );
+        expect(
+          (await readStorage(migratedDb, 'GeneralSettings'))?.data,
+          '{"theme":"dark"}',
+        );
+        expect(annotation.selectedText, 'Highlighted quote');
+        expect(annotation.likes, '[1,2]');
+        expect(slot.red, 255);
+
+        await migratedDb.close();
+      },
+    );
+
+    test('clears queue and sets popup flag when downloads exist', () async {
+      final schema = await verifier.schemaAt(16);
+      final oldDb = v16.DatabaseAtV16(schema.newConnection());
+      await insertDownloadedPage(oldDb);
+      await oldDb
+          .into(oldDb.riverpodStorage)
+          .insert(
+            v16.RiverpodStorageCompanion.insert(
+              key: 'DownloadManager',
+              data: '{"downloadQueue":[1,2]}',
+            ),
+          );
+      await oldDb.close();
+
+      final migratedDb = await migrateTo17(schema);
+      final oneOffs = await readStorage(migratedDb, 'OneOffs');
+
+      expect(await readStorage(migratedDb, 'DownloadManager'), isNull);
+      expect(oneOffs, isNotNull);
+      expect(parseOneOffs(oneOffs!), {'downloadClearedPopupShown': false});
+      expect(oneOffs.expireAt, isNull);
+      expect(oneOffs.destroyKey, isNull);
+
+      await migratedDb.close();
+    });
+
+    test('merges existing one-offs state and clears expiry', () async {
+      final schema = await verifier.schemaAt(16);
+      final oldDb = v16.DatabaseAtV16(schema.newConnection());
+      await insertDownloadedPage(oldDb);
+      await oldDb
+          .into(oldDb.riverpodStorage)
+          .insert(
+            v16.RiverpodStorageCompanion.insert(
+              key: 'OneOffs',
+              data: jsonEncode({
+                'monitoringOptOutPopupShown': true,
+                'lastAppVersion': '0.9.0',
+                'lastBuildNumber': '42',
+              }),
+              expireAt: const Value(1700000000),
+            ),
+          );
+      await oldDb.close();
+
+      final migratedDb = await migrateTo17(schema);
+      final oneOffs = await readStorage(migratedDb, 'OneOffs');
+
+      expect(oneOffs, isNotNull);
+      expect(parseOneOffs(oneOffs!), {
+        'monitoringOptOutPopupShown': true,
+        'lastAppVersion': '0.9.0',
+        'lastBuildNumber': '42',
+        'downloadClearedPopupShown': false,
+      });
+      expect(oneOffs.expireAt, isNull);
+      expect(oneOffs.destroyKey, isNull);
+
+      await migratedDb.close();
+    });
+
+    test('skips popup flag and clears queue without downloads', () async {
+      final schema = await verifier.schemaAt(16);
+      final oldDb = v16.DatabaseAtV16(schema.newConnection());
+      await oldDb
+          .into(oldDb.seriesCovers)
+          .insert(
+            v16.SeriesCoversCompanion.insert(
+              seriesId: const Value(1),
+              image: sampleBlob,
+            ),
+          );
+      await oldDb
+          .into(oldDb.riverpodStorage)
+          .insert(
+            v16.RiverpodStorageCompanion.insert(
+              key: 'DownloadManager',
+              data: '{"downloadQueue":[42]}',
+            ),
+          );
+      await oldDb
+          .into(oldDb.riverpodStorage)
+          .insert(
+            v16.RiverpodStorageCompanion.insert(
+              key: 'OneOffs',
+              data: jsonEncode({
+                'monitoringOptOutPopupShown': true,
+                'lastAppVersion': '0.9.0',
+              }),
+            ),
+          );
+      await oldDb.close();
+
+      final migratedDb = await migrateTo17(schema);
+      final oneOffs = await readStorage(migratedDb, 'OneOffs');
+
+      expect(await readStorage(migratedDb, 'DownloadManager'), isNull);
+      expect(oneOffs, isNotNull);
+      expect(parseOneOffs(oneOffs!), {
+        'monitoringOptOutPopupShown': true,
+        'lastAppVersion': '0.9.0',
+      });
+
+      await migratedDb.close();
+    });
+
+    test('does not create one-offs row without downloads', () async {
+      final schema = await verifier.schemaAt(16);
+      final oldDb = v16.DatabaseAtV16(schema.newConnection());
+      await oldDb.close();
+
+      final migratedDb = await migrateTo17(schema);
+
+      expect(await readStorage(migratedDb, 'OneOffs'), isNull);
 
       await migratedDb.close();
     });

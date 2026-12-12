@@ -42,7 +42,8 @@ class ReadingListCovers extends Table {
     #id,
     onDelete: KeyAction.cascade,
   )();
-  BlobColumn get image => blob()();
+  TextColumn get path => text()();
+  DateTimeColumn get lastModified => dateTime()();
 
   @override
   Set<Column<Object>>? get primaryKey => {readingListId};

@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -9,6 +7,7 @@ import 'package:kover/riverpod/providers/book.dart';
 import 'package:kover/riverpod/providers/reader/reader.dart';
 import 'package:kover/riverpod/providers/reader/reader_navigation.dart';
 import 'package:kover/riverpod/providers/settings/image_reader_settings.dart';
+import 'package:kover/utils/extensions/image_model.dart';
 import 'package:kover/utils/headless_measure_pipeline.dart';
 import 'package:kover/utils/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -142,9 +141,7 @@ class Spreads extends _$Spreads {
       imagePageProvider(chapterId: chapterId, page: page).future,
     );
 
-    final codec = await ui.instantiateImageCodec(image.data);
-    final frame = await codec.getNextFrame();
-    try {
+    await image.decodeImage((decodedImage) async {
       if (!_pipeline.isAttached) {
         log.warning(
           'pipeline detached during checking',
@@ -154,17 +151,14 @@ class Spreads extends _$Spreads {
       }
 
       final size = _pipeline.measure(
-        ImageMeasureRoot(image: frame.image, horizontalPadding: 0),
+        ImageMeasureRoot(image: decodedImage, horizontalPadding: 0),
       );
 
       await markRendered(page);
       if (size.width > size.height) {
         await markLandscape(page);
       }
-    } finally {
-      frame.image.dispose();
-      codec.dispose();
-    }
+    });
   }
 
   /// Mark a page as landscape, putting it in its own spread respread the remainder pages

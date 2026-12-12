@@ -8,7 +8,6 @@ import 'package:kover/database/dao/bookmark_dao.dart';
 import 'package:kover/database/dao/chapters_dao.dart';
 import 'package:kover/database/dao/collections_dao.dart';
 import 'package:kover/database/dao/download_dao.dart';
-import 'package:kover/database/dao/font_dao.dart';
 import 'package:kover/database/dao/libraries_dao.dart';
 import 'package:kover/database/dao/reader_dao.dart';
 import 'package:kover/database/dao/reading_lists_dao.dart';
@@ -28,7 +27,6 @@ import 'package:kover/database/tables/chapters.dart';
 import 'package:kover/database/tables/collections.dart';
 import 'package:kover/database/tables/dashboard.dart';
 import 'package:kover/database/tables/download.dart';
-import 'package:kover/database/tables/fonts.dart';
 import 'package:kover/database/tables/highlight_slots.dart';
 import 'package:kover/database/tables/libraries.dart';
 import 'package:kover/database/tables/on_deck_removal.dart';
@@ -94,7 +92,6 @@ part 'app_database.g.dart';
     Sidenav,
     Dashboard,
     OnDeckRemoval,
-    Fonts,
     SmartFilters,
     SmartFilterSeries,
     SmartFilterReadingList,
@@ -117,7 +114,6 @@ part 'app_database.g.dart';
     ServerSettingsDao,
     CollectionsDao,
     ReadingListsDao,
-    FontDao,
     SmartFiltersDao,
     ServerFontsDao,
   ],
@@ -128,7 +124,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   /// Clear all content data from the database. Does not clear app state data (e.g. credentials, settings).
   /// Useful e.g. when switching user.
@@ -159,7 +155,6 @@ class AppDatabase extends _$AppDatabase {
       await delete(readingLists).go();
       await delete(readingListsChapters).go();
       await delete(onDeckRemoval).go();
-      await delete(fonts).go();
       await delete(serverFonts).go();
       await delete(smartFilters).go();
       await delete(smartFilterSeries).go();
@@ -195,6 +190,7 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> vacuum() async {
     await customStatement('VACUUM');
+    await customStatement('PRAGMA wal_checkpoint(TRUNCATE)');
     log.info('reclaimed database space');
   }
 

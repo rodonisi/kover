@@ -1,4 +1,5 @@
 import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
+import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/css_engine.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/epub_anchor_target.dart';
 import 'package:kover/pages/reader/epub_reader/paginated_epub_page/factories/paginated_epub_widget_factory.dart';
@@ -12,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 class PaginatedEpubPageContent extends StatelessWidget {
   final String html;
   final PaginatedEpubPageSettings settings;
+  final Map<String, EncodedBytes> resources;
   final List<PaginatedEpubAnnotation> annotations;
   final Size viewport;
   final CssEngine cssEngine;
@@ -28,6 +30,7 @@ class PaginatedEpubPageContent extends StatelessWidget {
     required this.settings,
     required this.viewport,
     required this.cssEngine,
+    this.resources = const {},
     this.anchorKey,
     this.factoryBuilder,
     this.onAnchorTap,
@@ -57,13 +60,14 @@ class PaginatedEpubPageContent extends StatelessWidget {
       child: EpubMeasureAnchor(
         key: anchorKey,
         child: HtmlWidget(
-          key: ValueKey(Object.hashAll(annotations)),
+          key: ValueKey((resources, Object.hashAll(annotations))),
           html,
           factoryBuilder:
               factoryBuilder ??
               () => PaginatedEpubWidgetFactory(
                 viewport: viewport,
                 removeParagraphIndent: settings.removeParagraphIndent,
+                resources: resources,
                 onAnchorTap: onAnchorTap,
                 annotations: annotations,
                 onAnnotationTap: onAnnotationTap,

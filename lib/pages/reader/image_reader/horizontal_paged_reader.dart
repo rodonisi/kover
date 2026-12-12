@@ -6,6 +6,7 @@ import 'package:kover/pages/reader/image_reader/zoomable_horizontal_page_image.d
 import 'package:kover/riverpod/providers/book.dart';
 import 'package:kover/riverpod/providers/reader/reader_navigation.dart';
 import 'package:kover/utils/constants/layout_constants.dart';
+import 'package:kover/utils/extensions/image_model.dart';
 import 'package:kover/widgets/util/async_value.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -128,8 +129,8 @@ class HorizontalPagedReader extends HookConsumerWidget {
                               : nextZoomedPageIndexes.remove(index);
                           zoomedPageIndexes.value = nextZoomedPageIndexes;
                         },
-                        child: Image.memory(
-                          page.data,
+                        child: Image(
+                          image: page.imageProvider(),
                           fit: switch (data.settings.scaleType) {
                             .contain => .contain,
                             .fitWidth => .fitWidth,
