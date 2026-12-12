@@ -307,7 +307,7 @@ void main() {
     late MemoryStorageAdapter storage;
     late SeriesRepository repo;
 
-    setUp(() {
+    setUp(() async {
       db = AppDatabase(
         DatabaseConnection(
           NativeDatabase.memory(),
@@ -327,6 +327,27 @@ void main() {
     tearDown(() => db.close());
 
     test('falls back online when cover file is missing', () async {
+      await db
+          .into(db.libraries)
+          .insert(
+            LibrariesCompanion.insert(
+              id: const Value(1),
+              name: 'Lib',
+              type: LibraryType.manga,
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+      await db
+          .into(db.series)
+          .insert(
+            SeriesCompanion.insert(
+              id: const Value(5),
+              libraryId: 1,
+              name: 'S5',
+              format: Format.archive,
+              created: DateTime.utc(2026),
+            ),
+          );
       final path = StorageAdapter.coverKey(.series, 5);
       await db.seriesDao.upsertSeriesCover(
         SeriesCoversCompanion.insert(
@@ -400,6 +421,27 @@ void main() {
     });
 
     test('emits updated cover only when timestamp changes', () async {
+      await db
+          .into(db.libraries)
+          .insert(
+            LibrariesCompanion.insert(
+              id: const Value(1),
+              name: 'Lib',
+              type: LibraryType.manga,
+            ),
+            mode: InsertMode.insertOrIgnore,
+          );
+      await db
+          .into(db.series)
+          .insert(
+            SeriesCompanion.insert(
+              id: const Value(7),
+              libraryId: 1,
+              name: 'S7',
+              format: Format.archive,
+              created: DateTime.utc(2026),
+            ),
+          );
       final initialTime = DateTime.utc(2026, 1, 1, 0, 0, 0);
       final updatedTime = initialTime.add(const Duration(seconds: 1));
       final path = StorageAdapter.coverKey(.series, 7);

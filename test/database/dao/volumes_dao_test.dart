@@ -3,13 +3,15 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/age_rating.dart';
+import 'package:kover/models/enums/format.dart';
+import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/publication_status.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 
 void main() {
   late AppDatabase database;
 
-  setUp(() {
+  setUp(() async {
     database = AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
@@ -23,6 +25,29 @@ void main() {
   });
 
   Future<void> insertVolume(int id, {required int seriesId}) async {
+    final now = DateTime.now();
+    await database
+        .into(database.libraries)
+        .insert(
+          LibrariesCompanion.insert(
+            id: const Value(1),
+            name: 'L',
+            type: LibraryType.manga,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.series)
+        .insert(
+          SeriesCompanion.insert(
+            id: Value(seriesId),
+            libraryId: 1,
+            name: 'S$seriesId',
+            format: Format.epub,
+            created: now,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
     await database
         .into(database.volumes)
         .insert(
@@ -32,8 +57,8 @@ void main() {
             minNumber: 0,
             maxNumber: 0,
             pages: 3,
-            created: DateTime.now(),
-            lastModified: DateTime.now(),
+            created: now,
+            lastModified: now,
           ),
         );
   }
@@ -41,6 +66,7 @@ void main() {
   Future<void> insertChapter(
     int id, {
     required int volumeId,
+    int seriesId = 1,
   }) async {
     await database
         .into(database.chapters)
@@ -48,7 +74,7 @@ void main() {
           ChaptersCompanion.insert(
             id: Value(id),
             volumeId: volumeId,
-            seriesId: 0,
+            seriesId: seriesId,
             format: .epub,
             minNumber: 0,
             maxNumber: 0,

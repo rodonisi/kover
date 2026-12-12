@@ -9,6 +9,7 @@ import 'package:kover/database/app_database.dart';
 import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/models/enums/age_rating.dart';
 import 'package:kover/models/enums/format.dart';
+import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/publication_status.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/models/page_content.dart';
@@ -34,7 +35,7 @@ void main() {
   late AppDatabase database;
   late MockBookSyncOperations client;
 
-  setUp(() {
+  setUp(() async {
     database = AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
@@ -54,6 +55,42 @@ void main() {
     int pages = 1,
   }) async {
     final now = DateTime.utc(2026);
+    await database
+        .into(database.libraries)
+        .insert(
+          LibrariesCompanion.insert(
+            id: const Value(1),
+            name: 'L',
+            type: LibraryType.manga,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.series)
+        .insert(
+          SeriesCompanion.insert(
+            id: const Value(1),
+            libraryId: 1,
+            name: 'S',
+            format: Format.epub,
+            created: now,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.volumes)
+        .insert(
+          VolumesCompanion.insert(
+            id: const Value(1),
+            seriesId: 1,
+            minNumber: 0,
+            maxNumber: 0,
+            pages: 0,
+            created: now,
+            lastModified: now,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
     await database
         .into(database.chapters)
         .insert(

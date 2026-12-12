@@ -3,13 +3,15 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/age_rating.dart';
+import 'package:kover/models/enums/format.dart';
+import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/publication_status.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 
 void main() {
   late AppDatabase database;
 
-  setUp(() {
+  setUp(() async {
     database = AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
@@ -28,6 +30,43 @@ void main() {
     double minNumber = 0,
     int volumeId = 0,
   }) async {
+    final now = DateTime.now();
+    await database
+        .into(database.libraries)
+        .insert(
+          LibrariesCompanion.insert(
+            id: const Value(1),
+            name: 'L',
+            type: LibraryType.manga,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.series)
+        .insert(
+          SeriesCompanion.insert(
+            id: Value(seriesId),
+            libraryId: 1,
+            name: 'S$seriesId',
+            format: Format.epub,
+            created: now,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.volumes)
+        .insert(
+          VolumesCompanion.insert(
+            id: Value(volumeId),
+            seriesId: seriesId,
+            minNumber: 0,
+            maxNumber: 0,
+            pages: 0,
+            created: now,
+            lastModified: now,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
     await database
         .into(database.chapters)
         .insert(
