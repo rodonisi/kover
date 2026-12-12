@@ -3,6 +3,7 @@ import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/series_dao.dart';
 import 'package:kover/database/dao/series_metadata_dao.dart';
+import 'package:kover/database/dao/volumes_dao.dart';
 import 'package:kover/mapping/dto/chapter_dto_mappings.dart';
 import 'package:kover/mapping/dto/grouped_series_dto_mappings.dart';
 import 'package:kover/mapping/dto/series_dto_mappings.dart';
@@ -127,6 +128,17 @@ class const SeriesSyncOperations({required final Openapi _client}) {
     return dto.toSeriesMetadataCompanions();
   }
 
+  /// Get volume [volumeId] with its chapters
+  Future<VolumeWithChaptersCompanion> getVolume(int volumeId) async {
+    final res = await _client.apiSeriesVolumeGet(volumeId: volumeId);
+
+    if (!res.isSuccessful || res.body == null) {
+      throw Exception('Failed to load volume: ${res.error}');
+    }
+
+    return res.body!.toVolumeCompanion();
+  }
+
   Future<SeriesDetailCompanions> getSeriesDetail(
     int seriesId,
   ) async {
@@ -155,9 +167,28 @@ class const SeriesSyncOperations({required final Openapi _client}) {
         seriesId: Value(seriesId),
       ),
     );
-    final volumes = (dto.volumes ?? []).map(
-      (v) => v.toVolumeCompanion(),
-    );
+    final volumes = <VolumeWithChaptersCompanion>[
+      ...(dto.volumes ?? []).map((v) => v.toVolumeCompanion()),
+    ];
+
+    // Kavita leaves loose-leaf and special volumes out of the series detail
+    // response, but still returns their chapters. Fetch the missing volumes so
+    // every chapter has a stored parent volume.
+    final knownVolumeIds = volumes.map((v) => v.volume.id.value).toSet();
+    final missingVolumeIds = {
+      for (final c in [...storyline, ...specials, ...chapters])
+        c.chapter.volumeId.value,
+    }.difference(knownVolumeIds);
+    if (missingVolumeIds.isNotEmpty) {
+      log.debug(
+        'fetching volumes missing from series detail',
+        attributes: {
+          'series_id': seriesId,
+          'volume_ids': missingVolumeIds.toList(),
+        },
+      );
+      volumes.addAll(await Future.wait(missingVolumeIds.map(getVolume)));
+    }
 
     return SeriesDetailCompanions(
       seriesId: seriesId,

@@ -9,6 +9,7 @@ import 'package:kover/database/migrations/steps/from_14_to_15.dart';
 import 'package:kover/database/migrations/steps/from_15_to_16.dart';
 import 'package:kover/database/migrations/steps/from_16_to_17.dart';
 import 'package:kover/database/migrations/steps/from_17_to_18.dart';
+import 'package:kover/database/migrations/steps/from_18_to_19.dart';
 import 'package:kover/database/migrations/steps/from_1_to_2.dart';
 import 'package:kover/database/migrations/steps/from_2_to_3.dart';
 import 'package:kover/database/migrations/steps/from_3_to_4.dart';
@@ -38,5 +39,10 @@ MigrationStrategy appDatabaseMigration(AppDatabase db) => MigrationStrategy(
     from15To16: (m, schema) => migrateFrom15To16(db, m, schema),
     from16To17: (m, schema) => migrateFrom16To17(db, m, schema),
     from17To18: (m, schema) => migrateFrom17To18(db, m, schema),
+    from18To19: (m, schema) => migrateFrom18To19(db, m, schema),
   ),
+  beforeOpen: (details) async {
+    await db.customStatement('PRAGMA foreign_keys = ON;');
+    await db.customStatement('PRAGMA journal_mode = WAL;');
+  },
 );

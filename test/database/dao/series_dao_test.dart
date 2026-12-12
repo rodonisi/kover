@@ -6,16 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/chapters_dao.dart';
 import 'package:kover/database/dao/series_dao.dart';
+import 'package:kover/database/dao/volumes_dao.dart';
 import 'package:kover/models/enums/age_rating.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:kover/models/enums/library_type.dart';
+import 'package:kover/models/enums/person_role.dart';
 import 'package:kover/models/enums/publication_status.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 
 void main() {
   late AppDatabase database;
 
-  setUp(() {
+  setUp(() async {
     database = AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
@@ -64,17 +66,59 @@ void main() {
         );
   }
 
+  Future<void> insertParents({int seriesId = 1, int volumeId = 0}) async {
+    final now = DateTime.now();
+    await database
+        .into(database.libraries)
+        .insert(
+          LibrariesCompanion.insert(
+            id: const Value(1),
+            name: 'L',
+            type: LibraryType.manga,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.series)
+        .insert(
+          SeriesCompanion.insert(
+            id: Value(seriesId),
+            libraryId: 1,
+            name: 'S$seriesId',
+            format: Format.epub,
+            created: now,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.volumes)
+        .insert(
+          VolumesCompanion.insert(
+            id: Value(volumeId),
+            seriesId: seriesId,
+            minNumber: 0,
+            maxNumber: 0,
+            pages: 0,
+            created: now,
+            lastModified: now,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+  }
+
   Future<void> insertChapter(
     int id, {
     required int seriesId,
     Format format = .epub,
+    int volumeId = 0,
   }) async {
+    await insertParents(seriesId: seriesId, volumeId: volumeId);
     await database
         .into(database.chapters)
         .insert(
           ChaptersCompanion.insert(
             id: Value(id),
-            volumeId: 0,
+            volumeId: volumeId,
             seriesId: seriesId,
             format: format,
             minNumber: 0,
@@ -106,14 +150,16 @@ void main() {
   Future<void> insertBookmark({
     required int seriesId,
     required int chapterId,
+    int volumeId = 0,
     bool removed = false,
   }) async {
+    await insertParents(seriesId: seriesId, volumeId: volumeId);
     await database
         .into(database.bookmarks)
         .insert(
           BookmarksCompanion.insert(
             seriesId: seriesId,
-            volumeId: 0,
+            volumeId: volumeId,
             chapterId: chapterId,
             page: 0,
             imageOffset: const Value(0),
@@ -126,13 +172,15 @@ void main() {
     required int chapterId,
     required int seriesId,
     required int pagesRead,
+    int volumeId = 0,
   }) async {
+    await insertParents(seriesId: seriesId, volumeId: volumeId);
     await database
         .into(database.readingProgress)
         .insert(
           ReadingProgressCompanion.insert(
             chapterId: Value(chapterId),
-            volumeId: 0,
+            volumeId: volumeId,
             seriesId: seriesId,
             libraryId: 1,
             pagesRead: Value(pagesRead),
@@ -147,11 +195,12 @@ void main() {
     required int pagesRead,
     Format format = Format.epub,
     DateTime? remoteLastRead,
+    int volumeId = 0,
   }) {
     return ChapterWithRelationsCompanion(
       chapter: ChaptersCompanion(
         id: Value(id),
-        volumeId: const Value(0),
+        volumeId: Value(volumeId),
         seriesId: Value(seriesId),
         format: Value(format),
         minNumber: const Value(0),
@@ -355,6 +404,7 @@ void main() {
       test('seeds progress for chapters with read pages', () async {
         await insertLibrary(1);
         await insertSeries(1);
+        await insertParents(seriesId: 1);
 
         final remoteLastRead = DateTime(2024, 1, 1);
 
@@ -393,6 +443,7 @@ void main() {
       test('does not overwrite existing local progress', () async {
         await insertLibrary(1);
         await insertSeries(1);
+        await insertChapter(10, seriesId: 1);
         await insertReadingProgress(
           chapterId: 10,
           seriesId: 1,
@@ -491,6 +542,195 @@ void main() {
           (series) => series.id,
         );
         expect(seriesIds, contains(4));
+      });
+    });
+
+    group('foreign keys', () {
+      Future<void> insertVolume(int id, {required int seriesId}) async {
+        await database
+            .into(database.volumes)
+            .insert(
+              VolumesCompanion.insert(
+                id: Value(id),
+                seriesId: seriesId,
+                minNumber: 1,
+                maxNumber: 1,
+                pages: 10,
+                created: DateTime.now(),
+                lastModified: DateTime.now(),
+              ),
+            );
+      }
+
+      test(
+        'cascades volume deletion to chapters, progress and bookmarks',
+        () async {
+          await insertLibrary(1);
+          await insertSeries(1);
+          await insertVolume(5, seriesId: 1);
+          await insertChapter(10, seriesId: 1, volumeId: 5);
+          await insertReadingProgress(
+            chapterId: 10,
+            seriesId: 1,
+            pagesRead: 1,
+            volumeId: 5,
+          );
+          await insertBookmark(seriesId: 1, chapterId: 10, volumeId: 5);
+
+          await (database.delete(
+            database.volumes,
+          )..where((t) => t.id.equals(5))).go();
+
+          expect(await database.select(database.chapters).get(), isEmpty);
+          expect(
+            await database.select(database.readingProgress).get(),
+            isEmpty,
+          );
+          expect(await database.select(database.bookmarks).get(), isEmpty);
+        },
+      );
+
+      test('cascades series deletion through metadata links', () async {
+        await insertLibrary(1);
+        await insertSeries(1);
+        await database
+            .into(database.seriesMetadata)
+            .insert(
+              SeriesMetadataCompanion.insert(
+                id: const Value(1),
+                seriesId: 1,
+                ageRating: AgeRating.unknown,
+                maxCount: 1,
+                totalCount: 1,
+                publicationStatus: PublicationStatus.unknown,
+              ),
+            );
+        await database
+            .into(database.people)
+            .insert(PeopleCompanion.insert(id: const Value(1), name: 'p'));
+        await database
+            .into(database.seriesPeopleRoles)
+            .insert(
+              SeriesPeopleRolesCompanion.insert(
+                seriesMetadataId: 1,
+                personId: 1,
+                role: PersonRole.writer,
+              ),
+            );
+
+        await (database.delete(
+          database.series,
+        )..where((t) => t.id.equals(1))).go();
+
+        expect(await database.select(database.seriesMetadata).get(), isEmpty);
+        expect(
+          await database.select(database.seriesPeopleRoles).get(),
+          isEmpty,
+        );
+        expect(await database.select(database.people).get(), hasLength(1));
+      });
+
+      test('stores the parent volume before its chapters', () async {
+        await insertLibrary(1);
+        await insertSeries(1);
+
+        await database.seriesDao.upsertDetailsBatch([
+          SeriesDetailCompanions(
+            seriesId: 1,
+            storyline: const [],
+            specials: const [],
+            chapters: [
+              chapterWithProgress(
+                id: 10,
+                seriesId: 1,
+                pagesRead: 1,
+                volumeId: 112,
+              ),
+            ],
+            volumes: [
+              VolumeWithChaptersCompanion(
+                volume: VolumesCompanion.insert(
+                  id: const Value(112),
+                  seriesId: 1,
+                  minNumber: -100000,
+                  maxNumber: -100000,
+                  pages: 10,
+                  created: DateTime.now(),
+                  lastModified: DateTime.now(),
+                ),
+                chapters: const [],
+              ),
+            ],
+          ),
+        ]);
+
+        final chapter = await database.select(database.chapters).getSingle();
+        expect(chapter.volumeId, 112);
+        expect(
+          (await database.select(database.readingProgress).getSingle())
+              .volumeId,
+          112,
+        );
+      });
+
+      test('clearDb removes all content with foreign keys enabled', () async {
+        await insertLibrary(1);
+        await insertSeries(1);
+        await insertVolume(5, seriesId: 1);
+        await insertChapter(10, seriesId: 1, volumeId: 5);
+        await insertReadingProgress(
+          chapterId: 10,
+          seriesId: 1,
+          pagesRead: 1,
+          volumeId: 5,
+        );
+        await insertBookmark(seriesId: 1, chapterId: 10, volumeId: 5);
+        await insertDownloadedPage(10);
+        await database
+            .into(database.seriesMetadata)
+            .insert(
+              SeriesMetadataCompanion.insert(
+                id: const Value(1),
+                seriesId: 1,
+                ageRating: AgeRating.unknown,
+                maxCount: 1,
+                totalCount: 1,
+                publicationStatus: PublicationStatus.unknown,
+              ),
+            );
+        await database
+            .into(database.people)
+            .insert(PeopleCompanion.insert(id: const Value(1), name: 'p'));
+        await database
+            .into(database.seriesPeopleRoles)
+            .insert(
+              SeriesPeopleRolesCompanion.insert(
+                seriesMetadataId: 1,
+                personId: 1,
+                role: PersonRole.writer,
+              ),
+            );
+
+        await database.clearDb();
+
+        for (final table in <TableInfo<Table, Object>>[
+          database.libraries,
+          database.series,
+          database.volumes,
+          database.chapters,
+          database.readingProgress,
+          database.bookmarks,
+          database.downloadedPages,
+          database.seriesMetadata,
+          database.seriesPeopleRoles,
+          database.people,
+        ]) {
+          expect(
+            await database.select(table).get(),
+            isEmpty,
+            reason: table.actualTableName,
+          );
+        }
       });
     });
   });
