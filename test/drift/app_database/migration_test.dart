@@ -31,6 +31,7 @@ import 'generated/schema_v14.dart' as v14;
 import 'generated/schema_v15.dart' as v15;
 import 'generated/schema_v16.dart' as v16;
 import 'generated/schema_v17.dart' as v17;
+import 'generated/schema_v18.dart' as v18;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -812,6 +813,100 @@ void main() {
       final migratedDb = await migrateTo17(schema);
 
       expect(await readStorage(migratedDb, 'OneOffs'), isNull);
+
+      await migratedDb.close();
+    });
+  });
+
+  group('from 17 to 18', () {
+    Future<v18.DatabaseAtV18> migrateTo18(InitializedSchema schema) async {
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 18);
+      await db.close();
+      return v18.DatabaseAtV18(schema.newConnection());
+    }
+
+    test('deletes foreign key violations and keeps valid rows', () async {
+      final schema = await verifier.schemaAt(17);
+      final oldDb = v17.DatabaseAtV17(schema.newConnection());
+
+      // Valid graph: library -> series -> volume -> chapter -> progress.
+      await oldDb.customStatement(
+        "INSERT INTO libraries (id, name, type) VALUES (1, 'lib', 'manga')",
+      );
+      await oldDb.customStatement(
+        "INSERT INTO series (id, library_id, name, format, created) "
+        "VALUES (1, 1, 'series', 'epub', 0)",
+      );
+      await oldDb.customStatement(
+        'INSERT INTO volumes (id, series_id, min_number, max_number, pages, '
+        'created, last_modified) VALUES (1, 1, 1, 1, 10, 0, 0)',
+      );
+      await oldDb.customStatement(
+        'INSERT INTO chapters (id, volume_id, series_id, format, min_number, '
+        'max_number, sort_order, pages, word_count, age_rating, release_date, '
+        "publication_status, created, last_modified) VALUES "
+        "(1, 1, 1, 'epub', 1, 1, 1, 10, 100, 0, 0, 'ongoing', 0, 0)",
+      );
+      await oldDb.customStatement(
+        "INSERT INTO people (id, name) VALUES (1, 'person')",
+      );
+      await oldDb.customStatement(
+        'INSERT INTO series_metadata (id, series_id, age_rating, max_count, '
+        "total_count, publication_status) VALUES (1, 1, 0, 1, 1, 'ongoing')",
+      );
+      await oldDb.customStatement(
+        'INSERT INTO series_people_roles (series_metadata_id, person_id, role) '
+        "VALUES (1, 1, 'writer')",
+      );
+      await oldDb.customStatement(
+        'INSERT INTO reading_progress (chapter_id, volume_id, series_id, '
+        'library_id) VALUES (1, 1, 1, 1)',
+      );
+      await oldDb.customStatement(
+        'INSERT INTO bookmarks (series_id, volume_id, chapter_id, page) '
+        'VALUES (1, 1, 1, 0)',
+      );
+
+      // Orphans: children whose parents do not exist.
+      await oldDb.customStatement(
+        'INSERT INTO reading_progress (chapter_id, volume_id, series_id, '
+        'library_id) VALUES (999, 999, 999, 999)',
+      );
+      await oldDb.customStatement(
+        'INSERT INTO bookmarks (series_id, volume_id, chapter_id, page) '
+        'VALUES (999, 999, 999, 0)',
+      );
+      await oldDb.customStatement(
+        'INSERT INTO series_people_roles (series_metadata_id, person_id, role) '
+        "VALUES (999, 999, 'writer')",
+      );
+      await oldDb.close();
+
+      final migratedDb = await migrateTo18(schema);
+
+      expect(
+        (await migratedDb.select(migratedDb.chapters).get()).single.id,
+        1,
+      );
+      expect(
+        (await migratedDb.select(
+          migratedDb.readingProgress,
+        ).get()).single.chapterId,
+        1,
+      );
+      expect(
+        (await migratedDb.select(
+          migratedDb.bookmarks,
+        ).get()).single.chapterId,
+        1,
+      );
+      expect(
+        (await migratedDb.select(
+          migratedDb.seriesPeopleRoles,
+        ).get()).single.personId,
+        1,
+      );
 
       await migratedDb.close();
     });

@@ -64,8 +64,16 @@ class Tags extends Table {
 }
 
 class SeriesPeopleRoles extends Table {
-  IntColumn get seriesMetadataId => integer().references(SeriesMetadata, #id)();
-  IntColumn get personId => integer().references(People, #id)();
+  IntColumn get seriesMetadataId => integer().references(
+    SeriesMetadata,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  IntColumn get personId => integer().references(
+    People,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
   TextColumn get role => textEnum<PersonRole>()();
 
   @override
@@ -73,16 +81,32 @@ class SeriesPeopleRoles extends Table {
 }
 
 class SeriesGenres extends Table {
-  IntColumn get seriesMetadataId => integer().references(SeriesMetadata, #id)();
-  IntColumn get genreId => integer().references(Genres, #id)();
+  IntColumn get seriesMetadataId => integer().references(
+    SeriesMetadata,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  IntColumn get genreId => integer().references(
+    Genres,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
 
   @override
   Set<Column<Object>>? get primaryKey => {seriesMetadataId, genreId};
 }
 
 class SeriesTags extends Table {
-  IntColumn get seriesMetadataId => integer().references(SeriesMetadata, #id)();
-  IntColumn get tagId => integer().references(Tags, #id)();
+  IntColumn get seriesMetadataId => integer().references(
+    SeriesMetadata,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  IntColumn get tagId => integer().references(
+    Tags,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
 
   @override
   Set<Column<Object>>? get primaryKey => {seriesMetadataId, tagId};

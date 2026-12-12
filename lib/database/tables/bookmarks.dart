@@ -9,7 +9,11 @@ class Bookmarks extends Table {
   IntColumn get serverId => integer().nullable()();
   IntColumn get seriesId =>
       integer().references(Series, #id, onDelete: .cascade)();
-  IntColumn get volumeId => integer().references(Volumes, #id)();
+  IntColumn get volumeId => integer().references(
+    Volumes,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
   IntColumn get chapterId =>
       integer().references(Chapters, #id, onDelete: .cascade)();
   IntColumn get page => integer()();

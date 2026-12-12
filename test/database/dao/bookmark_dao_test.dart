@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/age_rating.dart';
 import 'package:kover/models/enums/format.dart';
+import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/publication_status.dart';
 
 void main() {
@@ -16,6 +17,15 @@ void main() {
         closeStreamsSynchronously: true,
       ),
     );
+    await db
+        .into(db.libraries)
+        .insert(
+          LibrariesCompanion.insert(
+            id: const Value(1),
+            name: 'L',
+            type: LibraryType.manga,
+          ),
+        );
     await db
         .into(db.series)
         .insert(

@@ -286,7 +286,17 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
             return VolumeWithRelations(volume: m.$1, chapters: chapters);
           },
         )
-        .watch();
+        .watch()
+        .map(
+          (volumes) => volumes
+              .where(
+                (v) => DataConstants.isVisibleVolume(
+                  minNumber: v.volume.minNumber,
+                  maxNumber: v.volume.maxNumber,
+                ),
+              )
+              .toList(),
+        );
 
     final baseChaptersManager = managers.chapters
         .filter((f) => f.seriesId.id(seriesId))
@@ -716,16 +726,15 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
   Future<void> _upsertDetailEntries(
     Iterable<SeriesDetailCompanions> detailEntries,
   ) async {
+    final requestedSeriesIds = detailEntries.map((d) => d.seriesId).toSet();
+    final localSeries = requestedSeriesIds.isEmpty
+        ? <SeriesData>[]
+        : await (select(
+            series,
+          )..where((t) => t.id.isIn(requestedSeriesIds))).get();
+    final libraryIds = {for (final s in localSeries) s.id: s.libraryId};
+
     final details = detailEntries.toList();
-    final seriesIds = details.map((d) => d.seriesId).toSet();
-    final libraryIds = seriesIds.isEmpty
-        ? <int, int>{}
-        : {
-            for (final s in await (select(
-              series,
-            )..where((t) => t.id.isIn(seriesIds))).get())
-              s.id: s.libraryId,
-          };
 
     final volumesBySeries = <int, Iterable<int>>{};
     final chaptersBySeries = <int, Iterable<int>>{};

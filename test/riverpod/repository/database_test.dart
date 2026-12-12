@@ -10,6 +10,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/api/openapi.swagger.dart' show Openapi;
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/font_provider.dart';
+import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
 import 'package:kover/riverpod/providers/client.dart';
@@ -52,7 +53,7 @@ void main() {
     );
   }
 
-  setUp(() {
+  setUp(() async {
     database = AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
@@ -108,6 +109,16 @@ void main() {
     required int seriesId,
   }) async {
     final now = DateTime.utc(2026);
+    await database
+        .into(database.libraries)
+        .insert(
+          LibrariesCompanion.insert(
+            id: const Value(1),
+            name: 'L',
+            type: LibraryType.manga,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
     await database
         .into(database.series)
         .insertOnConflictUpdate(

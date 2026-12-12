@@ -9,7 +9,11 @@ import 'package:kover/models/enums/publication_status.dart';
 
 class Chapters extends Table {
   IntColumn get id => integer()();
-  IntColumn get volumeId => integer().references(Volumes, #id)();
+  IntColumn get volumeId => integer().references(
+    Volumes,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
   IntColumn get seriesId => integer().references(
     Series,
     #id,
@@ -76,6 +80,7 @@ class ChapterPeopleRoles extends Table {
   IntColumn get personId => integer().references(
     People,
     #id,
+    onDelete: KeyAction.cascade,
   )();
   TextColumn get role => textEnum<PersonRole>()();
 
@@ -92,6 +97,7 @@ class ChapterGenres extends Table {
   IntColumn get genreId => integer().references(
     Genres,
     #id,
+    onDelete: KeyAction.cascade,
   )();
 
   @override
@@ -107,6 +113,7 @@ class ChapterTags extends Table {
   IntColumn get tagId => integer().references(
     Tags,
     #id,
+    onDelete: KeyAction.cascade,
   )();
 
   @override

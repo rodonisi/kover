@@ -11,7 +11,11 @@ extension DashboardStreamDtoMappings on DashboardStreamDto {
       order: order!,
       visible: visible!,
       type: _toDashboardSectionType(),
-      smartFilterId: Value.absentIfNull(smartFilterId),
+      // The server sends 0 for streams that are not backed by a smart filter.
+      smartFilterId: switch (smartFilterId) {
+        final id? when id > 0 => Value(id),
+        _ => const Value.absent(),
+      },
     );
   }
 

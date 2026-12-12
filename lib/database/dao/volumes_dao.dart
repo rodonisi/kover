@@ -11,6 +11,7 @@ import 'package:kover/database/tables/volumes.dart';
 import 'package:kover/mapping/enums/sort_direction.dart';
 import 'package:kover/models/enums/order_by_option.dart';
 import 'package:kover/models/enums/sort_direction.dart';
+import 'package:kover/utils/constants/data_constants.dart';
 
 part 'volumes_dao.g.dart';
 
@@ -82,6 +83,15 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
       q.where(volumes.seriesId.equals(seriesId));
     }
 
+    q.where(
+      volumes.minNumber.isBiggerThanValue(
+        DataConstants.singleVolumeChapterMinNumber,
+      ) &
+          volumes.maxNumber.isSmallerThanValue(
+            DataConstants.specialVolumeNumber,
+          ),
+    );
+
     q.orderBy([
       .asc(volumes.minNumber),
       .asc(volumes.name),
@@ -126,7 +136,15 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
       ),
     ]);
 
-    q.where(volumes.seriesId.equals(seriesId));
+    q.where(
+      volumes.seriesId.equals(seriesId) &
+          volumes.minNumber.isBiggerThanValue(
+            DataConstants.singleVolumeChapterMinNumber,
+          ) &
+          volumes.maxNumber.isSmallerThanValue(
+            DataConstants.specialVolumeNumber,
+          ),
+    );
 
     if (query.isNotEmpty) {
       q.where(matchesAllTokens(query, volumes.name.contains));
