@@ -1,3 +1,16 @@
-# yaml-language-server: $schema=https://docs.coderabbit.ai/schema/schema.v3.json
-version: 3
+# yaml-language-server: $schema=https://docs.coderabbit.ai/schema/schema.v2.json
 inheritance: true
+reviews:
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        - Favor precision over recall: only raise an issue when you are confident it is a real defect, and stay silent when the surrounding context is unclear — a false alarm costs more reviewer trust than a missed minor issue.
+        - Treat security and correctness findings as blocking, and style or idiom suggestions as non-blocking.
+        - Report spelling errors in variable, function, class, or module names only at their declaration sites; do not report spelling at reference sites, since the declaration determines the name.
+        - Make sure to check CONTRIBUTING.md for codestyle guidelines and apply them during review.      instructions: |
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - applyTo: "**/*"
+        files: "**/CONTRIBUTING.md"
