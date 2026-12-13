@@ -7,8 +7,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'want_to_read.g.dart';
 
 /// Notifier that exposes want-to-read status for a series and provides
-/// [add] / [remove] mutations. Delegates to [WantToReadRepository] which
-/// applies optimistic writes and rolls back on failure.
+/// [add] / [remove] mutations. Delegates to [WantToReadRepository], which
+/// writes optimistically, pushes best effort, and retries dirty rows on sync.
 @riverpod
 class WantToRead extends _$WantToRead {
   @override

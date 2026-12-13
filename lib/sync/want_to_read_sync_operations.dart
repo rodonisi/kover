@@ -37,6 +37,8 @@ class WantToReadSyncOperations {
 
   /// Add [seriesIds] to want-to-read
   Future<void> add(List<int> seriesIds) async {
+    if (seriesIds.isEmpty) return;
+
     final res = await _client.apiWantToReadAddSeriesPost(
       body: UpdateWantToReadDto(seriesIds: seriesIds),
     );
@@ -45,8 +47,10 @@ class WantToReadSyncOperations {
     }
   }
 
-  /// Remove [seriesIds] to want-to-read
+  /// Remove [seriesIds] from want-to-read
   Future<void> remove(List<int> seriesIds) async {
+    if (seriesIds.isEmpty) return;
+
     final res = await _client.apiWantToReadRemoveSeriesPost(
       body: UpdateWantToReadDto(seriesIds: seriesIds),
     );

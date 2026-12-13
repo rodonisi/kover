@@ -412,5 +412,86 @@ void main() {
         expect(progress.pagesRead, 1);
       });
     });
+
+    group('reconcileWantToReadFromSeriesBatch', () {
+      test('deletes clean rows and preserves dirty rows', () async {
+        await insertLibrary(1);
+        await insertSeries(1);
+        await insertSeries(2);
+        await insertSeries(3);
+
+        await database
+            .into(database.wantToRead)
+            .insert(
+              const WantToReadCompanion(
+                seriesId: Value(1),
+                isWantToRead: Value(true),
+              ),
+            );
+        await database
+            .into(database.wantToRead)
+            .insert(
+              const WantToReadCompanion(
+                seriesId: Value(2),
+                isWantToRead: Value(false),
+                dirty: Value(true),
+              ),
+            );
+        await database
+            .into(database.wantToRead)
+            .insert(
+              const WantToReadCompanion(
+                seriesId: Value(3),
+                isWantToRead: Value(true),
+                dirty: Value(true),
+              ),
+            );
+
+        await database.seriesDao.reconcileWantToReadFromSeriesBatch([
+          SeriesCompanion(
+            id: const Value(2),
+            libraryId: const Value(1),
+            name: const Value('remote2'),
+            format: const Value(Format.epub),
+            created: Value(DateTime(2024)),
+          ),
+          SeriesCompanion(
+            id: const Value(3),
+            libraryId: const Value(1),
+            name: const Value('remote3'),
+            format: const Value(Format.epub),
+            created: Value(DateTime(2024)),
+          ),
+          SeriesCompanion(
+            id: const Value(4),
+            libraryId: const Value(1),
+            name: const Value('remote4'),
+            format: const Value(Format.epub),
+            created: Value(DateTime(2024)),
+          ),
+        ]);
+
+        final rows = await database.select(database.wantToRead).get();
+
+        expect(rows.map((row) => row.seriesId), unorderedEquals([2, 3, 4]));
+
+        final removed = rows.singleWhere((row) => row.seriesId == 2);
+        expect(removed.isWantToRead, isFalse);
+        expect(removed.dirty, isTrue);
+
+        final added = rows.singleWhere((row) => row.seriesId == 3);
+        expect(added.isWantToRead, isTrue);
+        expect(added.dirty, isTrue);
+
+        final remote = rows.singleWhere((row) => row.seriesId == 4);
+        expect(remote.isWantToRead, isTrue);
+        expect(remote.dirty, isFalse);
+
+        final seriesIds = (await database.select(database.series).get()).map(
+          (series) => series.id,
+        );
+        expect(seriesIds, contains(4));
+      });
+    });
   });
 }
