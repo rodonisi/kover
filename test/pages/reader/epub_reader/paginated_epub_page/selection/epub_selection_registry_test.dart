@@ -111,6 +111,28 @@ void main() {
       expect(draft?.xPath, '//body/p[2]');
       expect(draft?.endingXPath, '//body/p[3]');
     });
+
+    testWidgets('keeps working after the text direction changes', (
+      tester,
+    ) async {
+      final registry = await _pumpSideBySide(tester);
+      await _pumpSideBySide(
+        tester,
+        textDirection: .rtl,
+        existingRegistry: registry,
+      );
+
+      await _select(
+        tester,
+        from: _position(tester, 'First paragraph.', 6),
+        to: _position(tester, 'Second paragraph.', 6),
+      );
+
+      final draft = registry.resolveDraft();
+      expect(draft?.selectedText, 'paragraph.\n\nSecond');
+      expect(draft?.xPath, '//body/p[1]');
+      expect(draft?.endingXPath, '//body/p[2]');
+    });
   });
 
   group('EpubSelectionRegistry', () {
@@ -329,8 +351,9 @@ Future<EpubSelectionRegistry> _pump(
 Future<EpubSelectionRegistry> _pumpSideBySide(
   WidgetTester tester, {
   TextDirection textDirection = .ltr,
+  EpubSelectionRegistry? existingRegistry,
 }) async {
-  final registry = EpubSelectionRegistry();
+  final registry = existingRegistry ?? EpubSelectionRegistry();
 
   Widget subpage(List<int> paragraphs, int subpageIndex) {
     final root = EpubPagePreprocessor(

@@ -15,19 +15,18 @@ class EpubSubpagesSelectionContainer extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textDirection = Directionality.of(context);
-    final delegate = useMemoized(
-      () => _SubpagesSelectionDelegate(textDirection),
-      [textDirection],
-    );
+    final delegate = useMemoized(_SubpagesSelectionDelegate.new);
+    delegate.textDirection = Directionality.of(context);
     useEffect(() => delegate.dispose, [delegate]);
 
     return SelectionContainer(delegate: delegate, child: child);
   }
 }
 
-final class _SubpagesSelectionDelegate(final TextDirection textDirection)
+final class _SubpagesSelectionDelegate
     extends StaticSelectionContainerDelegate {
+  TextDirection textDirection = .ltr;
+
   @override
   Comparator<Selectable> get compareOrder =>
       textDirection == .rtl ? _compareRtlScreenOrder : super.compareOrder;
