@@ -34,10 +34,6 @@ jobs:
         uses: kuhnroyal/flutter-fvm-config-action@v3
         id: fvm-config-action
 
-      - name: Windows unzip workaround
-        if: matrix.platform == 'windows'
-        run: choco install unzip -y
-
       - name: Setup Flutter 📦
         uses: subosito/flutter-action@v2
         with:
