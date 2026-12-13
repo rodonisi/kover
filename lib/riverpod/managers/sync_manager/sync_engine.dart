@@ -252,6 +252,7 @@ class SyncEngine({
 
   Future<void> syncWantToRead() async {
     await _pool.withResource(wantToReadRepo.mergeWantToRead);
+    await _pool.withResource(wantToReadRepo.refreshWantToRead);
   }
 
   Future<void> syncBookmarks() async {

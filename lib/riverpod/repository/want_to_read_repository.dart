@@ -6,6 +6,7 @@ import 'package:kover/models/series_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/want_to_read_sync_operations.dart';
+import 'package:kover/utils/logging.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'want_to_read_repository.g.dart';
@@ -50,7 +51,8 @@ class WantToReadRepository {
         .map((list) => list.map(SeriesModel.fromDatabaseModel).toList());
   }
 
-  /// Add [seriesId] to want-to-read
+  /// Add [seriesId] to want-to-read. The row is marked dirty and a request is
+  /// sent to the server. If the request fails, the row stays dirty.
   Future<void> add(int seriesId) async {
     await _db.seriesDao.upsertWantToRead(
       WantToReadCompanion(
@@ -59,30 +61,65 @@ class WantToReadRepository {
         dirty: const Value(true),
       ),
     );
+
+    try {
+      await _client.add([seriesId]);
+      await _db.seriesDao.clearDirtyWantToRead([seriesId]);
+    } catch (e) {
+      log.info(
+        'could not add want-to-read',
+        attributes: {'series_id': seriesId, 'error': e},
+      );
+    }
   }
 
-  /// Remove [seriesId] from want-to-read
+  /// Remove [seriesId] from want-to-read. The row is marked dirty and a request
+  /// is sent to the server. If the request fails, the row stays dirty.
   Future<void> remove(int seriesId) async {
+    final existing = await _db.seriesDao.getWantToRead(seriesId);
+    if (existing == null || !existing.isWantToRead) return;
+
     await _db.seriesDao.removeWantToRead(seriesId: seriesId);
+
+    try {
+      await _client.remove([seriesId]);
+      await _db.seriesDao.deleteWantToRead([seriesId]);
+    } catch (e) {
+      log.info(
+        'could not remove want-to-read',
+        attributes: {'series_id': seriesId, 'error': e},
+      );
+    }
   }
 
-  /// Merge local want-to-read changes with the server.
+  /// Push dirty want-to-read changes to the server. Successful rows are
+  /// cleared or deleted; failures stay dirty.
   Future<void> mergeWantToRead() async {
     final dirty = await _db.seriesDao.getDirtyWantToRead();
 
-    final toAdd = dirty
-        .where((data) => data.isWantToRead)
-        .map((data) => data.seriesId)
-        .toList();
-    final toRemove = dirty
-        .where((data) => !data.isWantToRead)
-        .map((data) => data.seriesId)
-        .toList();
+    for (final entry in dirty) {
+      try {
+        if (entry.isWantToRead) {
+          await _client.add([entry.seriesId]);
+          await _db.seriesDao.clearDirtyWantToRead([entry.seriesId]);
+        } else {
+          await _client.remove([entry.seriesId]);
+          await _db.seriesDao.deleteWantToRead([entry.seriesId]);
+        }
+      } catch (e, stacktrace) {
+        log.error(
+          'could not merge want-to-read',
+          error: e,
+          stacktrace: stacktrace,
+        );
+      }
+    }
+  }
 
-    await Future.wait([_client.add(toAdd), _client.remove(toRemove)]);
-
+  /// Fetch the server want-to-read list and reconcile it locally without
+  /// overwriting dirty rows.
+  Future<void> refreshWantToRead() async {
     final series = await _client.getWantToReadList();
-
-    await _db.seriesDao.upsertWantToReadFromSeriesBatch(series);
+    await _db.seriesDao.reconcileWantToReadFromSeriesBatch(series);
   }
 }

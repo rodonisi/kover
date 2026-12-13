@@ -626,9 +626,16 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
     return q.map((res) => res.readTable(series)).watch();
   }
 
-  /// Get all locally modified want-to-read entries
+  /// Get the locally modified want-to-read entries
   Future<List<WantToReadData>> getDirtyWantToRead() async {
     return await managers.wantToRead.filter((f) => f.dirty(true)).get();
+  }
+
+  /// Get the want-to-read entry for [seriesId], if it exists.
+  Future<WantToReadData?> getWantToRead(int seriesId) {
+    return (select(
+      wantToRead,
+    )..where((tbl) => tbl.seriesId.equals(seriesId))).getSingleOrNull();
   }
 
   /// Get the list of series ids without a cover
@@ -894,21 +901,35 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
     await into(wantToRead).insertOnConflictUpdate(entry);
   }
 
-  /// Upsert the provided [entries] batch of series as want-to-read
-  Future<void> upsertWantToReadFromSeriesBatch(
+  /// Reconcile want-to-read with the server [entries], preserving dirty rows
+  Future<void> reconcileWantToReadFromSeriesBatch(
     Iterable<SeriesCompanion> entries,
   ) async {
-    final wantToReads = entries.map(
-      (s) => WantToReadCompanion(seriesId: s.id),
-    );
     await transaction(() async {
-      await clearWantToRead();
-      await batch(
-        (batch) {
-          batch.insertAllOnConflictUpdate(series, entries);
-          batch.insertAllOnConflictUpdate(wantToRead, wantToReads);
-        },
+      final dirtyIds =
+          (await managers.wantToRead
+                  .filter(
+                    (f) => f.dirty(true),
+                  )
+                  .get())
+              .map((entry) => entry.seriesId)
+              .toSet();
+
+      await (delete(wantToRead)..where((tbl) => tbl.dirty.equals(false))).go();
+
+      if (entries.isEmpty) return;
+
+      final remote = entries.where(
+        (entry) => !dirtyIds.contains(entry.id.value),
       );
+      final wantToReads = remote.map(
+        (series) => WantToReadCompanion(seriesId: series.id),
+      );
+
+      await batch((batch) {
+        batch.insertAllOnConflictUpdate(series, entries);
+        batch.insertAllOnConflictUpdate(wantToRead, wantToReads);
+      });
     });
   }
 
@@ -919,6 +940,22 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
     )..where((tbl) => tbl.seriesId.equals(seriesId))).write(
       const WantToReadCompanion(isWantToRead: Value(false), dirty: Value(true)),
     );
+  }
+
+  /// Clear the dirty flag for want-to-read entries [seriesIds]
+  Future<void> clearDirtyWantToRead(Iterable<int> seriesIds) async {
+    await (update(
+      wantToRead,
+    )..where((tbl) => tbl.seriesId.isIn(seriesIds))).write(
+      const WantToReadCompanion(dirty: Value(false)),
+    );
+  }
+
+  /// Delete want-to-read entries for [seriesIds]
+  Future<void> deleteWantToRead(Iterable<int> seriesIds) async {
+    await (delete(
+      wantToRead,
+    )..where((tbl) => tbl.seriesId.isIn(seriesIds))).go();
   }
 
   /// Upsert a series cover
