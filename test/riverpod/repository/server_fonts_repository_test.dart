@@ -97,6 +97,40 @@ void main() {
     );
   });
 
+  test(
+    'skips missing faces offline without fetching or deleting rows',
+    () async {
+      stubFonts();
+      await repository.refreshServerFonts();
+      await storage.delete(StorageAdapter.serverFontKey(8));
+      clearInteractions(client);
+      final loaded = await repository.getBytesByFamily(
+        'Inter',
+        allowFetch: false,
+      );
+
+      expect(loaded, [
+        Uint8List.fromList([7, 1, 2]),
+      ]);
+      verifyNever(client.getServerFontBytes(any));
+      expect(await database.serverFontsDao.getAllIds(), [7, 8]);
+    },
+  );
+
+  test('returns no faces offline when none are cached', () async {
+    stubFonts();
+    await repository.refreshServerFonts();
+    await storage.delete(StorageAdapter.serverFontKey(7));
+    await storage.delete(StorageAdapter.serverFontKey(8));
+    clearInteractions(client);
+    expect(
+      await repository.getBytesByFamily('Inter', allowFetch: false),
+      isEmpty,
+    );
+    verifyNever(client.getServerFontBytes(any));
+    expect(await database.serverFontsDao.getAllIds(), [7, 8]);
+  });
+
   test('throws offline without deleting missing font rows', () async {
     var offline = false;
     stubFonts(shouldFail: (_) => offline);

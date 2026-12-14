@@ -31,7 +31,10 @@ class const ServerFontsRepository({
   }
 
   /// Get all font faces with the given [family].
-  Future<List<Uint8List>> getBytesByFamily(String family) async {
+  Future<List<Uint8List>> getBytesByFamily(
+    String family, {
+    bool allowFetch = true,
+  }) async {
     final rows = await _db.serverFontsDao.getByFamily(family);
     final result = <Uint8List>[];
     for (final row in rows) {
@@ -40,6 +43,7 @@ class const ServerFontsRepository({
         result.add(local);
         continue;
       }
+      if (!allowFetch) continue;
 
       final fetched = await _client.getServerFontBytes(row.id);
       if (fetched == null) {

@@ -152,7 +152,11 @@ void main() {
       Uint8List.fromList([7, 8]),
     );
 
-    final content = await repo.getEpubPage(chapterId: 30, page: 0);
+    final content = await repo.getEpubPage(
+      chapterId: 30,
+      page: 0,
+      allowFetch: false,
+    );
 
     expect(content.fonts.map((f) => f.url).toList(), ['fonts/f.ttf']);
     expect(content.resources.keys.toList(), ['images/present.png']);
@@ -161,6 +165,34 @@ void main() {
       () => content.resources['other'] = EncodedBytes(Uint8List(0)),
       throwsUnsupportedError,
     );
+    verifyZeroInteractions(client);
+  });
+
+  test('does not fetch missing epub pages offline', () async {
+    final storage = MemoryStorageAdapter();
+    final repo = BookRepository(db: database, storage: storage, client: client);
+    await seedDownloadedChapter(chapterId: 31, format: .epub);
+    await storage.writeBytes(
+      StorageAdapter.chapterPageKey(31, 0),
+      Uint8List(0),
+    );
+    await seedDownloadedChapter(chapterId: 32, format: .epub);
+    await storage.writeBytes(
+      StorageAdapter.chapterPageKey(32, 0),
+      Uint8List.fromList([0xFF, 0xFE]),
+    );
+
+    for (final chapterId in [30, 31, 32]) {
+      await expectLater(
+        repo.getEpubPage(
+          chapterId: chapterId,
+          page: 0,
+          allowFetch: false,
+        ),
+        throwsException,
+      );
+    }
+    verifyZeroInteractions(client);
   });
 
   test('rethrows offline without deleting missing page rows', () async {

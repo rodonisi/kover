@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:kover/models/font_face.dart';
+import 'package:kover/riverpod/providers/connectivity.dart';
 import 'package:kover/riverpod/repository/font_repository.dart';
 import 'package:kover/riverpod/repository/server_fonts_repository.dart';
 import 'package:kover/utils/logging.dart';
@@ -106,11 +107,17 @@ Future<Uint8List?> fontFace(
   required FontFace face,
 }) async {
   final repository = ref.watch(fontRepositoryProvider);
-  return repository.getFontData(chapterId: chapterId, font: face);
+  final hasConnection = await ref.read(hasConnectionProvider.future);
+  return repository.getFontData(
+    chapterId: chapterId,
+    font: face,
+    allowFetch: hasConnection,
+  );
 }
 
 @Riverpod(keepAlive: true)
 Future<List<Uint8List>> fontFamily(Ref ref, {required String family}) async {
   final repository = ref.watch(serverFontsRepositoryProvider);
-  return repository.getBytesByFamily(family);
+  final hasConnection = await ref.read(hasConnectionProvider.future);
+  return repository.getBytesByFamily(family, allowFetch: hasConnection);
 }

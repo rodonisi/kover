@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/models/font_face.dart';
 import 'package:kover/riverpod/managers/font_manager.dart';
+import 'package:kover/riverpod/providers/connectivity.dart';
 import 'package:kover/riverpod/repository/font_repository.dart';
 import 'package:kover/riverpod/repository/server_fonts_repository.dart';
 import 'package:mockito/annotations.dart';
@@ -33,9 +34,12 @@ void main() {
 
     final container = ProviderContainer.test(
       overrides: [
+        hasConnectionProvider.overrideWith((_) => Stream.value(true)),
         serverFontsRepositoryProvider.overrideWithValue(serverFontsRepo),
       ],
     );
+    container.listen(hasConnectionProvider, (_, _) {});
+    await container.read(hasConnectionProvider.future);
     final notifier = container.read(fontManagerProvider.notifier);
 
     await notifier.ensureServerFontLoaded('Inter');
@@ -65,8 +69,13 @@ void main() {
     });
 
     final container = ProviderContainer.test(
-      overrides: [fontRepositoryProvider.overrideWithValue(fontRepo)],
+      overrides: [
+        hasConnectionProvider.overrideWith((_) => Stream.value(true)),
+        fontRepositoryProvider.overrideWithValue(fontRepo),
+      ],
     );
+    container.listen(hasConnectionProvider, (_, _) {});
+    await container.read(hasConnectionProvider.future);
     final notifier = container.read(fontManagerProvider.notifier);
 
     await notifier.ensureLoaded(7, const [face]);

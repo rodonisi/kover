@@ -53,6 +53,50 @@ void main() {
       );
 
       test(
+        'when the font is cached and offline, then returns the cached bytes without fetching',
+        () async {
+          final key = StorageAdapter.chapterResourceKey(
+            7,
+            sha256.convert(utf8.encode(face.url)).toString(),
+          );
+          await storage.writeBytes(key, Uint8List.fromList([9, 9]));
+          final data = await repository.getFontData(
+            chapterId: 7,
+            font: face,
+            allowFetch: false,
+          );
+
+          expect(data, Uint8List.fromList([9, 9]));
+          verifyNever(
+            client.getBookResource(
+              chapterId: anyNamed('chapterId'),
+              file: anyNamed('file'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'when the font is missing and offline, then returns null without fetching',
+        () async {
+          expect(
+            await repository.getFontData(
+              chapterId: 7,
+              font: face,
+              allowFetch: false,
+            ),
+            isNull,
+          );
+          verifyNever(
+            client.getBookResource(
+              chapterId: anyNamed('chapterId'),
+              file: anyNamed('file'),
+            ),
+          );
+        },
+      );
+
+      test(
         'when the font is not cached, then fetches and returns its bytes',
         () async {
           final otherKey = StorageAdapter.chapterResourceKey(

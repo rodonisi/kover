@@ -2,6 +2,7 @@ import 'package:kover/models/book_chapter_model.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/models/page_content.dart';
 import 'package:kover/models/pdf_model.dart';
+import 'package:kover/riverpod/providers/connectivity.dart';
 import 'package:kover/riverpod/repository/book_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -21,9 +22,14 @@ Future<PageContent> epubPage(
   Ref ref, {
   required int chapterId,
   required int page,
-}) {
+}) async {
   final repo = ref.watch(bookRepositoryProvider);
-  return repo.getEpubPage(chapterId: chapterId, page: page);
+  final hasConnection = await ref.read(hasConnectionProvider.future);
+  return repo.getEpubPage(
+    chapterId: chapterId,
+    page: page,
+    allowFetch: hasConnection,
+  );
 }
 
 @riverpod
