@@ -34,6 +34,7 @@ class const FontRepository({
   Future<Uint8List?> getFontData({
     required int chapterId,
     required FontFace font,
+    bool allowFetch = true,
   }) async {
     if (!isLocalBookResource(font.url)) return null;
 
@@ -43,6 +44,7 @@ class const FontRepository({
     );
     final cached = await _storage.readBytes(key);
     if (cached != null && cached.isNotEmpty) return cached;
+    if (!allowFetch) return null;
 
     return _client.getBookResource(
       chapterId: chapterId,

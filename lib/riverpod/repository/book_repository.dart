@@ -50,10 +50,15 @@ class const BookRepository({
   Future<PageContent> getEpubPage({
     required int chapterId,
     required int page,
+    bool allowFetch = true,
   }) async {
     final path = await _downloadedPagePath(chapterId, page);
     if (path == null) {
-      return _client.getPageContent(chapterId: chapterId, page: page);
+      return _fetchEpubPage(
+        chapterId: chapterId,
+        page: page,
+        allowFetch: allowFetch,
+      );
     }
 
     log.debug(
@@ -62,7 +67,11 @@ class const BookRepository({
     );
     final root = await _readStoredEpubFragment(chapterId, page, path);
     if (root == null) {
-      return _client.getPageContent(chapterId: chapterId, page: page);
+      return _fetchEpubPage(
+        chapterId: chapterId,
+        page: page,
+        allowFetch: allowFetch,
+      );
     }
 
     final fonts = EpubFontParser.parse(root.querySelectorAll('style'));
@@ -84,6 +93,17 @@ class const BookRepository({
       fonts: fonts,
       resources: resources.isEmpty ? const {} : Map.unmodifiable(resources),
     );
+  }
+
+  Future<PageContent> _fetchEpubPage({
+    required int chapterId,
+    required int page,
+    required bool allowFetch,
+  }) async {
+    if (!allowFetch) {
+      throw Exception('EPUB page is unavailable offline');
+    }
+    return _client.getPageContent(chapterId: chapterId, page: page);
   }
 
   /// Get [page] of [chapterId] as an image page. Returns the stored page if [chapterId] is
