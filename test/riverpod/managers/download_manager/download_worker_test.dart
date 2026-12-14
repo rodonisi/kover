@@ -13,7 +13,7 @@ import 'package:mockito/mockito.dart';
 import 'download_worker_test.mocks.dart';
 
 void main() {
-  test('timeout cancels the token but waits for the engine future', () {
+  test('keeps slow downloads alive and awaits explicit cancel', () {
     fakeAsync((async) {
       final repository = MockDownloadRepository();
       final engineDownload = Completer<void>();
@@ -42,8 +42,10 @@ void main() {
         }),
       );
 
+      async.elapse(const Duration(minutes: 6));
+      expect(tokens.single.isCancelled, isFalse);
+      worker.cancel(1);
       async.flushMicrotasks();
-      async.elapse(const Duration(minutes: 5));
 
       expect(tokens.single.isCancelled, isTrue);
       expect(completed, isFalse);

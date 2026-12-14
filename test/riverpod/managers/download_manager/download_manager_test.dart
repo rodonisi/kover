@@ -13,6 +13,7 @@ import 'package:kover/riverpod/repository/series_repository.dart';
 import 'package:kover/riverpod/repository/storage_repository.dart';
 import 'package:kover/riverpod/repository/volumes_repository.dart';
 import 'package:kover/utils/cancellation_token.dart';
+import 'package:kover/utils/logging.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
@@ -468,6 +469,21 @@ void main() {
       verify(
         worker.downloadChapter(requestId: anyNamed('requestId'), chapterId: 1),
       ).called(1);
+    });
+  });
+
+  test('failed download skips completion log', () {
+    fakeAsync((async) {
+      final messages = <String>[];
+      log.sink = (e) => messages.add(e.message);
+      addTearDown(() => log.sink = null);
+      createContainer();
+      async.flushTimers();
+      manager.enqueue(1);
+      async.flushTimers();
+      workerCompletion.completeError(Exception('boom'));
+      async.flushTimers();
+      expect(messages, isNot(contains('download completed for chapter')));
     });
   });
 }

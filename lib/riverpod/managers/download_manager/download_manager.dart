@@ -305,9 +305,11 @@ class DownloadManager extends _$DownloadManager {
 
     _activeTasks[chapterId] = task;
 
+    var failed = false;
     try {
       await task.valueOrCancellation();
     } catch (e, stacktrace) {
+      failed = true;
       log.error(
         'download failed for chapter',
         error: e,
@@ -322,12 +324,14 @@ class DownloadManager extends _$DownloadManager {
       }
 
       if (!task.isCanceled) {
-        log.info(
-          'download completed for chapter',
-          attributes: {
-            'chapterId': chapterId,
-          },
-        );
+        if (!failed) {
+          log.info(
+            'download completed for chapter',
+            attributes: {
+              'chapterId': chapterId,
+            },
+          );
+        }
         final current = await future;
         final newQueue = Set<int>.from(current.downloadQueue)
           ..remove(chapterId);

@@ -433,6 +433,24 @@ void main() {
     await repository.deleteSeries(seriesId: 1);
     expect(await storage.exists(StorageAdapter.chapterPageKey(11, 0)), isFalse);
   });
+
+  test('aborts stalled pdf stream without storing partial file', () async {
+    when(
+      chapterClient.getChapter(1),
+    ).thenAnswer((_) async => chapterDto(pages: 1, format: .pdf));
+    when(bookClient.streamPdf(chapterId: 1)).thenAnswer((_) async* {
+      yield const [1, 2, 3];
+      throw TimeoutException('stalled', const Duration(seconds: 30));
+    });
+
+    final run = repository.downloadChapter(chapterId: 1);
+    await expectLater(run, throwsA(isA<TimeoutException>()));
+    expect(await storage.exists(StorageAdapter.chapterPageKey(1, 0)), isFalse);
+    expect(
+      await database.downloadDao.downloadedPageNumbers(chapterId: 1),
+      isEmpty,
+    );
+  });
 }
 
 class _SinkClosingProbeAdapter extends MemoryStorageAdapter {
