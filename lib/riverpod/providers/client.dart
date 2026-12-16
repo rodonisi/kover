@@ -1,7 +1,9 @@
 import 'package:chopper/chopper.dart';
+import 'package:http/http.dart' as http;
 import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/riverpod/providers/settings/credentials.dart';
 import 'package:kover/utils/http_client/http_client.dart';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'client.g.dart';
@@ -42,10 +44,20 @@ ChopperClient authenticatedClient(Ref ref) {
     throw Exception('Invalid URL in settings');
   }
 
-  final httpClient = createHttpClient(
-    ignoreCertificateValidation: settings.ignoreCertificateValidation,
-  );
+  final ignoreCert = settings.ignoreCertificateValidation;
+  final httpClient = createHttpClient(ignoreCertificateValidation: ignoreCert);
   if (httpClient != null) ref.onDispose(httpClient.close);
+
+  final pdfrxHttpClient = ignoreCert
+      ? () =>
+            createHttpClient(ignoreCertificateValidation: true) ?? http.Client()
+      : null;
+  Pdfrx.createHttpClient = pdfrxHttpClient;
+  ref.onDispose(() {
+    if (identical(Pdfrx.createHttpClient, pdfrxHttpClient)) {
+      Pdfrx.createHttpClient = null;
+    }
+  });
 
   final client = ChopperClient(
     baseUrl: uri,

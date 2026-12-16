@@ -14,10 +14,11 @@ import 'package:kover/utils/cancellation_token.dart';
 
 void main() {
   BookSyncOperations buildOps(
-    Future<http.StreamedResponse> Function(http.BaseRequest request) handler,
-  ) {
+    Future<http.StreamedResponse> Function(http.BaseRequest request) handler, {
+    String baseUrl = 'https://kavita.example',
+  }) {
     final chopper = ChopperClient(
-      baseUrl: Uri.parse('https://kavita.example'),
+      baseUrl: Uri.parse(baseUrl),
       client: MockClient.streaming((request, _) => handler(request)),
       interceptors: const [
         HeadersInterceptor({'x-api-key': 'secret'}),
@@ -145,31 +146,33 @@ void main() {
     });
   });
 
-  test('allows slow online pdf responses past one minute', () {
-    fakeAsync((async) {
-      final response = Completer<http.StreamedResponse>();
-      final ops = buildOps((_) => response.future);
+  test('builds pdf uri preserving base path', () {
+    Future<http.StreamedResponse> unused(http.BaseRequest _) async =>
+        http.StreamedResponse(const Stream.empty(), 200);
 
-      Uint8List? bytes;
-      Object? error;
-      unawaited(
-        ops
-            .getPdf(chapterId: 1)
-            .then((value) => bytes = value, onError: (Object e) => error = e),
-      );
+    final root = buildOps(unused).pdfUri(chapterId: 7);
+    final subpath = buildOps(
+      unused,
+      baseUrl: 'https://kavita.example/kavita',
+    ).pdfUri(chapterId: 7);
+    final trailingSlash = buildOps(
+      unused,
+      baseUrl: 'https://kavita.example/kavita/',
+    ).pdfUri(chapterId: 7);
 
-      async.elapse(const Duration(minutes: 2));
-      expect(bytes, isNull);
-      expect(error, isNull);
-
-      response.complete(
-        http.StreamedResponse(Stream.value(const [1, 2, 3]), 200),
-      );
-      async.flushMicrotasks();
-
-      expect(error, isNull);
-      expect(bytes, [1, 2, 3]);
-    });
+    expect(
+      root,
+      Uri.parse(
+        'https://kavita.example/api/Reader/pdf?chapterId=7&apiKey=secret',
+      ),
+    );
+    expect(
+      subpath,
+      Uri.parse(
+        'https://kavita.example/kavita/api/Reader/pdf?chapterId=7&apiKey=secret',
+      ),
+    );
+    expect(trailingSlash, subpath);
   });
 
   test('times out when response chunks stall', () {
@@ -278,7 +281,6 @@ void main() {
       ops.streamImagePage(chapterId: 6, page: 0).toList(),
       throwsEmptyResponse,
     );
-    await expectLater(ops.getPdf(chapterId: 6), throwsEmptyResponse);
     await expectLater(
       ops.getImagePage(chapterId: 6, page: 0),
       throwsEmptyResponse,

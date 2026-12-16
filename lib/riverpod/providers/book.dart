@@ -45,5 +45,6 @@ Future<ImageModel> imagePage(
 @riverpod
 Future<PdfModel> pdf(Ref ref, {required int chapterId}) async {
   final repo = ref.watch(bookRepositoryProvider);
-  return repo.getPdf(chapterId: chapterId);
+  final hasConnection = await ref.read(hasConnectionProvider.future);
+  return repo.getPdf(chapterId: chapterId, allowFetch: hasConnection);
 }
