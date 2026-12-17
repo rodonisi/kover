@@ -7,8 +7,6 @@ extension PersonDtoMappings on PersonDto {
     return PeopleCompanion.insert(
       id: Value(id!),
       name: name!,
-      primaryColor: Value.absentIfNull(primaryColor),
-      secondaryColor: Value.absentIfNull(secondaryColor),
       description: Value.absentIfNull(description),
       aliases: Value.absentIfNull(aliases),
     );
