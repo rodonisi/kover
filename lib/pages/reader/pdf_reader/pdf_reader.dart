@@ -18,11 +18,6 @@ import 'package:kover/widgets/util/async_value.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-final _apiKeyQueryRegExp = RegExp(
-  r'([?&]apiKey=)[^&\s]+',
-  caseSensitive: false,
-);
-
 class PdfControllerHook extends Hook<PdfViewerController> {
   const PdfControllerHook();
 
@@ -218,10 +213,7 @@ class PdfReader extends HookConsumerWidget {
                 errorBannerBuilder: (context, error, stackTrace, documentRef) {
                   log.error(
                     'failed to load pdf',
-                    error: error.toString().replaceAllMapped(
-                      _apiKeyQueryRegExp,
-                      (match) => '${match[1]}[redacted]',
-                    ),
+                    error: error,
                     stacktrace: stackTrace,
                     attributes: {'chapter_id': chapterId},
                   );
