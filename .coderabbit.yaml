@@ -8,6 +8,11 @@ reviews:
         - Treat security and correctness findings as blocking, and style or idiom suggestions as non-blocking.
         - Report spelling errors in variable, function, class, or module names only at their declaration sites; do not report spelling at reference sites, since the declaration determines the name.
         - Make sure to check CONTRIBUTING.md for codestyle guidelines and apply them during review.      instructions: |
+    - path: "lib/l10n/**/*.arb"
+      instructions: |
+        - Only analyze translations for harmful or offensive content, or obvious intentional mistranslation not matching the source text. 
+        - Only flag if you are confident it is a real issue, and stay silent when the surrounding context is unclear.
+        - Do not flag any other issues in translations, such as grammar, spelling, or style, as that is handled elsewhere.
 knowledge_base:
   code_guidelines:
     enabled: true
