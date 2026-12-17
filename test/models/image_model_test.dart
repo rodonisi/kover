@@ -73,7 +73,7 @@ void main() {
     expect(pdfFile.documentRef(sourceName: '2'), isA<PdfDocumentRefFile>());
   });
 
-  test('builds uri pdf document ref with redacted key and headers', () {
+  test('builds uri pdf document ref with chapter key and headers', () {
     final uri = Uri.parse(
       'https://kavita.example/api/Reader/pdf?chapterId=2&apiKey=secret',
     );

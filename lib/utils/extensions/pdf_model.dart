@@ -1,6 +1,3 @@
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kover/models/pdf_model.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -25,6 +22,8 @@ extension PdfModelExtension on PdfModel {
   };
 }
 
+// pdfrx logs ref.key on load via debugPrint; keep apiKey out of sourceName
+// while still distinguishing URI and header changes in the document cache.
 PdfDocumentRefKey _uriRefKey(
   String sourceName,
   Uri uri,
@@ -34,13 +33,9 @@ PdfDocumentRefKey _uriRefKey(
     for (final entry in headers.entries) entry.key.toLowerCase(): entry.value,
   };
   final names = normalized.keys.toList()..sort();
-  final digest = sha256.convert(
-    utf8.encode(
-      jsonEncode([
-        uri.toString(),
-        for (final name in names) [name, normalized[name]],
-      ]),
-    ),
-  );
-  return PdfDocumentRefKey(sourceName, ['uri', digest.toString()]);
+  return PdfDocumentRefKey(sourceName, [
+    'uri',
+    uri,
+    for (final name in names) ...[name, normalized[name]],
+  ]);
 }
