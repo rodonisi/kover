@@ -1,7 +1,7 @@
 import 'package:kover/models/semantic_version.dart';
 
 /// The Kavita version the bundled OpenAPI client was generated against.
-const String supportedKavitaVersion = '0.9.1';
+const String supportedKavitaVersion = '0.9.2';
 
 /// Returns [SemanticVersion] for a Kavita [version], or `null` when it cannot
 /// be parsed.
