@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/chapter_model.dart';
 import 'package:kover/models/progress_model.dart';
@@ -135,26 +138,26 @@ class ReaderRepository {
         dirty: const Value(true),
       ),
     );
+    log.debug('upsertProgress');
 
-    try {
-      await _readerClient.sendProgress(prog);
-    } catch (e, stacktrace) {
-      log.error(
-        'could not send progress',
-        error: e,
-        stacktrace: stacktrace,
-        attributes: {
-          'chapter_id': prog.chapterId,
-          'volume_id': prog.volumeId,
-          'series_id': prog.seriesId,
-          'library_id': prog.libraryId,
-          'pages_read': prog.pagesRead,
-          'book_scroll_id': prog.bookScrollId ?? 'null',
-          'last_modified': prog.lastModified.toIso8601String(),
-          'dirty': prog.dirty,
-        },
-      );
-    }
+    unawaited(
+      _readerClient.sendProgress(prog).timeout(5.seconds).catchError((error) {
+        log.info(
+          'could not send progress',
+          attributes: {
+            'chapter_id': prog.chapterId,
+            'volume_id': prog.volumeId,
+            'series_id': prog.seriesId,
+            'library_id': prog.libraryId,
+            'pages_read': prog.pagesRead,
+            'book_scroll_id': prog.bookScrollId ?? 'null',
+            'last_modified': prog.lastModified.toIso8601String(),
+            'dirty': prog.dirty,
+            'error': error,
+          },
+        );
+      }),
+    );
   }
 
   /// Refresh complete progress for all series that have newer reading progress
