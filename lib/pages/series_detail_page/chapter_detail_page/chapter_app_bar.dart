@@ -1,3 +1,4 @@
+import 'package:kover/pages/series_detail_page/series_info_background.dart';
 import 'package:kover/riverpod/providers/breakpoints.dart';
 import 'package:kover/utils/constants/kover_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,8 +44,9 @@ class ChapterAppBar extends ConsumerWidget {
           usePlaceholder: false,
         ),
         info: _ChapterInfo(chapterId: chapterId),
-        primaryColor: data.primaryColor,
-        secondaryColor: data.secondaryColor,
+        background: SeriesInfoBackground(
+          entity: .chapter(chapterId: data.id),
+        ),
         collapsedContinueButton: _ChapterTitleContinueButton(
           seriesId: data.seriesId,
           chapterId: data.id,

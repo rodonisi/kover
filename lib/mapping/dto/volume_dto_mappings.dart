@@ -19,8 +19,6 @@ extension VolumeDtoMappings on VolumeDto {
         minHoursToRead: Value.absentIfNull(minHoursToRead),
         maxHoursToRead: Value.absentIfNull(maxHoursToRead),
         avgHoursToRead: Value.absentIfNull(avgHoursToRead),
-        primaryColor: Value.absentIfNull(primaryColor),
-        secondaryColor: Value.absentIfNull(secondaryColor),
         created: Value.absentIfNull(createdUtc?.normalizeUtc()),
         lastModified: Value.absentIfNull(lastModifiedUtc?.normalizeUtc()),
       ),

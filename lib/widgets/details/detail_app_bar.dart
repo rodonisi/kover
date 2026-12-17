@@ -1,36 +1,33 @@
-import 'package:kover/widgets/util/breakpoint_builder.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/generated/l10n/app_localizations.dart';
-import 'package:kover/pages/series_detail_page/series_info_background.dart';
 import 'package:kover/utils/constants/kover_icons.dart';
 import 'package:kover/utils/constants/layout_constants.dart';
 import 'package:kover/widgets/lists/adaptive_sliver_app_bar.dart';
+import 'package:kover/widgets/util/breakpoint_builder.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DetailAppBar extends HookConsumerWidget {
   final String title;
   final double? progress;
-  final String? primaryColor;
-  final String? secondaryColor;
   final Widget cover;
   final Widget info;
   final Widget collapsedContinueButton;
   final Widget expandedContinueButton;
   final List<Widget> actions;
+  final Widget? background;
 
   const DetailAppBar({
     super.key,
     required this.title,
     this.progress,
-    this.primaryColor,
-    this.secondaryColor,
     required this.cover,
     required this.info,
     required this.collapsedContinueButton,
     required this.expandedContinueButton,
     this.actions = const [],
+    this.background,
   });
 
   @override
@@ -48,10 +45,7 @@ class DetailAppBar extends HookConsumerWidget {
         child: LinearProgressIndicator(value: progress),
       ),
       actions: actions,
-      background: SeriesInfoBackground(
-        primaryColor: primaryColor,
-        secondaryColor: secondaryColor,
-      ),
+      background: background,
       child: BreakpointBuilder(
         compactBuilder: (context) {
           return _CompactLayout(

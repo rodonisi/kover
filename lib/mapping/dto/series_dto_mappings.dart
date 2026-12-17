@@ -19,8 +19,6 @@ extension SeriesDtoMappings on SeriesDto {
       minHoursToRead: Value(minHoursToRead),
       maxHoursToRead: Value(maxHoursToRead),
       avgHoursToRead: Value(avgHoursToRead),
-      primaryColor: Value(primaryColor),
-      secondaryColor: Value(secondaryColor),
       isBlacklisted: Value.absentIfNull(isBlacklisted),
       created: Value.absentIfNull(created?.normalizeUtc()),
       lastChapterAdded: Value.absentIfNull(lastChapterAddedUtc?.normalizeUtc()),
