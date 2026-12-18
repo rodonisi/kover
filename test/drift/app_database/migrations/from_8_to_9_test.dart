@@ -1,0 +1,219 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:drift_dev/api/migrations_native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kover/database/app_database.dart';
+import 'package:kover/models/enums/format.dart';
+import 'package:kover/models/enums/publication_status.dart';
+
+import '../generated/schema.dart';
+
+import '../generated/schema_v8.dart' as v8;
+import '../generated/schema_v9.dart' as v9;
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  late SchemaVerifier verifier;
+
+  setUpAll(() {
+    verifier = SchemaVerifier(GeneratedHelper());
+  });
+
+  group('from 8 to 9', () {
+    test('does not corrupt existing series metadata', () async {
+      final schema = await verifier.schemaAt(8);
+      final oldDb = v8.DatabaseAtV8(schema.newConnection());
+      await oldDb
+          .into(oldDb.seriesMetadata)
+          .insert(
+            v8.SeriesMetadataCompanion.insert(
+              seriesId: 1,
+              releaseYear: 2020,
+              language: 'en',
+              ageRating: const Value(5),
+            ),
+          );
+      await oldDb.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 9);
+      await db.close();
+
+      final migratedDb = v9.DatabaseAtV9(schema.newConnection());
+      final seriesMetadata = await migratedDb
+          .select(migratedDb.seriesMetadata)
+          .get();
+      expect(seriesMetadata, hasLength(1));
+      expect(seriesMetadata.first.seriesId, 1);
+      expect(seriesMetadata.first.releaseYear, 2020);
+      expect(seriesMetadata.first.language, 'en');
+      expect(seriesMetadata.first.maxCount, 0);
+      expect(seriesMetadata.first.totalCount, 0);
+      expect(
+        seriesMetadata.first.publicationStatus,
+        PublicationStatus.unknown.name,
+      );
+      expect(seriesMetadata.first.webLinks, null);
+      expect(seriesMetadata.first.ageRating, 5);
+
+      await migratedDb.close();
+    });
+
+    test('does not corrupt existing people', () async {
+      final schema = await verifier.schemaAt(8);
+      final oldDb = v8.DatabaseAtV8(schema.newConnection());
+      await oldDb
+          .into(oldDb.people)
+          .insert(
+            v8.PeopleCompanion.insert(
+              id: const Value(1),
+              name: 'Test Person',
+            ),
+          );
+      await oldDb.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 9);
+      await db.close();
+
+      final migratedDb = v9.DatabaseAtV9(schema.newConnection());
+      final people = await migratedDb.select(migratedDb.people).get();
+      expect(people, hasLength(1));
+      expect(people.first.id, 1);
+      expect(people.first.name, 'Test Person');
+      expect(people.first.primaryColor, null);
+      expect(people.first.secondaryColor, null);
+      expect(people.first.description, null);
+      expect(people.first.aliases, null);
+
+      await migratedDb.close();
+    });
+
+    test('does not corrupt existing chapters', () async {
+      final schema = await verifier.schemaAt(8);
+      final oldDb = v8.DatabaseAtV8(schema.newConnection());
+      await oldDb
+          .into(oldDb.chapters)
+          .insert(
+            v8.ChaptersCompanion.insert(
+              id: const Value(1),
+              volumeId: 1,
+              seriesId: 1,
+              title: const Value('Test Chapter'),
+              minNumber: 1.0,
+              maxNumber: 1.0,
+              pages: 42,
+              wordCount: 42,
+              sortOrder: 1.0,
+              format: 'epub',
+              releaseDate: DateTime.now().millisecondsSinceEpoch,
+              created: DateTime.now().millisecondsSinceEpoch,
+              lastModified: DateTime.now().millisecondsSinceEpoch,
+            ),
+          );
+      await oldDb
+          .into(oldDb.chapters)
+          .insert(
+            v8.ChaptersCompanion.insert(
+              id: const Value(2),
+              volumeId: 1,
+              seriesId: 1,
+              title: const Value('Test Chapter 2'),
+              minNumber: 2.0,
+              maxNumber: 2.0,
+              pages: 42,
+              wordCount: 42,
+              sortOrder: 2.0,
+              format: 'epub',
+              ageRating: const Value(8),
+              releaseDate: DateTime.now().millisecondsSinceEpoch,
+              created: DateTime.now().millisecondsSinceEpoch,
+              lastModified: DateTime.now().millisecondsSinceEpoch,
+            ),
+          );
+      await oldDb.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 9);
+      await db.close();
+
+      final migratedDb = v9.DatabaseAtV9(schema.newConnection());
+      final chapters = await migratedDb.select(migratedDb.chapters).get();
+      expect(chapters, hasLength(2));
+      expect(chapters.first.id, 1);
+      expect(chapters.first.volumeId, 1);
+      expect(chapters.first.seriesId, 1);
+      expect(chapters.first.title, 'Test Chapter');
+      expect(chapters.first.minNumber, 1.0);
+      expect(chapters.first.maxNumber, 1.0);
+      expect(chapters.first.pages, 42);
+      expect(chapters.first.wordCount, 42);
+      expect(chapters.first.sortOrder, 1.0);
+      expect(chapters.first.format, Format.epub.name);
+      expect(chapters.first.ageRating, 0);
+      expect(
+        chapters.first.publicationStatus,
+        PublicationStatus.unknown.name,
+      );
+      expect(chapters.first.webLinks, null);
+      expect(chapters.last.id, 2);
+      expect(chapters.last.ageRating, 8);
+
+      await migratedDb.close();
+    });
+
+    test('resets series last synced', () async {
+      final schema = await verifier.schemaAt(8);
+      final oldDb = v8.DatabaseAtV8(schema.newConnection());
+      await oldDb
+          .into(oldDb.series)
+          .insert(
+            v8.SeriesCompanion.insert(
+              id: const Value(1),
+              libraryId: 1,
+              name: 'Test Series',
+              format: 'epub',
+              created: DateTime.now().millisecondsSinceEpoch,
+              lastSynced: Value(DateTime.now().millisecondsSinceEpoch),
+            ),
+          );
+      await oldDb.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 9);
+      await db.close();
+
+      final migratedDb = v9.DatabaseAtV9(schema.newConnection());
+      final series = await migratedDb.select(migratedDb.series).get();
+      expect(series, hasLength(1));
+      expect(series.first.id, 1);
+      expect(series.first.lastSynced, null);
+
+      await migratedDb.close();
+    });
+
+    test('clears series people roles', () async {
+      final schema = await verifier.schemaAt(8);
+      final oldDb = v8.DatabaseAtV8(schema.newConnection());
+      await oldDb
+          .into(oldDb.seriesPeopleRoles)
+          .insert(
+            v8.SeriesPeopleRolesCompanion.insert(
+              seriesMetadataId: 1,
+              personId: 1,
+              role: 'writer',
+            ),
+          );
+      await oldDb.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 9);
+      await db.close();
+
+      final migratedDb = v9.DatabaseAtV9(schema.newConnection());
+      final roles = await migratedDb.select(migratedDb.seriesPeopleRoles).get();
+      expect(roles, hasLength(0));
+
+      await migratedDb.close();
+    });
+  });
+}
