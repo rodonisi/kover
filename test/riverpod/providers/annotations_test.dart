@@ -35,8 +35,6 @@ const _series = SeriesModel(
   pages: 10,
   avgHoursToRead: 0,
   wordCount: null,
-  primaryColor: null,
-  secondaryColor: null,
   lastSynced: null,
 );
 const _draft = AnnotationDraft(

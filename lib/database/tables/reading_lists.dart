@@ -5,8 +5,6 @@ class ReadingLists extends Table {
   IntColumn get id => integer()();
   TextColumn get title => text()();
   TextColumn get summary => text().nullable()();
-  TextColumn get primaryColor => text().nullable()();
-  TextColumn get secondaryColor => text().nullable()();
   TextColumn get owner => text()();
   DateTimeColumn get lastSyncCheck => dateTime().nullable()();
   DateTimeColumn get lastSynced => dateTime().nullable()();

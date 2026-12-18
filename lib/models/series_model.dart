@@ -24,8 +24,6 @@ sealed class SeriesModel with _$SeriesModel {
     required int pages,
     required double avgHoursToRead,
     required int? wordCount,
-    required String? primaryColor,
-    required String? secondaryColor,
     required DateTime? lastSynced,
   }) = _SeriesModel;
 
@@ -41,8 +39,6 @@ sealed class SeriesModel with _$SeriesModel {
       pages: table.pages,
       avgHoursToRead: table.avgHoursToRead ?? 0,
       wordCount: table.wordCount,
-      primaryColor: table.primaryColor,
-      secondaryColor: table.secondaryColor,
       lastSynced: table.lastSynced,
     );
   }

@@ -20,8 +20,6 @@ class Series extends Table {
   IntColumn get minHoursToRead => integer().nullable()();
   IntColumn get maxHoursToRead => integer().nullable()();
   RealColumn get avgHoursToRead => real().nullable()();
-  TextColumn get primaryColor => text().nullable()();
-  TextColumn get secondaryColor => text().nullable()();
 
   BoolColumn get isBlacklisted =>
       boolean().withDefault(const Constant(false))();
