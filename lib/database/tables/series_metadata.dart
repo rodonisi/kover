@@ -37,8 +37,6 @@ class SeriesMetadata extends Table {
 class People extends Table {
   IntColumn get id => integer()();
   TextColumn get name => text()();
-  TextColumn get primaryColor => text().nullable()();
-  TextColumn get secondaryColor => text().nullable()();
   TextColumn get description => text().nullable()();
   TextColumn get aliases =>
       text().map(const StringListConverter()).nullable()();

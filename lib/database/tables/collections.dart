@@ -5,8 +5,6 @@ class Collections extends Table {
   IntColumn get id => integer()();
   TextColumn get title => text()();
   TextColumn get summary => text().nullable()();
-  TextColumn get primaryColor => text().nullable()();
-  TextColumn get secondaryColor => text().nullable()();
   TextColumn get owner => text()();
   DateTimeColumn get lastSynced => dateTime()();
   DateTimeColumn get created => dateTime().withDefault(currentDateAndTime)();

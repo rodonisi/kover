@@ -31,8 +31,6 @@ class Chapters extends Table {
   IntColumn get maxHoursToRead => integer().nullable()();
   RealColumn get avgHoursToRead => real().nullable()();
   IntColumn get ageRating => intEnum<AgeRating>()();
-  TextColumn get primaryColor => text().nullable()();
-  TextColumn get secondaryColor => text().nullable()();
   BoolColumn get isSpecial => boolean().withDefault(const Constant(false))();
   BoolColumn get isStoryline => boolean().withDefault(const Constant(false))();
   DateTimeColumn get releaseDate => dateTime()();

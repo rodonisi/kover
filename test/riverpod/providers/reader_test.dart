@@ -18,8 +18,6 @@ const _series = SeriesModel(
   pages: 3,
   avgHoursToRead: 0,
   wordCount: null,
-  primaryColor: null,
-  secondaryColor: null,
   lastSynced: null,
 );
 
