@@ -407,10 +407,13 @@ void main() {
           colorScapeEnabled: false,
           dataSaver: false,
           promptForRereadsAfter: 0,
+          onDeckProgressDays: 0,
+          onDeckUpdateDays: 0,
           customKeyBinds: api.UserPreferencesDto$CustomKeyBinds(),
           bookReaderHighlightSlots: [api.HighlightSlot(slotNumber: 0)],
           socialPreferences: api.AppUserSocialPreferences(),
           opdsPreferences: api.AppUserOpdsPreferences(),
+          koboSyncPreferences: api.AppUserKoboSyncPreferences(),
         ),
       ),
     );
