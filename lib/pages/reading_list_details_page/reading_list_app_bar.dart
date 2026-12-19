@@ -1,4 +1,5 @@
 import 'package:kover/pages/reading_list_details_page/reading_list_app_bar_provider.dart';
+import 'package:kover/pages/series_detail_page/series_info_background.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/generated/l10n/app_localizations.dart';
@@ -39,8 +40,9 @@ class ReadingListAppBar extends HookConsumerWidget {
       data: (readingList) {
         return DetailAppBar(
           title: readingList.title,
-          primaryColor: readingList.primaryColor,
-          secondaryColor: readingList.secondaryColor,
+          background: SeriesInfoBackground(
+            entity: .readingList(readingListId: readingList.id),
+          ),
           progress: progress.value,
           cover: ReadingListCoverImage(
             readingListId: readingListId,

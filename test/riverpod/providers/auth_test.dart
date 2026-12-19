@@ -51,10 +51,13 @@ void main() {
       colorScapeEnabled: false,
       dataSaver: false,
       promptForRereadsAfter: 0,
+      onDeckProgressDays: 0,
+      onDeckUpdateDays: 0,
       customKeyBinds: const UserPreferencesDto$CustomKeyBinds(),
       bookReaderHighlightSlots: slots,
       socialPreferences: const AppUserSocialPreferences(),
       opdsPreferences: const AppUserOpdsPreferences(),
+      koboSyncPreferences: const AppUserKoboSyncPreferences(),
     );
   }
 

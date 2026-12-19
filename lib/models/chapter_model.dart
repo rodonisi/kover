@@ -23,8 +23,6 @@ sealed class ChapterModel with _$ChapterModel implements MetadataViewModel {
     String? summary,
     int? wordCount,
     double? avgHoursToRead,
-    String? primaryColor,
-    String? secondaryColor,
     @Default(PublicationStatus.unknown) PublicationStatus publicationStatus,
     int? releaseYear,
     @Default([]) List<PersonModel> writers,
@@ -55,8 +53,6 @@ sealed class ChapterModel with _$ChapterModel implements MetadataViewModel {
       summary: table.summary,
       wordCount: table.wordCount,
       avgHoursToRead: table.avgHoursToRead,
-      primaryColor: table.primaryColor,
-      secondaryColor: table.secondaryColor,
       publicationStatus: table.publicationStatus,
       releaseYear: table.releaseDate.year,
     );

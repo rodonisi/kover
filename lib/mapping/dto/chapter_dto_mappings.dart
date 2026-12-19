@@ -41,8 +41,6 @@ extension ChapterDtoMappings on ChapterDto {
         maxHoursToRead: Value.absentIfNull(maxHoursToRead),
         avgHoursToRead: Value.absentIfNull(avgHoursToRead),
         ageRating: Value(ageRating?.toLocal() ?? .unknown),
-        primaryColor: Value.absentIfNull(primaryColor),
-        secondaryColor: Value.absentIfNull(secondaryColor),
         isSpecial: Value.absentIfNull(isSpecial),
         releaseDate: Value.absentIfNull(releaseDate?.normalizeUtc()),
         publicationStatus: Value(

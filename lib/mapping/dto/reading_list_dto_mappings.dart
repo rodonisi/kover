@@ -10,8 +10,6 @@ extension ReadingListDtoMappings on ReadingListDto {
       title: title!,
       summary: Value.absentIfNull(summary),
       owner: ownerUserName!,
-      primaryColor: Value.absentIfNull(primaryColor),
-      secondaryColor: Value.absentIfNull(secondaryColor),
       lastSyncCheck: Value.absentIfNull(lastSyncCheckUtc?.normalizeUtc()),
       lastSynced: Value.absentIfNull(lastSyncedUtc?.normalizeUtc()),
       lastModified: Value(DateTime.timestamp()),

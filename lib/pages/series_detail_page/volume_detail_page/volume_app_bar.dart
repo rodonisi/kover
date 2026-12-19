@@ -1,3 +1,4 @@
+import 'package:kover/pages/series_detail_page/series_info_background.dart';
 import 'package:kover/pages/series_detail_page/volume_detail_page/volume_app_bar_provider.dart';
 import 'package:kover/riverpod/providers/breakpoints.dart';
 import 'package:kover/utils/constants/kover_icons.dart';
@@ -44,8 +45,9 @@ class VolumeAppBar extends ConsumerWidget {
           usePlaceholder: false,
         ),
         info: _VolumeInfo(volume: data),
-        primaryColor: data.primaryColor,
-        secondaryColor: data.secondaryColor,
+        background: SeriesInfoBackground(
+          entity: .volume(volumeId: data.id),
+        ),
         collapsedContinueButton: _VolumeTitleContinueButton(
           seriesId: data.seriesId,
           volumeId: data.id,

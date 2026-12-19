@@ -1,6 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/models/series_model.dart';
 import 'package:kover/pages/series_detail_page/series_app_bar_provider.dart';
+import 'package:kover/pages/series_detail_page/series_info_background.dart';
 import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
 import 'package:kover/riverpod/providers/breakpoints.dart';
@@ -90,8 +91,7 @@ class SeriesAppBar extends HookConsumerWidget {
               child: const Icon(KoverIcons.contextMenu),
             ),
           ],
-          primaryColor: data.primaryColor,
-          secondaryColor: data.secondaryColor,
+          background: SeriesInfoBackground(entity: .series(seriesId: seriesId)),
           cover: SeriesCoverImage(
             seriesId: seriesId,
             usePlaceholder: false,

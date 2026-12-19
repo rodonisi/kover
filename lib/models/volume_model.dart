@@ -14,8 +14,6 @@ class VolumeDetailsModel({
   required final int pages,
   final double? avgHoursToRead,
   final int? wordCount,
-  final String? primaryColor,
-  final String? secondaryColor,
 }) with _$VolumeDetailsModel {
   factory VolumeDetailsModel.fromDatabaseModel(VolumeWithRelations data) {
     return VolumeDetailsModel(
@@ -26,8 +24,6 @@ class VolumeDetailsModel({
       pages: data.volume.pages,
       avgHoursToRead: data.volume.avgHoursToRead,
       wordCount: data.volume.wordCount,
-      primaryColor: data.volume.primaryColor,
-      secondaryColor: data.volume.secondaryColor,
     );
   }
 }
@@ -40,8 +36,6 @@ class VolumeModel({
   required final int pages,
   final double? avgHoursToRead,
   final int? wordCount,
-  final String? primaryColor,
-  final String? secondaryColor,
 }) with _$VolumeModel {
   factory VolumeModel.fromDatabaseModel(Volume data) {
     return VolumeModel(
@@ -51,8 +45,6 @@ class VolumeModel({
       pages: data.pages,
       avgHoursToRead: data.avgHoursToRead,
       wordCount: data.wordCount,
-      primaryColor: data.primaryColor,
-      secondaryColor: data.secondaryColor,
     );
   }
 }
