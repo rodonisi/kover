@@ -1,1 +1,1195 @@
-{}
+{
+    "languageName": "Engelska",
+    "@languageName": {
+        "description": "The localized name of this locale"
+    },
+    "language": "Språk",
+    "@language": {
+        "description": "Title for the language settings entry"
+    },
+    "onDeck": "På tur",
+    "@onDeck": {
+        "description": "Label for the home page on deck section"
+    },
+    "recentlyUpdated": "Nyligen uppdaterade",
+    "@recentlyUpdated": {
+        "description": "Label for the home page recently updated section"
+    },
+    "recentlyAdded": "Nyligen tillagda",
+    "@recentlyAdded": {
+        "description": "Label for the home page recently added section"
+    },
+    "home": "Hem",
+    "@home": {
+        "description": "Label for the home page"
+    },
+    "wantToRead": "Vill läsa",
+    "@wantToRead": {
+        "description": "Label for the want to read shelf"
+    },
+    "menu": "Meny",
+    "@menu": {
+        "description": "Label for the menu button"
+    },
+    "allSeries": "Alla serier",
+    "@allSeries": {
+        "description": "Label for the all series menu entry"
+    },
+    "collections": "Samlingar",
+    "@collections": {
+        "description": "Label for the collections menu entry"
+    },
+    "readingLists": "Läslistor",
+    "@readingLists": {
+        "description": "Label for the reading lists menu entry"
+    },
+    "libraries": "Bibliotek",
+    "@libraries": {
+        "description": "Label for the libraries menu entry"
+    },
+    "settings": "Inställningar",
+    "@settings": {
+        "description": "Label for the settings menu entry"
+    },
+    "more": "Mer",
+    "@more": {
+        "description": "Label for the more section"
+    },
+    "downloadQueue": "Hämtningskö",
+    "@downloadQueue": {
+        "description": "Label for the download queue menu entry"
+    },
+    "general": "Allmänt",
+    "@general": {
+        "description": "Label for the general settings section"
+    },
+    "themeMode": "Temaläge",
+    "@themeMode": {
+        "description": "Label for the theme mode setting"
+    },
+    "theme": "Tema",
+    "@theme": {
+        "description": "Label for the epub reader theme setting"
+    },
+    "system": "System",
+    "@system": {
+        "description": "Label for the system theme mode option"
+    },
+    "light": "Ljust",
+    "@light": {
+        "description": "Label for the light theme mode option"
+    },
+    "dark": "Mörkt",
+    "@dark": {
+        "description": "Label for the dark theme mode option"
+    },
+    "black": "Svart",
+    "@black": {
+        "description": "Label for the black theme option"
+    },
+    "sepia": "Sepia",
+    "@sepia": {
+        "description": "Label for the sepia theme option"
+    },
+    "matchAppTheme": "Följ appens tema",
+    "@matchAppTheme": {
+        "description": "Label for the epub reader match app theme option"
+    },
+    "outlinedTheme": "Tema med konturer",
+    "@outlinedTheme": {
+        "description": "Label for the outlined theme setting"
+    },
+    "sendDiagnostics": "Skicka anonyma kraschrapporter och diagnostik",
+    "@sendDiagnostics": {
+        "description": "Label for the send diagnostics setting"
+    },
+    "sendDiagnosticsDescription": "Hjälp till att förbättra appen genom att skicka anonym statistik om fel och prestanda. Uppgifterna innehåller ingen personlig information och kan inte användas för att identifiera dig.",
+    "@sendDiagnosticsDescription": {
+        "description": "Description for the send diagnostics setting"
+    },
+    "version": "Version: {version} ({buildNumber})",
+    "@version": {
+        "description": "Label for the app version, with placeholders for version and build number",
+        "placeholders": {
+            "version": {
+                "description": "The version string of the application",
+                "type": "String",
+                "example": "1.0.0"
+            },
+            "buildNumber": {
+                "description": "The build number of the application",
+                "type": "String",
+                "example": "123"
+            }
+        }
+    },
+    "github": "GitHub",
+    "@github": {
+        "description": "Label for the GitHub link"
+    },
+    "madeWithLove": "Gjort med ❤️",
+    "@madeWithLove": {
+        "description": "Label for the made with love message"
+    },
+    "dataManagement": "Datahantering",
+    "@dataManagement": {
+        "description": "Label for the data management section"
+    },
+    "downloadAllCovers": "Hämta alla omslag",
+    "@downloadAllCovers": {
+        "description": "Label for the download all covers option"
+    },
+    "downloadAllCoversDescription": "Om detta är avstängt hämtas omslagen bara tillsammans med kapitlen. Omslag hämtas fortfarande från servern vid behov.",
+    "@downloadAllCoversDescription": {
+        "description": "Description for the download all covers option"
+    },
+    "maxConcurrentDownloads": "Maximalt antal samtidiga hämtningar",
+    "@maxConcurrentDownloads": {
+        "description": "Label for the max concurrent downloads setting"
+    },
+    "reclaimSpace": "Frigör utrymme",
+    "@reclaimSpace": {
+        "description": "Label for the reclaim space button"
+    },
+    "clearDownloads": "Rensa hämtningar",
+    "@clearDownloads": {
+        "description": "Label for the clear downloads button"
+    },
+    "clearCovers": "Rensa omslag",
+    "@clearCovers": {
+        "description": "Label for the clear covers button"
+    },
+    "clearDatabase": "Rensa databas",
+    "@clearDatabase": {
+        "description": "Label for the clear database button"
+    },
+    "clearDatabaseDialogTitle": "Är du säker?",
+    "@clearDatabaseDialogTitle": {
+        "description": "Title for the clear database confirmation dialog"
+    },
+    "clearDatabaseDialogContent": "Detta rensar hela den lokala databasen, inklusive osynkroniserade framsteg och hämtade data. Åtgärden kan inte ångras.",
+    "@clearDatabaseDialogContent": {
+        "description": "Content for the clear database confirmation dialog"
+    },
+    "cancel": "Avbryt",
+    "@cancel": {
+        "description": "Label for the cancel button in dialogs"
+    },
+    "databaseBusy": "Databasen är upptagen …",
+    "@databaseBusy": {
+        "description": "Message shown when the database is busy with an operation"
+    },
+    "databaseSize": "Databasstorlek",
+    "@databaseSize": {
+        "description": "Label for the database size information"
+    },
+    "credentials": "Inloggningsuppgifter",
+    "@credentials": {
+        "description": "Label for the credentials section in settings"
+    },
+    "baseUrl": "Basadress",
+    "@baseUrl": {
+        "description": "Label for the base URL input field"
+    },
+    "apiKey": "API-nyckel",
+    "@apiKey": {
+        "description": "Label for the API key input field"
+    },
+    "save": "Spara",
+    "@save": {
+        "description": "Label for the save credentials button"
+    },
+    "sortBy": "Sortera efter",
+    "@sortBy": {
+        "description": "Label for the sort by option in list"
+    },
+    "name": "Namn",
+    "@name": {
+        "description": "Label for sorting by name option"
+    },
+    "sortOrder": "Sorteringsordning",
+    "@sortOrder": {
+        "description": "Label for the sort order option in list"
+    },
+    "dateAdded": "Tilläggsdatum",
+    "@dateAdded": {
+        "description": "Label for sorting by date added option"
+    },
+    "lastModified": "Senast ändrad",
+    "@lastModified": {
+        "description": "Label for sorting by last modified option"
+    },
+    "progress": "Läsframsteg",
+    "@progress": {
+        "description": "Label for sorting by progress option"
+    },
+    "lastRead": "Senast läst",
+    "@lastRead": {
+        "description": "Label for sorting by last read option"
+    },
+    "sortDirection": "Sorteringsriktning",
+    "@sortDirection": {
+        "description": "Label for the sort direction option in list"
+    },
+    "ascending": "Stigande",
+    "@ascending": {
+        "description": "Label for ascending sort direction option"
+    },
+    "descending": "Fallande",
+    "@descending": {
+        "description": "Label for descending sort direction option"
+    },
+    "specials": "Specialavsnitt",
+    "@specials": {
+        "description": "Label for the specials section in the series details page"
+    },
+    "storyline": "Handling",
+    "@storyline": {
+        "description": "Label for the storyline section in the series details page"
+    },
+    "volumes": "Volymer",
+    "@volumes": {
+        "description": "Label for the volumes section in the series details page"
+    },
+    "chapters": "Kapitel",
+    "@chapters": {
+        "description": "Label for the chapters section in the series details page"
+    },
+    "genres": "Genrer",
+    "@genres": {
+        "description": "Label for the genres chips in the series details page"
+    },
+    "writers": "Författare",
+    "@writers": {
+        "description": "Label for the writers metadata in the series details page"
+    },
+    "coverArtists": "Omslagskonstnärer",
+    "@coverArtists": {
+        "description": "Label for the cover artists metadata in the series details page"
+    },
+    "publishers": "Förlag",
+    "@publishers": {
+        "description": "Label for the publishers metadata in the series details page"
+    },
+    "characters": "Rollfigurer",
+    "@characters": {
+        "description": "Label for the characters metadata in the series details page"
+    },
+    "pencillers": "Blyertstecknare",
+    "@pencillers": {
+        "description": "Label for the pencillers metadata in the series details page"
+    },
+    "inkers": "Tuschtecknare",
+    "@inkers": {
+        "description": "Label for the inkers metadata in the series details page"
+    },
+    "imprints": "Förlagsnamn",
+    "@imprints": {
+        "description": "Label for the imprints metadata in the series details page"
+    },
+    "colorists": "Färgläggare",
+    "@colorists": {
+        "description": "Label for the colorists metadata in the series details page"
+    },
+    "letterers": "Textare",
+    "@letterers": {
+        "description": "Label for the letterers metadata in the series details page"
+    },
+    "editors": "Redaktörer",
+    "@editors": {
+        "description": "Label for the editors metadata in the series details page"
+    },
+    "translators": "Översättare",
+    "@translators": {
+        "description": "Label for the translators metadata in the series details page"
+    },
+    "teams": "Team",
+    "@teams": {
+        "description": "Label for the teams metadata in the series details page"
+    },
+    "locations": "Platser",
+    "@locations": {
+        "description": "Label for the locations metadata in the series details page"
+    },
+    "filter": "Filtrera",
+    "@filter": {
+        "description": "Label for the filter button in lists"
+    },
+    "hideRead": "Dölj lästa",
+    "@hideRead": {
+        "description": "Label for the hide read filter option in lists"
+    },
+    "downloadedOnly": "Endast hämtade",
+    "@downloadedOnly": {
+        "description": "Label for the downloaded only filter option in lists"
+    },
+    "goToChapter": "Gå till kapitel",
+    "@goToChapter": {
+        "description": "Label for the go to chapter button in the reading list chapter entry context menu"
+    },
+    "goToSeries": "Gå till serie",
+    "@goToSeries": {
+        "description": "Label for the go to series button in the reading list chapter entry context menu"
+    },
+    "goToVolume": "Gå till volym",
+    "@goToVolume": {
+        "description": "Label for the go to volume button in context menus"
+    },
+    "markAsRead": "Markera som läst",
+    "@markAsRead": {
+        "description": "Label for the mark as read button in context menus"
+    },
+    "markAsUnread": "Markera som oläst",
+    "@markAsUnread": {
+        "description": "Label for the mark as unread button in context menus"
+    },
+    "items": "{count, plural, =0{{count} objekt} =1{{count} objekt} other{{count} objekt}}",
+    "@items": {
+        "description": "Label for the number of items, with pluralization",
+        "placeholders": {
+            "count": {
+                "description": "The amount of items",
+                "type": "int",
+                "example": "2"
+            }
+        }
+    },
+    "unsupportedFormat": "Formatet stöds inte: {format}",
+    "@unsupportedFormat": {
+        "description": "Message shown when trying to open a chapter in an unsupported format",
+        "placeholders": {
+            "format": {
+                "description": "The format enum name for the unsupported format",
+                "type": "String",
+                "example": "epub"
+            }
+        }
+    },
+    "back": "Tillbaka",
+    "@back": {
+        "description": "Label for back buttons"
+    },
+    "tableOfContents": "Innehållsförteckning",
+    "@tableOfContents": {
+        "description": "Label for the table of contents drawer in the reader"
+    },
+    "notSignedIn": "Inte inloggad",
+    "@notSignedIn": {
+        "description": "Heading text when user is not signed in"
+    },
+    "noCredentialsDescription": "Inga inloggningsuppgifter har angetts. Lägg till serverns adress och API-nyckel i Inställningar.",
+    "@noCredentialsDescription": {
+        "description": "Description text when no credentials are configured"
+    },
+    "openSettings": "Öppna inställningar",
+    "@openSettings": {
+        "description": "Label for the button to open settings"
+    },
+    "connectionError": "Anslutningsfel",
+    "@connectionError": {
+        "description": "Heading text when a connection error occurs"
+    },
+    "connectionErrorDescription": "Kunde inte hämta användaren. Kontrollera dina inloggningsuppgifter eller försök igen.",
+    "@connectionErrorDescription": {
+        "description": "Description text when a connection error occurs"
+    },
+    "retry": "Försök igen",
+    "@retry": {
+        "description": "Label for the retry button"
+    },
+    "sendDiagnosticsDialogTitle": "Skicka anonyma kraschrapporter och diagnostik?",
+    "@sendDiagnosticsDialogTitle": {
+        "description": "Title for the monitoring opt-out dialog"
+    },
+    "sendDiagnosticsChangeable": "Du kan ändra detta när som helst i inställningarna.",
+    "@sendDiagnosticsChangeable": {
+        "description": "Message shown in the monitoring opt-out dialog indicating the setting can be changed later"
+    },
+    "noThanks": "Nej tack",
+    "@noThanks": {
+        "description": "Label for the decline button in the monitoring opt-out dialog"
+    },
+    "imIn": "Ja tack!",
+    "@imIn": {
+        "description": "Label for the accept button in the monitoring opt-out dialog"
+    },
+    "addToWantToRead": "Lägg till i Vill läsa",
+    "@addToWantToRead": {
+        "description": "Label for the add to want to read context menu item"
+    },
+    "removeFromWantToRead": "Ta bort från Vill läsa",
+    "@removeFromWantToRead": {
+        "description": "Label for the remove from want to read context menu item"
+    },
+    "download": "Hämta",
+    "@download": {
+        "description": "Label for the download context menu item"
+    },
+    "removeDownload": "Ta bort hämtning",
+    "@removeDownload": {
+        "description": "Label for the remove download context menu item"
+    },
+    "refreshMetadata": "Uppdatera metadata",
+    "@refreshMetadata": {
+        "description": "Label for the refresh metadata context menu item"
+    },
+    "refreshCovers": "Uppdatera omslag",
+    "@refreshCovers": {
+        "description": "Label for the refresh covers context menu item"
+    },
+    "noActiveSyncOperations": "Inga aktiva synkroniseringar",
+    "@noActiveSyncOperations": {
+        "description": "Message shown when there are no active sync operations"
+    },
+    "syncingAllSeries": "Synkroniserar alla serier",
+    "@syncingAllSeries": {
+        "description": "Label for the syncing all series phase"
+    },
+    "syncingSeriesDetails": "Synkroniserar serieinformation",
+    "@syncingSeriesDetails": {
+        "description": "Label for the syncing series details phase"
+    },
+    "syncingMetadata": "Synkroniserar metadata",
+    "@syncingMetadata": {
+        "description": "Label for the syncing metadata phase"
+    },
+    "syncingRecentlyAdded": "Synkroniserar nyligen tillagda",
+    "@syncingRecentlyAdded": {
+        "description": "Label for the syncing recently added phase"
+    },
+    "syncingRecentlyUpdated": "Synkroniserar nyligen uppdaterade",
+    "@syncingRecentlyUpdated": {
+        "description": "Label for the syncing recently updated phase"
+    },
+    "syncingLibraries": "Synkroniserar bibliotek",
+    "@syncingLibraries": {
+        "description": "Label for the syncing libraries phase"
+    },
+    "syncingProgress": "Synkroniserar läsframsteg",
+    "@syncingProgress": {
+        "description": "Label for the syncing progress phase"
+    },
+    "syncingCovers": "Synkroniserar omslag",
+    "@syncingCovers": {
+        "description": "Label for the syncing covers phase"
+    },
+    "syncingWantToRead": "Synkroniserar Vill läsa",
+    "@syncingWantToRead": {
+        "description": "Label for the syncing Want to Read phase"
+    },
+    "syncingBookmarks": "Synkroniserar bokmärken",
+    "@syncingBookmarks": {
+        "description": "Label for the syncing bookmarks phase"
+    },
+    "syncingAnnotations": "Synkroniserar anteckningar",
+    "@syncingAnnotations": {
+        "description": "Label for the syncing annotations phase"
+    },
+    "syncingCollections": "Synkroniserar samlingar",
+    "@syncingCollections": {
+        "description": "Label for the syncing collections phase"
+    },
+    "syncingReadingLists": "Synkroniserar läslistor",
+    "@syncingReadingLists": {
+        "description": "Label for the syncing reading lists phase"
+    },
+    "syncingSmartFilters": "Synkroniserar smarta filter",
+    "@syncingSmartFilters": {
+        "description": "Label for the syncing smart filters phase"
+    },
+    "syncingSidenav": "Synkroniserar sidomenyns ordning",
+    "@syncingSidenav": {
+        "description": "Label for the sidenav syncing phase"
+    },
+    "syncingDashboard": "Synkroniserar startskärmens ordning",
+    "@syncingDashboard": {
+        "description": "Label for the dashboard syncing phase"
+    },
+    "refreshingMetadataForSeries": "Uppdaterar metadata för serien {seriesId}",
+    "@refreshingMetadataForSeries": {
+        "description": "Label for the refreshing metadata phase with the series ID",
+        "placeholders": {
+            "seriesId": {
+                "description": "The ID of the series being refreshed",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "refreshingCoversForSeries": "Uppdaterar omslag för serien {seriesId}",
+    "@refreshingCoversForSeries": {
+        "description": "Label for the refreshing covers phase with the series ID",
+        "placeholders": {
+            "seriesId": {
+                "description": "The ID of the series which covers are being refreshed",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "refreshingServerSettings": "Uppdaterar serverinställningar",
+    "@refreshingServerSettings": {
+        "description": "Message shown while refreshing server settings"
+    },
+    "refreshingServerFonts": "Uppdaterar serverns typsnitt",
+    "@refreshingServerFonts": {
+        "description": "Message shown while refreshing server fonts"
+    },
+    "ensureSeriesDetailsAndProgress": "Säkerställer information och läsframsteg för serien {seriesId}",
+    "@ensureSeriesDetailsAndProgress": {
+        "description": "Label for the sync phase ensuring details and progress are fetched for the series with given seriesId",
+        "placeholders": {
+            "seriesId": {
+                "description": "The ID of the series which details and progress are being fetched",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "series": "Serie",
+    "@series": {
+        "description": "Label for the series search section header"
+    },
+    "moreCount": "+{count} till",
+    "@moreCount": {
+        "description": "Label indicating there are more items beyond the displayed amount",
+        "placeholders": {
+            "count": {
+                "description": "The count of items beyond the displayed amount",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "wordCount": "{wordCount} ord",
+    "@wordCount": {
+        "description": "Label for the word count of a book entry",
+        "placeholders": {
+            "wordCount": {
+                "description": "The amount of words",
+                "type": "int",
+                "format": "compact",
+                "example": "42000"
+            }
+        }
+    },
+    "hoursCount": "~{hours} timmar",
+    "@hoursCount": {
+        "description": "Label for the estimated reading time in hours",
+        "placeholders": {
+            "hours": {
+                "description": "The estimated amount of hours",
+                "type": "double",
+                "format": "decimalPatternDigits",
+                "optionalParameters": {
+                    "decimalDigits": 1
+                },
+                "example": "4.2"
+            }
+        }
+    },
+    "pagesCount": "{pages} sidor",
+    "@pagesCount": {
+        "description": "Label for the page count of a an entry",
+        "placeholders": {
+            "pages": {
+                "description": "The amount of pages",
+                "type": "int",
+                "format": "compact",
+                "example": "42000"
+            }
+        }
+    },
+    "startReading": "Börja läsa",
+    "@startReading": {
+        "description": "Label for the start reading button"
+    },
+    "continueReading": "Fortsätt läsa",
+    "@continueReading": {
+        "description": "Label for the continue reading button"
+    },
+    "summary": "Sammanfattning",
+    "@summary": {
+        "description": "Label for the summary section heading"
+    },
+    "showMore": "Visa mer",
+    "@showMore": {
+        "description": "Label for the show more button"
+    },
+    "showLess": "Visa mindre",
+    "@showLess": {
+        "description": "Label for the show less button"
+    },
+    "cancelAll": "Avbryt alla",
+    "@cancelAll": {
+        "description": "Label for the cancel all downloads button"
+    },
+    "noDownloadsInQueue": "Inga hämtningar i kön",
+    "@noDownloadsInQueue": {
+        "description": "Message shown when there are no downloads in the queue"
+    },
+    "readerSettings": "Läsarinställningar",
+    "@readerSettings": {
+        "description": "Label for the reader settings bottom sheet title"
+    },
+    "readingDirection": "Läsriktning",
+    "@readingDirection": {
+        "description": "Label for the reading direction setting"
+    },
+    "leftToRight": "Vänster till höger",
+    "@leftToRight": {
+        "description": "Label for the left to right reading direction option"
+    },
+    "rightToLeft": "Höger till vänster",
+    "@rightToLeft": {
+        "description": "Label for the right to left reading direction option"
+    },
+    "readerMode": "Läsläge",
+    "@readerMode": {
+        "description": "Label for the reader mode setting"
+    },
+    "vertical": "Lodrätt",
+    "@vertical": {
+        "description": "Label for the vertical reader mode option"
+    },
+    "horizontal": "Vågrätt",
+    "@horizontal": {
+        "description": "Label for the horizontal reader mode option"
+    },
+    "twoPage": "Två sidor",
+    "@twoPage": {
+        "description": "Label for the two page reader mode option"
+    },
+    "fitDirection": "Anpassningsriktning",
+    "@fitDirection": {
+        "description": "Label for the image fit direction setting"
+    },
+    "contain": "Rym allt",
+    "@contain": {
+        "description": "Label for the contain image fit option"
+    },
+    "width": "Bredd",
+    "@width": {
+        "description": "Label for the fit width image option"
+    },
+    "height": "Höjd",
+    "@height": {
+        "description": "Label for the fit height image option"
+    },
+    "margins": "Marginaler",
+    "@margins": {
+        "description": "Label for the margins setting"
+    },
+    "horizontalMargins": "Vågräta marginaler",
+    "@horizontalMargins": {
+        "description": "Label for the left and right margins setting in the EPUB reader"
+    },
+    "verticalMargins": "Lodräta marginaler",
+    "@verticalMargins": {
+        "description": "Label for the top and bottom margins setting in the EPUB reader"
+    },
+    "verticalGap": "Lodrätt mellanrum",
+    "@verticalGap": {
+        "description": "Label for the vertical gap setting"
+    },
+    "pageGap": "Sidmellanrum",
+    "@pageGap": {
+        "description": "Label for the page gap setting"
+    },
+    "coverPage": "Omslagssida",
+    "@coverPage": {
+        "description": "Label for the cover page setting"
+    },
+    "coverPageDescription": "Behandla första sidan som omslag och visa den separat",
+    "@coverPageDescription": {
+        "description": "Description for the cover page setting"
+    },
+    "expandToEdges": "Fyll ut till kanterna",
+    "@expandToEdges": {
+        "description": "Label for the expand to edges reader setting"
+    },
+    "expandToEdgesDescription": "Sträck ut innehållet till skärmens kanter och bortse från säkra områden. På vissa enheter kan innehåll då klippas av eller visas under maskinvara, som kamerahål.",
+    "@expandToEdgesDescription": {
+        "description": "Description for the expand to edges reader setting"
+    },
+    "lockHorizontalPan": "Lås vågrät rullning",
+    "@lockHorizontalPan": {
+        "description": "Label for the lock horizontal panning setting in the vertical reader"
+    },
+    "showProgressBar": "Visa förloppsindikator",
+    "@showProgressBar": {
+        "description": "Label for the show progress bar setting"
+    },
+    "immersiveMode": "Uppslukande läge",
+    "@immersiveMode": {
+        "description": "Label for the immersive mode reader setting"
+    },
+    "setDefaults": "Ange standardvärden",
+    "@setDefaults": {
+        "description": "Label for the set defaults button"
+    },
+    "reset": "Återställ",
+    "@reset": {
+        "description": "Label for the reset button"
+    },
+    "fontSize": "Typsnittsstorlek",
+    "@fontSize": {
+        "description": "Label for the font size setting"
+    },
+    "lineHeight": "Radhöjd",
+    "@lineHeight": {
+        "description": "Label for the line height setting"
+    },
+    "wordSpacing": "Ordavstånd",
+    "@wordSpacing": {
+        "description": "Label for the word spacing setting"
+    },
+    "letterSpacing": "Bokstavsavstånd",
+    "@letterSpacing": {
+        "description": "Label for the letter spacing setting"
+    },
+    "highlightResumeParagraph": "Markera stycket där du slutade läsa",
+    "@highlightResumeParagraph": {
+        "description": "Label for the highlight resume paragraph setting"
+    },
+    "dismiss": "Stäng",
+    "@dismiss": {
+        "description": "Label for the dismiss button in chapter snackbar"
+    },
+    "go": "Gå",
+    "@go": {
+        "description": "Label for the go button in chapter snackbar"
+    },
+    "previousChapter": "Föregående: {chapterTitle}",
+    "@previousChapter": {
+        "description": "Label for the previous chapter snackbar with the chapter title",
+        "placeholders": {
+            "chapterTitle": {
+                "description": "The title of the previous chapter",
+                "type": "String",
+                "example": "Chapter 2"
+            }
+        }
+    },
+    "nextChapter": "Nästa: {chapterTitle}",
+    "@nextChapter": {
+        "description": "Label for the next chapter snackbar with the chapter title",
+        "placeholders": {
+            "chapterTitle": {
+                "description": "The title of the next chapter",
+                "type": "String",
+                "example": "Chapter 3"
+            }
+        }
+    },
+    "read": "Läst",
+    "@read": {
+        "description": "Label for the read action button on cover cards"
+    },
+    "syncingTocs": "Synkroniserar kapitlens innehållsförteckningar",
+    "@syncingTocs": {
+        "description": "Label for the syncing chapters TOCs phase"
+    },
+    "refreshingChapterToc": "Uppdaterar innehållsförteckningen för kapitel {chapterId}",
+    "@refreshingChapterToc": {
+        "description": "Label for the syncing chapter TOC phase with the chapter ID",
+        "placeholders": {
+            "chapterId": {
+                "description": "The ID of the chapter which TOC is being refreshed",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "refreshingChapterProgress": "Uppdaterar läsframsteg för kapitel {chapterId}",
+    "@refreshingChapterProgress": {
+        "description": "Label for the syncing chapter progress phase with the chapter ID",
+        "placeholders": {
+            "chapterId": {
+                "description": "The ID of the chapter which reading progress is being refreshed",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "refreshingChapterAnnotations": "Uppdaterar anteckningar för kapitel {chapterId}",
+    "@refreshingChapterAnnotations": {
+        "description": "Label for the syncing chapter annotations phase with the chapter ID",
+        "placeholders": {
+            "chapterId": {
+                "description": "The ID of the chapter which annotations are being refreshed",
+                "type": "int",
+                "example": "42"
+            }
+        }
+    },
+    "annotationNotFound": "Anteckningen hittades inte.",
+    "@annotationNotFound": {
+        "description": "Message shown when an opened annotation no longer exists"
+    },
+    "comment": "Kommentar",
+    "@comment": {
+        "description": "Hint text for an annotation comment input"
+    },
+    "highlightColor": "Markeringsfärg",
+    "@highlightColor": {
+        "description": "Label for selecting an annotation highlight color"
+    },
+    "spoiler": "Spoiler",
+    "@spoiler": {
+        "description": "Badge and toggle label for annotations marked as spoilers"
+    },
+    "annotationPageLocation": "Sida {page}",
+    "@annotationPageLocation": {
+        "description": "Attribution showing the page number of an annotation when no chapter title is available",
+        "placeholders": {
+            "page": {
+                "description": "The 1-based page number of the annotation",
+                "type": "int",
+                "example": "17"
+            }
+        }
+    },
+    "annotationPageChapterLocation": "Sida {page}, kapitel ”{chapter}”",
+    "@annotationPageChapterLocation": {
+        "description": "Attribution showing the page number and chapter title of an annotation",
+        "placeholders": {
+            "page": {
+                "description": "The 1-based page number of the annotation",
+                "type": "int",
+                "example": "17"
+            },
+            "chapter": {
+                "description": "The title of the chapter containing the annotation",
+                "type": "String",
+                "example": "Chapter 1"
+            }
+        }
+    },
+    "edit": "Redigera",
+    "@edit": {
+        "description": "Label for the button that edits an annotation"
+    },
+    "delete": "Ta bort",
+    "@delete": {
+        "description": "Label for the button that deletes an annotation"
+    },
+    "deleteAnnotationDialogTitle": "Ta bort anteckningen?",
+    "@deleteAnnotationDialogTitle": {
+        "description": "Title for the annotation deletion confirmation dialog"
+    },
+    "deleteAnnotationDialogContent": "Anteckningen tas bort lokalt och från servern när det är möjligt. Detta kan inte ångras.",
+    "@deleteAnnotationDialogContent": {
+        "description": "Warning shown before deleting an annotation"
+    },
+    "annotationSaveFailed": "Kunde inte spara anteckningen.",
+    "@annotationSaveFailed": {
+        "description": "Error shown when an annotation edit cannot be saved"
+    },
+    "annotationImageInsertFailed": "Kunde inte infoga bilden.",
+    "@annotationImageInsertFailed": {
+        "description": "Error shown when an image cannot be added to an annotation"
+    },
+    "annotationImageLoadFailed": "Bilden kunde inte läsas in.",
+    "@annotationImageLoadFailed": {
+        "description": "Accessibility label shown when an annotation image cannot be loaded"
+    },
+    "annotationDeleteFailed": "Kunde inte ta bort anteckningen.",
+    "@annotationDeleteFailed": {
+        "description": "Error shown when an annotation cannot be deleted"
+    },
+    "annotate": "Gör en anteckning",
+    "@annotate": {
+        "description": "Label for the text selection menu entry that creates an annotation from the selected text"
+    },
+    "annotationSelectionUnsupported": "Det går inte att göra en anteckning om markeringen.",
+    "@annotationSelectionUnsupported": {
+        "description": "Error shown when the selected text cannot be turned into an annotation"
+    },
+    "invalidCredentials": "Ogiltiga inloggningsuppgifter",
+    "@invalidCredentials": {
+        "description": "User display error displayed when credentials are invalid"
+    },
+    "invalidCredentialsDescription": "Servern avvisade API-nyckeln. Kontrollera din API-nyckel i Inställningar.",
+    "@invalidCredentialsDescription": {
+        "description": "Instructions shown when the server rejected the API key"
+    },
+    "invalidCertificate": "Ogiltigt certifikat",
+    "@invalidCertificate": {
+        "description": "User display error shown when the server certificate cannot be validated"
+    },
+    "invalidCertificateDescription": "Serverns HTTPS-certifikat kunde inte verifieras. Kontrollera certifikatet eller aktivera ”Ignorera certifikatvalidering” i Inställningar (endast om du litar på servern).",
+    "@invalidCertificateDescription": {
+        "description": "Instructions shown when the server certificate cannot be validated"
+    },
+    "unsupportedKavitaVersion": "Den här versionen av Kover använder API-definitionen för Kavita {supported}. Vissa funktioner kanske inte fungerar som väntat.",
+    "@unsupportedKavitaVersion": {
+        "description": "Warning shown when the connected Kavita server version is not supported by this version of Kover",
+        "placeholders": {
+            "supported": {
+                "description": "The Kavita version this version of Kover supports",
+                "type": "String",
+                "example": "0.9.1.0"
+            }
+        }
+    },
+    "ignoreCertificateValidation": "Ignorera certifikatvalidering",
+    "@ignoreCertificateValidation": {
+        "description": "Setting that allows a trusted server with an invalid HTTPS certificate"
+    },
+    "ignoreCertificateValidationDescription": "Tillåt anslutningar även när serverns HTTPS-certifikat inte kan verifieras. Använd bara detta för servrar du litar på.",
+    "@ignoreCertificateValidationDescription": {
+        "description": "Security warning for ignoring HTTPS certificate validation"
+    },
+    "orientation": "Orientering",
+    "@orientation": {
+        "description": "Label for the orientation setting"
+    },
+    "portrait": "Stående",
+    "@portrait": {
+        "description": "Label for the portrait orientation option"
+    },
+    "landscape": "Liggande",
+    "@landscape": {
+        "description": "Label for the landscape orientation option"
+    },
+    "manageHeaders": "Hantera huvuden",
+    "@manageHeaders": {
+        "description": "Label for the manage headers settings entry"
+    },
+    "headerName": "Huvudnamn",
+    "@headerName": {
+        "description": "Label for the header name input field"
+    },
+    "headerValue": "Huvudvärde",
+    "@headerValue": {
+        "description": "Label for the header value input field"
+    },
+    "addHeader": "Lägg till huvud",
+    "@addHeader": {
+        "description": "Label for the add header button"
+    },
+    "savedHeaders": "Sparade huvuden",
+    "@savedHeaders": {
+        "description": "Label for the saved headers section"
+    },
+    "clearAll": "Rensa alla",
+    "@clearAll": {
+        "description": "Label for the clear all button"
+    },
+    "reorderNavigationBar": "Ändra navigeringsfältets ordning",
+    "@reorderNavigationBar": {
+        "description": "Label for the reorder navigation bar settings entry"
+    },
+    "availableDestinations": "Tillgängliga mål",
+    "@availableDestinations": {
+        "description": "Label for the available destinations section"
+    },
+    "navigationGestures": "Navigeringsgester",
+    "@navigationGestures": {
+        "description": "Label for the enable navigation gestures reader option"
+    },
+    "keybinds": "Läsarens tangentbindningar",
+    "keybindNextPage": "Nästa sida",
+    "@keybindNextPage": {
+        "description": "Label for the next page keyboard binding setting"
+    },
+    "keybindPreviousPage": "Föregående sida",
+    "@keybindPreviousPage": {
+        "description": "Label for the previous page keyboard binding setting"
+    },
+    "keybindPressAKey": "Tryck på valfri tangent …",
+    "@keybindPressAKey": {
+        "description": "Placeholder shown while waiting for a key press in the keybind capture dialog"
+    },
+    "keybindAlreadyAssigned": "Den här kombinationen är redan tilldelad",
+    "@keybindAlreadyAssigned": {
+        "description": "Error shown when a captured keybind is already used by another action"
+    },
+    "keybindVolumeUp": "Volym upp",
+    "@keybindVolumeUp": {
+        "description": "Label for the volume up key when shown as a keybinding"
+    },
+    "keybindVolumeDown": "Volym ned",
+    "@keybindVolumeDown": {
+        "description": "Label for the volume down key when shown as a keybinding"
+    },
+    "appearance": "Utseende",
+    "@appearance": {
+        "description": "Label for the appearance settings section"
+    },
+    "reduceAnimations": "Minska animationer",
+    "@reduceAnimations": {
+        "description": "Label for the reduce animation setting"
+    },
+    "reduceAnimationsDescription": "Inaktiverar de flesta animationer och sidövergångar i läsaren. Svepgester i vågräta läslägen är inte tillgängliga när detta är aktiverat.",
+    "@reduceAnimationsDescription": {
+        "description": "Description for the reduce animation setting"
+    },
+    "paragraphSpacing": "Styckeavstånd",
+    "@paragraphSpacing": {
+        "description": "Label for the paragraph spacing setting"
+    },
+    "logs": "Loggar",
+    "@logs": {
+        "description": "Label for the logs settings section"
+    },
+    "copiedToClipboard": "Kopierat till urklipp",
+    "@copiedToClipboard": {
+        "description": "Message shown when a value is copied to the clipboard"
+    },
+    "removeFromOnDeck": "Ta bort från På tur",
+    "@removeFromOnDeck": {
+        "description": "Label for the remove from on deck context menu item"
+    },
+    "syncingOnDeck": "Synkroniserar På tur",
+    "@syncingOnDeck": {
+        "description": "Label for the syncing on deck phase"
+    },
+    "ongoing": "Pågående",
+    "@ongoing": {
+        "description": "Label for the 'ongoing' publication status"
+    },
+    "completed": "Slutförd",
+    "@completed": {
+        "description": "Label for the 'completed' publication status"
+    },
+    "hiatus": "På paus",
+    "@hiatus": {
+        "description": "Label for the 'hiatus' publication status"
+    },
+    "cancelled": "Inställd",
+    "@cancelled": {
+        "description": "Label for the 'cancelled' publication status"
+    },
+    "ended": "Avslutad",
+    "@ended": {
+        "description": "Label for the 'ended' publication status"
+    },
+    "unknown": "Okänd",
+    "@unknown": {
+        "description": "Label for the 'unknown' publication status"
+    },
+    "tags": "Taggar",
+    "@tags": {
+        "description": "Label for the tags section in the series details page"
+    },
+    "textAlignment": "Textjustering",
+    "@textAlignment": {
+        "description": "Label for the text alignment setting"
+    },
+    "left": "Vänster",
+    "@left": {
+        "description": "Label for the left text alignment option"
+    },
+    "center": "Centrerad",
+    "@center": {
+        "description": "Label for the center text alignment option"
+    },
+    "right": "Höger",
+    "@right": {
+        "description": "Label for the right text alignment option"
+    },
+    "justify": "Marginaljustera",
+    "@justify": {
+        "description": "Label for the justify text alignment option"
+    },
+    "removeParagraphIndentation": "Ta bort styckeindrag",
+    "removeParagraphIndentationDescription": "Om detta är aktiverat tas styckeindragen bort från texten. Annars behålls originalets indrag i EPUB-filen.",
+    "@removeParagraphIndentationDescription": {
+        "description": "Description for the remove paragraphs indent setting"
+    },
+    "font": "Typsnitt",
+    "@font": {
+        "description": "Label for the font override setting"
+    },
+    "fontDescription": "Ersätt typsnittet i EPUB-filen med ett eget. Tillgängliga typsnitt synkroniseras från servern. Bara användartypsnitt stöds, eftersom klienterna inte kan hämta de inbyggda typsnitten.",
+    "@fontDescription": {
+        "description": "Description for the font override setting"
+    },
+    "defaultLabel": "Standard",
+    "@defaultLabel": {
+        "description": "Label for a default option in a setting"
+    },
+    "defaultZoom": "Standardzoom",
+    "@defaultZoom": {
+        "description": "Label for the PDF reader setting that sets the zoom applied on each page turn, relative to fitting the page"
+    },
+    "startupLoadingMessage": "Förbereder allt, vänta …",
+    "@startupLoadingMessage": {
+        "description": "Message shown when the app is starting up and loading data"
+    },
+    "directionality": "Textriktning",
+    "@directionality": {
+        "description": "Label for the layout directionality setting, which determines the global ltr/rtl layout of the app"
+    },
+    "directionalityDescription": "Åsidosätt språkets vanliga layoutriktning för hela appen.",
+    "@directionalityDescription": {
+        "description": "Description for the layout directionality setting"
+    },
+    "localeDefault": "Språkets standardriktning",
+    "bookmarks": "Bokmärken",
+    "@bookmarks": {
+        "description": "Title for the bookmarks page and navigation entry"
+    },
+    "noBookmarks": "Inga bokmärken ännu",
+    "@noBookmarks": {
+        "description": "Empty state for the bookmarks page"
+    },
+    "addBookmark": "Lägg till bokmärke",
+    "@addBookmark": {
+        "description": "Tooltip for adding a bookmark"
+    },
+    "removeBookmark": "Ta bort bokmärke",
+    "@removeBookmark": {
+        "description": "Tooltip for removing a bookmark"
+    },
+    "autoDownloadOnOpen": "Automatisk hämtning",
+    "@autoDownloadOnOpen": {
+        "description": "Label for the auto download on reader open setting"
+    },
+    "autoDownloadOnOpenDescription": "Börja hämta när ett kapitel öppnas i läsaren.",
+    "@autoDownloadOnOpenDescription": {
+        "description": "Description for the auto download on reader open setting"
+    },
+    "autoDownloadOff": "Av",
+    "@autoDownloadOff": {
+        "description": "Auto download disabled option"
+    },
+    "autoDownloadChapter": "Aktuellt kapitel",
+    "@autoDownloadChapter": {
+        "description": "Auto download the current chapter option"
+    },
+    "autoDownloadSeries": "Hela serien",
+    "@autoDownloadSeries": {
+        "description": "Auto download the full series option"
+    },
+    "autoDownloadSeriesUnreadOnly": "Endast olästa",
+    "@autoDownloadSeriesUnreadOnly": {
+        "description": "Auto download only unread chapters of the series option"
+    },
+    "removeDownloadedOnRead": "Ta bort när läst",
+    "@removeDownloadedOnRead": {
+        "description": "Label for removing downloads when a chapter is marked read"
+    },
+    "removeDownloadedOnReadDescription": "Ta bort hämtade kapitel när de markeras som lästa.",
+    "@removeDownloadedOnReadDescription": {
+        "description": "Description for removing downloads when a chapter is marked read"
+    },
+    "downloadsClearedDialogTitle": "Hämtningarna har rensats",
+    "@downloadsClearedDialogTitle": {
+        "description": "Title for the one-time dialog shown when an update clears downloaded chapters"
+    },
+    "downloadsClearedDescription": "Offlinekapitel lagras nu separat för att hantera stora filer mer tillförlitligt.",
+    "@downloadsClearedDescription": {
+        "description": "Explanation shown in the downloads cleared dialog"
+    },
+    "downloadsClearedNote": "Sparade kapitel rensades för den här uppdateringen och kan hämtas igen. Dina läsframsteg påverkas inte.",
+    "@downloadsClearedNote": {
+        "description": "Follow-up note shown in the downloads cleared dialog"
+    },
+    "gotIt": "Jag förstår",
+    "@gotIt": {
+        "description": "Label for the confirmation button in informational dialogs"
+    }
+}
