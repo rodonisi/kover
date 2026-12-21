@@ -18,12 +18,31 @@ void main() {
     expect(scrubLooseUrls('x-api-key: sec'), 'x-api-key: [scrubbed]');
   });
 
+  test('scrubs userinfo parens, scoped ipv6, and uri errors', () {
+    expect(scrubLooseUrls('https://user:p(a)ss@kavita.lan/api'), '[scrubbed]');
+    expect(scrubLooseUrls('https://[fe80::1%25en0]:5000/api'), '[scrubbed]');
+    expect(
+      scrubLooseUrls('No host specified in URI kavita.lan:5000'),
+      'No host specified in URI [scrubbed]',
+    );
+    expect(
+      scrubLooseUrls("Unsupported scheme 'ftp' in URI ftp://[::1]:5000/api"),
+      "Unsupported scheme 'ftp' in URI [scrubbed]",
+    );
+    expect(scrubLooseUrls('err, uri=kavita.lan/api'), 'err, uri=[scrubbed]');
+    expect(
+      scrubLooseUrls('err, uri = 192.168.1.50/a'),
+      'err, uri = [scrubbed]',
+    );
+  });
+
   test('preserves filenames, versions, and stack frames', () {
     expect(scrubLooseUrls('chapter.cbz'), 'chapter.cbz');
     expect(scrubLooseUrls('v0.19.0'), 'v0.19.0');
     expect(scrubLooseUrls('0.9.1.4'), '0.9.1.4');
     expect(scrubLooseUrls('OEBPS/Images/cover.png'), 'OEBPS/Images/cover.png');
     expect(scrubLooseUrls('package:kover/a.dart:8'), 'package:kover/a.dart:8');
+    expect(scrubLooseUrls('error in uri parser'), 'error in uri parser');
   });
 
   test('scrubs event exceptions, request headers, and cookies', () async {
