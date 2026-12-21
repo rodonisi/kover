@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/chapters_dao.dart';
@@ -12,6 +13,7 @@ import 'package:kover/models/enums/format.dart';
 import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/person_role.dart';
 import 'package:kover/models/enums/publication_status.dart';
+import 'package:kover/utils/constants/data_constants.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 
 void main() {
@@ -39,11 +41,13 @@ void main() {
             name: 'lib$id',
             type: LibraryType.manga,
           ),
+          mode: InsertMode.insertOrIgnore,
         );
   }
 
   Future<void> insertSeries(
     int id, {
+    String? name,
     DateTime? lastSynced,
     DateTime? lastChapterAdded,
     DateTime? remoteLastRead,
@@ -55,7 +59,8 @@ void main() {
           SeriesCompanion(
             id: Value(id),
             libraryId: const Value(1),
-            name: Value('name$id'),
+            name: Value(name ?? 'name$id'),
+            sortName: name == null ? const Value.absent() : Value(name),
             format: const Value(Format.epub),
             created: Value(DateTime.now()),
             pages: Value(pages),
@@ -173,6 +178,7 @@ void main() {
     required int seriesId,
     required int pagesRead,
     int volumeId = 0,
+    DateTime? lastModified,
   }) async {
     await insertParents(seriesId: seriesId, volumeId: volumeId);
     await database
@@ -184,7 +190,7 @@ void main() {
             seriesId: seriesId,
             libraryId: 1,
             pagesRead: Value(pagesRead),
-            lastModified: Value(DateTime.now()),
+            lastModified: Value(lastModified ?? DateTime.now()),
           ),
         );
   }
@@ -244,6 +250,51 @@ void main() {
       chapters: chapters,
       volumes: const [],
     );
+  }
+
+  Future<void> seedOnDeckSeries(
+    int id, {
+    String? name,
+    int pages = 10,
+    int pagesRead = 2,
+    DateTime? lastRead,
+    DateTime? lastChapterAdded,
+  }) async {
+    await insertLibrary(1);
+    await insertSeries(
+      id,
+      name: name,
+      pages: pages,
+      lastChapterAdded: lastChapterAdded,
+    );
+    await insertChapter(id * 10, seriesId: id);
+    await insertReadingProgress(
+      chapterId: id * 10,
+      seriesId: id,
+      pagesRead: pagesRead,
+      lastModified: lastRead,
+    );
+  }
+
+  Future<void> insertServerSettings({
+    int progressDays = DataConstants.onDeckProgressDays,
+    int updateDays = DataConstants.onDeckUpdateDays,
+  }) async {
+    await database
+        .into(database.serverSettings)
+        .insertOnConflictUpdate(
+          ServerSettingsCompanion.insert(
+            key: DataConstants.serverSettingsKey,
+            onDeckProgressDays: progressDays,
+            onDeckUpdateDays: updateDays,
+          ),
+        );
+  }
+
+  Future<void> insertOnDeckRemoval(int seriesId) async {
+    await database
+        .into(database.onDeckRemoval)
+        .insert(OnDeckRemovalCompanion.insert(seriesId: Value(seriesId)));
   }
 
   group('SeriesDao', () {
@@ -731,6 +782,441 @@ void main() {
             reason: table.actualTableName,
           );
         }
+      });
+    });
+
+    group('on deck query', () {
+      test(
+        'watchOnDeck emits empty after clearDb without resubscribing',
+        () async {
+          await seedOnDeckSeries(1);
+
+          final emissions = <List<int>>[];
+          final subscription = database.seriesDao.watchOnDeck().listen(
+            (rows) => emissions.add(rows.map((s) => s.id).toList()),
+          );
+          addTearDown(subscription.cancel);
+
+          await pumpEventQueue();
+          expect(
+            emissions,
+            equals([
+              [1],
+            ]),
+          );
+
+          await database.clearDb();
+          await pumpEventQueue();
+
+          expect(emissions.last, isEmpty);
+        },
+      );
+
+      group('cutoff evaluation', () {
+        late DateTime now;
+        late SeriesDao dao;
+
+        setUp(() {
+          now = DateTime(2026, 1, 10, 12);
+          dao = SeriesDao(database, clock: () => now);
+        });
+
+        test('includes entries at and after the cutoffs', () async {
+          final progressCutoff = now.subtract(
+            const Duration(days: DataConstants.onDeckProgressDays),
+          );
+          final updateCutoff = now.subtract(
+            const Duration(days: DataConstants.onDeckUpdateDays),
+          );
+          final old = DateTime(2024);
+
+          await seedOnDeckSeries(
+            1,
+            lastRead: progressCutoff.subtract(const Duration(seconds: 1)),
+            lastChapterAdded: old,
+          );
+          await seedOnDeckSeries(
+            2,
+            lastRead: progressCutoff,
+            lastChapterAdded: old,
+          );
+          await seedOnDeckSeries(
+            3,
+            lastRead: progressCutoff.add(const Duration(seconds: 1)),
+            lastChapterAdded: old,
+          );
+          await seedOnDeckSeries(
+            4,
+            lastRead: old,
+            lastChapterAdded: updateCutoff.subtract(
+              const Duration(seconds: 1),
+            ),
+          );
+          await seedOnDeckSeries(
+            5,
+            lastRead: old,
+            lastChapterAdded: updateCutoff,
+          );
+          await seedOnDeckSeries(
+            6,
+            lastRead: old,
+            lastChapterAdded: updateCutoff.add(const Duration(seconds: 1)),
+          );
+
+          final expected = {2, 3, 5, 6};
+
+          final fetched = await dao.getOnDeck();
+          expect(fetched.map((s) => s.id).toSet(), equals(expected));
+
+          final watched = await dao.watchOnDeck().first;
+          expect(watched.map((s) => s.id).toSet(), equals(expected));
+        });
+
+        test(
+          'advancing clock expires entries on write or stream reopen',
+          () async {
+            await insertServerSettings(progressDays: 1, updateDays: 1);
+            await seedOnDeckSeries(
+              1,
+              lastRead: now.subtract(const Duration(hours: 1)),
+              lastChapterAdded: DateTime(2024),
+            );
+
+            expect((await dao.getOnDeck()).map((s) => s.id), equals([1]));
+
+            final emissions = <List<int>>[];
+            final subscription = dao.watchOnDeck().listen(
+              (rows) => emissions.add(rows.map((s) => s.id).toList()),
+            );
+            addTearDown(subscription.cancel);
+            await pumpEventQueue();
+            expect(emissions.last, equals([1]));
+
+            now = now.add(const Duration(days: 2));
+
+            expect(await dao.getOnDeck(), isEmpty);
+
+            await (database.update(database.series)
+                  ..where((tbl) => tbl.id.equals(1)))
+                .write(const SeriesCompanion(name: Value('renamed')));
+            await pumpEventQueue();
+            expect(emissions.last, isEmpty);
+
+            expect(await dao.watchOnDeck().first, isEmpty);
+          },
+        );
+
+        test(
+          'settings changes re-filter watched results and delete uses defaults',
+          () async {
+            await seedOnDeckSeries(
+              1,
+              lastRead: now.subtract(const Duration(days: 10)),
+              lastChapterAdded: DateTime(2024),
+            );
+
+            final emissions = <List<int>>[];
+            final subscription = dao.watchOnDeck().listen(
+              (rows) => emissions.add(rows.map((s) => s.id).toList()),
+            );
+            addTearDown(subscription.cancel);
+
+            await pumpEventQueue();
+            expect(emissions.last, equals([1]));
+
+            await insertServerSettings(progressDays: 5, updateDays: 7);
+            await pumpEventQueue();
+            expect(emissions.last, isEmpty);
+
+            await insertServerSettings(progressDays: 20, updateDays: 7);
+            await pumpEventQueue();
+            expect(emissions.last, equals([1]));
+
+            await insertServerSettings(progressDays: 5, updateDays: 7);
+            await pumpEventQueue();
+            expect(emissions.last, isEmpty);
+
+            await (database.delete(database.serverSettings)..where(
+                  (tbl) => tbl.key.equals(DataConstants.serverSettingsKey),
+                ))
+                .go();
+            await pumpEventQueue();
+            expect(emissions.last, equals([1]));
+          },
+        );
+
+        test('update days setting re-filters watched results', () async {
+          await seedOnDeckSeries(
+            1,
+            lastRead: DateTime(2024),
+            lastChapterAdded: now.subtract(const Duration(days: 10)),
+          );
+
+          final emissions = <List<int>>[];
+          final subscription = dao.watchOnDeck().listen(
+            (rows) => emissions.add(rows.map((s) => s.id).toList()),
+          );
+          addTearDown(subscription.cancel);
+
+          await pumpEventQueue();
+          expect(emissions.last, isEmpty);
+
+          await insertServerSettings(progressDays: 30, updateDays: 15);
+          await pumpEventQueue();
+          expect(emissions.last, equals([1]));
+
+          await (database.delete(database.serverSettings)..where(
+                (tbl) => tbl.key.equals(DataConstants.serverSettingsKey),
+              ))
+              .go();
+          await pumpEventQueue();
+          expect(emissions.last, isEmpty);
+        });
+      });
+
+      test(
+        'reacts to watched table writes and ignores unrelated writes',
+        () async {
+          await seedOnDeckSeries(1);
+
+          final emissions = <List<int>>[];
+          final subscription = database.seriesDao.watchOnDeck().listen(
+            (rows) => emissions.add(rows.map((s) => s.id).toList()),
+          );
+          addTearDown(subscription.cancel);
+
+          await pumpEventQueue();
+          expect(
+            emissions,
+            equals([
+              [1],
+            ]),
+          );
+
+          Future<void> expectEmission(
+            Future<void> Function() write,
+            List<int> expected,
+          ) async {
+            final before = emissions.length;
+            await write();
+            await pumpEventQueue();
+            expect(emissions.length, greaterThan(before));
+            expect(emissions.last, equals(expected));
+          }
+
+          await expectEmission(() => insertSeries(2), [1]);
+
+          await expectEmission(
+            () =>
+                (database.update(database.series)
+                      ..where((tbl) => tbl.id.equals(1)))
+                    .write(const SeriesCompanion(name: Value('renamed'))),
+            [1],
+          );
+
+          await expectEmission(
+            () => (database.delete(
+              database.series,
+            )..where((tbl) => tbl.id.equals(2))).go(),
+            [1],
+          );
+
+          await expectEmission(
+            () =>
+                (database.update(database.readingProgress)
+                      ..where((tbl) => tbl.chapterId.equals(10)))
+                    .write(const ReadingProgressCompanion(pagesRead: Value(3))),
+            [1],
+          );
+
+          await expectEmission(
+            () => (database.delete(
+              database.readingProgress,
+            )..where((tbl) => tbl.chapterId.equals(10))).go(),
+            [],
+          );
+
+          await expectEmission(
+            () => insertReadingProgress(
+              chapterId: 10,
+              seriesId: 1,
+              pagesRead: 2,
+            ),
+            [1],
+          );
+
+          await expectEmission(
+            () =>
+                (database.update(
+                  database.libraries,
+                )..where((tbl) => tbl.id.equals(1))).write(
+                  const LibrariesCompanion(includeInDashboard: Value(false)),
+                ),
+            [],
+          );
+
+          await expectEmission(
+            () =>
+                (database.update(
+                  database.libraries,
+                )..where((tbl) => tbl.id.equals(1))).write(
+                  const LibrariesCompanion(includeInDashboard: Value(true)),
+                ),
+            [1],
+          );
+
+          await expectEmission(() => insertOnDeckRemoval(1), []);
+
+          await expectEmission(
+            () => (database.delete(
+              database.onDeckRemoval,
+            )..where((tbl) => tbl.seriesId.equals(1))).go(),
+            [1],
+          );
+
+          await expectEmission(
+            () => insertServerSettings(progressDays: 30, updateDays: 7),
+            [1],
+          );
+
+          await expectEmission(
+            () => insertServerSettings(progressDays: 1, updateDays: 1),
+            [1],
+          );
+
+          await expectEmission(
+            () =>
+                (database.delete(database.serverSettings)..where(
+                      (tbl) => tbl.key.equals(DataConstants.serverSettingsKey),
+                    ))
+                    .go(),
+            [1],
+          );
+
+          final before = emissions.length;
+          await database
+              .into(database.riverpodStorage)
+              .insert(
+                RiverpodStorageCompanion.insert(key: 'k', data: 'v'),
+              );
+          await pumpEventQueue();
+          expect(emissions.length, equals(before));
+        },
+      );
+
+      test(
+        'watchOnDeck and getOnDeck match eligibility, search, sort and dedup',
+        () async {
+          final now = DateTime(2026, 1, 10, 12);
+          final dao = SeriesDao(database, clock: () => now);
+
+          await seedOnDeckSeries(
+            1,
+            name: 'Alpha',
+            pages: 10,
+            pagesRead: 2,
+            lastRead: now.subtract(const Duration(days: 1)),
+            lastChapterAdded: now.subtract(const Duration(days: 1)),
+          );
+          await insertChapter(11, seriesId: 1);
+          await insertReadingProgress(
+            chapterId: 11,
+            seriesId: 1,
+            pagesRead: 2,
+            lastModified: now.subtract(const Duration(days: 2)),
+          );
+
+          await seedOnDeckSeries(
+            2,
+            name: 'Beta',
+            lastRead: now.subtract(const Duration(days: 40)),
+            lastChapterAdded: DateTime(2024),
+          );
+
+          await seedOnDeckSeries(
+            3,
+            name: 'Gamma',
+            lastRead: DateTime(2024),
+            lastChapterAdded: now.subtract(const Duration(days: 2)),
+          );
+
+          await seedOnDeckSeries(
+            4,
+            name: 'Delta',
+            lastRead: now.subtract(const Duration(hours: 1)),
+            lastChapterAdded: now.subtract(const Duration(hours: 1)),
+          );
+          await insertOnDeckRemoval(4);
+
+          await seedOnDeckSeries(
+            5,
+            name: 'Epsilon',
+            pages: 10,
+            pagesRead: 10,
+            lastRead: now.subtract(const Duration(hours: 1)),
+          );
+
+          await seedOnDeckSeries(
+            6,
+            name: 'Zeta',
+            lastRead: now.subtract(const Duration(hours: 5)),
+            lastChapterAdded: now.subtract(const Duration(days: 3)),
+          );
+          await insertDownloadedPage(60);
+
+          final fetched = await dao.getOnDeck();
+          final watched = await dao.watchOnDeck().first;
+
+          expect(fetched.map((s) => s.id).toList(), equals([6, 1, 3]));
+          expect(
+            watched.map((s) => s.id).toList(),
+            equals(fetched.map((s) => s.id).toList()),
+          );
+          expect(
+            watched.where((s) => s.id == 1),
+            hasLength(1),
+          );
+
+          final downloaded = await dao.watchOnDeck(downloadedOnly: true).first;
+          expect(downloaded.map((s) => s.id).toList(), equals([6]));
+
+          final search = await dao.watchOnDeck(query: 'Alpha').first;
+          expect(search.map((s) => s.id).toList(), equals([1]));
+
+          final sorted = await dao
+              .watchOnDeck(orderBy: .name, direction: .ascending)
+              .first;
+          expect(sorted.map((s) => s.id).toList(), equals([1, 3, 6]));
+
+          final descending = await dao
+              .watchOnDeck(orderBy: .name, direction: .descending)
+              .first;
+          expect(descending.map((s) => s.id).toList(), equals([6, 3, 1]));
+
+          await insertServerSettings(progressDays: 2, updateDays: 1);
+          final filtered = await dao.getOnDeck();
+          final filteredWatched = await dao.watchOnDeck().first;
+          expect(filtered.map((s) => s.id).toList(), equals([6, 1]));
+          expect(
+            filteredWatched.map((s) => s.id).toList(),
+            equals(filtered.map((s) => s.id).toList()),
+          );
+        },
+      );
+
+      test('schedules no timers', () async {
+        await insertLibrary(1);
+        await seedOnDeckSeries(1);
+
+        fakeAsync((async) {
+          final subscription = database.seriesDao.watchOnDeck().listen((_) {});
+          async.flushMicrotasks();
+
+          expect(async.pendingTimers, isEmpty);
+
+          subscription.cancel();
+          async.flushMicrotasks();
+        });
       });
     });
   });

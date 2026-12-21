@@ -45,10 +45,18 @@ part 'series_dao.g.dart';
   ],
 )
 class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
-  SeriesDao(super.attachedDatabase);
+  SeriesDao(super.attachedDatabase, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
+
+  final DateTime Function() _clock;
 
   Expression<bool> get _hasUnreadProgress =>
       hasUnreadProgress(readingProgress.pagesRead.sum(), series.pages);
+
+  Expression<int> get _onDeckPagesRead => readingProgress.pagesRead.sum();
+
+  Expression<DateTime> get _onDeckLastRead =>
+      readingProgress.lastModified.max();
 
   /// Whether series has at least one page stored locally.
   Expression<bool> get _hasDownloads => series.id.isInQuery(
@@ -411,18 +419,7 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
   ///   - A chapter was added within [ServerSettings.onDeckUpdateDays] days
   ///
   /// Ordered by most recent reading activity, then most recently updated.
-  JoinedSelectStatement _buildOnDeckQuery({
-    required int progressDays,
-    required int updateDays,
-  }) {
-    final totalPagesRead = readingProgress.pagesRead.sum();
-    final latestReadDate = readingProgress.lastModified.max();
-
-    final cutoffProgress = DateTime.now().subtract(
-      Duration(days: progressDays),
-    );
-    final cutoffLastAdded = DateTime.now().subtract(Duration(days: updateDays));
-
+  JoinedSelectStatement _buildOnDeckQuery() {
     return select(series).join([
         innerJoin(
           readingProgress,
@@ -436,26 +433,63 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
           onDeckRemoval,
           onDeckRemoval.seriesId.equalsExp(series.id),
         ),
+        leftOuterJoin(
+          serverSettings,
+          serverSettings.key.equals(DataConstants.serverSettingsKey),
+        ),
       ])
       ..where(
         libraries.includeInDashboard.equals(true) &
             onDeckRemoval.seriesId.isNull(),
       )
-      ..addColumns([totalPagesRead, latestReadDate])
+      ..addColumns([_onDeckPagesRead, _onDeckLastRead])
       ..groupBy(
         [series.id],
         having:
-            totalPagesRead.isBiggerThanValue(0) &
-            totalPagesRead.isSmallerThan(series.pages) &
-            (latestReadDate.isBiggerOrEqualValue(cutoffProgress) |
-                series.lastChapterAdded.isBiggerOrEqualValue(
-                  cutoffLastAdded,
-                )),
+            _onDeckPagesRead.isBiggerThanValue(0) &
+            _onDeckPagesRead.isSmallerThan(series.pages),
       )
       ..orderBy([
-        OrderingTerm.desc(latestReadDate),
+        OrderingTerm.desc(_onDeckLastRead),
         OrderingTerm.desc(series.lastChapterAdded),
       ]);
+  }
+
+  List<SeriesData> _mapOnDeckRows(List<TypedResult> rows) {
+    final now = _clock();
+
+    return [
+      for (final row in rows)
+        if (_isOnDeckRow(row, now)) row.readTable(series),
+    ];
+  }
+
+  bool _isOnDeckRow(TypedResult row, DateTime now) {
+    final pagesRead = row.read(_onDeckPagesRead);
+    if (pagesRead == null || pagesRead <= 0) return false;
+
+    final seriesData = row.readTable(series);
+    if (pagesRead >= seriesData.pages) return false;
+
+    final settings = row.readTableOrNull(serverSettings);
+    final progressDays =
+        settings?.onDeckProgressDays ?? DataConstants.onDeckProgressDays;
+    final updateDays =
+        settings?.onDeckUpdateDays ?? DataConstants.onDeckUpdateDays;
+
+    final latestRead = row.read(_onDeckLastRead);
+    final progressActive =
+        latestRead != null &&
+        !latestRead.isBefore(now.subtract(Duration(days: progressDays)));
+
+    final lastChapterAdded = seriesData.lastChapterAdded;
+    final updateActive =
+        lastChapterAdded != null &&
+        !lastChapterAdded.isBefore(
+          now.subtract(Duration(days: updateDays)),
+        );
+
+    return progressActive || updateActive;
   }
 
   /// Watch series on deck.
@@ -465,63 +499,27 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
     SortDirection direction = .descending,
     bool downloadedOnly = false,
   }) {
-    return managers.serverSettings
-        .filter((f) => f.key.equals(DataConstants.serverSettingsKey))
-        .watchSingleOrNull()
-        .distinct()
-        .switchMap((setting) {
-          final progressDays =
-              setting?.onDeckProgressDays ?? DataConstants.onDeckProgressDays;
-          final updateDays =
-              setting?.onDeckUpdateDays ?? DataConstants.onDeckUpdateDays;
+    final q = _buildOnDeckQuery();
 
-          final q = _buildOnDeckQuery(
-            progressDays: progressDays,
-            updateDays: updateDays,
-          );
+    if (query.isNotEmpty) {
+      q.where(matchesSeriesQuery(query));
+    }
 
-          if (query.isNotEmpty) {
-            q.where(matchesSeriesQuery(query));
-          }
+    if (downloadedOnly) {
+      q.where(_hasDownloads);
+    }
 
-          if (downloadedOnly) {
-            q.where(_hasDownloads);
-          }
+    q.orderBy([
+      _orderingTerm(orderBy, direction.toOrderingMode()),
+    ]);
 
-          q.orderBy([
-            _orderingTerm(orderBy, direction.toOrderingMode()),
-          ]);
-
-          return q.watch().map(
-            (rows) => rows.map((row) => row.readTable(series)).toList(),
-          );
-        });
-  }
-
-  Future<JoinedSelectStatement> _getOnDeckQueryWithSettings() async {
-    final setting = await managers.serverSettings
-        .filter((f) => f.key.equals(DataConstants.serverSettingsKey))
-        .getSingleOrNull();
-
-    final progressDays =
-        setting?.onDeckProgressDays ?? DataConstants.onDeckProgressDays;
-    final updateDays =
-        setting?.onDeckUpdateDays ?? DataConstants.onDeckUpdateDays;
-
-    return _buildOnDeckQuery(
-      progressDays: progressDays,
-      updateDays: updateDays,
-    );
+    return q.watch().map(_mapOnDeckRows);
   }
 
   /// Get series on deck.
   Future<List<SeriesData>> getOnDeck() async {
-    final query = await _getOnDeckQueryWithSettings();
-    return await query
-        .map(
-          (row) => row.readTable(series),
-        )
-        .get();
+    final rows = await _buildOnDeckQuery().get();
+    return _mapOnDeckRows(rows);
   }
 
   /// Watch recently updated series
