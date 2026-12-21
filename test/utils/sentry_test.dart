@@ -20,6 +20,7 @@ void main() {
 
   test('scrubs userinfo parens, scoped ipv6, and uri errors', () {
     expect(scrubLooseUrls('https://user:p(a)ss@kavita.lan/api'), '[scrubbed]');
+    expect(scrubLooseUrls('(https://kavita.lan/a(b)?t=s)'), '([scrubbed])');
     expect(scrubLooseUrls('https://[fe80::1%25en0]:5000/api'), '[scrubbed]');
     expect(
       scrubLooseUrls('No host specified in URI kavita.lan:5000'),
