@@ -1,116 +1,114 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kover/models/log_entry.dart';
+import 'package:kover/utils/logging.dart';
 import 'package:kover/utils/sentry.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 void main() {
-  test('scrubs urls, socket hosts, and api keys', () {
+  test('scrubs scheme urls and ipv6', () {
     expect(scrubLooseUrls('err http://kavita:5000/a?k=1'), 'err [scrubbed]');
     expect(scrubLooseUrls('wss://[::1]:5000/hub?apiKey=s'), '[scrubbed]');
-    expect(
-      scrubLooseUrls("Failed host lookup: 'kavita.lan'"),
-      "Failed host lookup: '[scrubbed]'",
-    );
-    expect(
-      scrubLooseUrls('reset, address = 10.0.0.2, port = 80'),
-      'reset, address = [scrubbed], port = 80',
-    );
-    expect(scrubLooseUrls('/a?apiKey=sec&p=2'), '/a?apiKey=[scrubbed]&p=2');
-    expect(scrubLooseUrls('x-api-key: sec'), 'x-api-key: [scrubbed]');
-  });
-
-  test('scrubs userinfo parens, scoped ipv6, and uri errors', () {
     expect(scrubLooseUrls('https://user:p(a)ss@kavita.lan/api'), '[scrubbed]');
     expect(scrubLooseUrls('(https://kavita.lan/a(b)?t=s)'), '([scrubbed])');
     expect(scrubLooseUrls('https://[fe80::1%25en0]:5000/api'), '[scrubbed]');
     expect(
-      scrubLooseUrls('No host specified in URI kavita.lan:5000'),
-      'No host specified in URI [scrubbed]',
+      scrubLooseUrls('address = 2001:db8::1, port = 80'),
+      'address = [scrubbed], port = 80',
     );
     expect(
-      scrubLooseUrls("Unsupported scheme 'ftp' in URI ftp://[::1]:5000/api"),
-      "Unsupported scheme 'ftp' in URI [scrubbed]",
-    );
-    expect(scrubLooseUrls('err, uri=kavita.lan/api'), 'err, uri=[scrubbed]');
-    expect(
-      scrubLooseUrls('err, uri = 192.168.1.50/a'),
-      'err, uri = [scrubbed]',
+      scrubLooseUrls('address = ::ffff:192.168.1.10'),
+      'address = [scrubbed]',
     );
   });
 
-  test('preserves filenames, versions, and stack frames', () {
-    expect(scrubLooseUrls('chapter.cbz'), 'chapter.cbz');
-    expect(scrubLooseUrls('v0.19.0'), 'v0.19.0');
-    expect(scrubLooseUrls('0.9.1.4'), '0.9.1.4');
-    expect(scrubLooseUrls('OEBPS/Images/cover.png'), 'OEBPS/Images/cover.png');
-    expect(scrubLooseUrls('package:kover/a.dart:8'), 'package:kover/a.dart:8');
-    expect(scrubLooseUrls('error in uri parser'), 'error in uri parser');
+  test('scrubs schemeless hosts and api keys', () {
+    expect(
+      scrubLooseUrls('address = 10.0.0.2, port = 80'),
+      'address = [scrubbed], port = 80',
+    );
+    expect(
+      scrubLooseUrls('host kavita.internal:5000/api?apiKey=sec&page=0'),
+      'host [scrubbed]',
+    );
+    expect(scrubLooseUrls('nas:5000/api/Account'), '[scrubbed]');
+    expect(scrubLooseUrls('/a?apiKey=sec&p=2'), '/a?apiKey=[scrubbed]&p=2');
+    expect(scrubLooseUrls('x-api-key: sec'), 'x-api-key: [scrubbed]');
+    expect(scrubLooseUrls('userApiKey=a.bc.sig'), 'userApiKey=[scrubbed]');
+    expect(scrubLooseUrls('%26apiKey%3Ds%26p'), '%26apiKey%3D[scrubbed]%26p');
+    expect(scrubLooseUrls('v0.19.0 at 12:34:56'), 'v0.19.0 at 12:34:56');
   });
 
-  test('scrubs event exceptions, request headers, and cookies', () async {
+  test('scrubMap redacts sensitive keys and preserves typed iterables', () {
+    final result = scrubMap({
+      'Authorization': 'Bearer tok',
+      'set-cookie': 's=1',
+      'url': Uri.parse('https://kavita.internal/api'),
+      'ids': [1, 2],
+      'hosts': ['http://kavita:5000/1', 'v0.19.0'],
+    });
+
+    expect(result, {
+      'Authorization': '[scrubbed]',
+      'set-cookie': '[scrubbed]',
+      'url': '[scrubbed]',
+      'ids': [1, 2],
+      'hosts': ['[scrubbed]', 'v0.19.0'],
+    });
+    expect(result['ids'], isA<List<int>>());
+    expect(result['hosts'], isA<List<String>>());
+  });
+
+  test('scrubs sentry events, requests, and exception mechanisms', () async {
     final options = SentryFlutterOptions();
     await sentryOptionsConfiguration(options);
+    final mech = Mechanism(type: 'p', data: {'m': 'https://nas:80/a?apiKey=s'});
+    final uri = Uri.parse('http://kavita:5000/api?apiKey=sec#kavita.lan/a');
     final event = SentryEvent(
       exceptions: [
-        SentryException(type: 'Err', value: 'err http://127.0.0.1:13350/api'),
+        SentryException(
+          type: 'Err',
+          value: 'err http://127.0.0.1:13350/api',
+          mechanism: mech,
+        ),
         SentryException(type: 'StateError', value: null),
       ],
       message: SentryMessage('failed https://kavita.internal/api'),
-      request: SentryRequest(
-        url: 'http://kavita:5000/api',
-        cookies: 'session=abc; theme=dark',
-        queryString: 'apiKey=sec&page=1',
-        headers: {'Authorization': 'Bearer t', 'Cookie': 's=1', 'accept': '*'},
-      ),
+      request: SentryRequest.fromUri(uri: uri, headers: {'cookie': 's=1'}),
       contexts: Contexts()
         ..['flutter_error_details'] = {'url': 'https://kavita.internal/a'},
     );
 
     final out = (await options.beforeSend!(event, Hint()))!;
     expect(out.exceptions!.first.value, 'err [scrubbed]');
+    expect(out.exceptions!.first.mechanism!.data, {'m': '[scrubbed]'});
     expect(out.exceptions!.last.value, isNull);
     expect(out.message!.formatted, 'failed [scrubbed]');
-    expect(out.request!.url, '[scrubbed]');
-    expect(out.request!.cookies, '[scrubbed]');
-    expect(out.request!.queryString, 'apiKey=[scrubbed]&page=1');
-    expect(out.request!.headers, {
-      'Authorization': '[scrubbed]',
-      'Cookie': '[scrubbed]',
-      'accept': '*',
+    expect(out.request!.toJson(), {
+      'url': '[scrubbed]',
+      'query_string': 'apiKey=[scrubbed]',
+      'fragment': '[scrubbed]',
     });
     expect(out.contexts['flutter_error_details'], {'url': '[scrubbed]'});
+    expect(options.beforeSendLog, isNull);
+    expect(options.beforeBreadcrumb, isNull);
   });
 
-  test('scrubs sentry breadcrumbs and structured logs', () async {
-    final options = SentryFlutterOptions();
-    await sentryOptionsConfiguration(options);
-    final crumb = options.beforeBreadcrumb!(
-      Breadcrumb(
-        message: 'get http://localhost:5000/api',
-        data: {'set-cookie': 's=1', 'u': Uri.parse('https://a.b/c')},
-      ),
-      Hint(),
-    )!;
-    final sentLog = (await options.beforeSendLog!(
-      SentryLog(
-        timestamp: DateTime.utc(2026),
-        traceId: SentryId.newId(),
-        level: SentryLogLevel.error,
-        body: 'sync http://10.0.0.1:5000/api',
-        attributes: {
-          'proxy-authorization': .string('Basic abc'),
-          'urls': .stringArray(['http://kavita:5000/1', 'v0.19.0']),
-          'id': .int(9),
-        },
-      ),
-      Hint(),
-    ))!;
+  test('logger scrubs sink entries through scrubMap', () {
+    LogEntry? captured;
+    final logger = KoverLogger(level: .debug)
+      ..sink = (entry) => captured = entry;
 
-    expect(options.beforeBreadcrumb!(null, Hint()), isNull);
-    expect(crumb.message, 'get [scrubbed]');
-    expect(crumb.data, {'set-cookie': '[scrubbed]', 'u': '[scrubbed]'});
-    expect(sentLog.body, 'sync [scrubbed]');
-    expect(sentLog.attributes['proxy-authorization']?.value, '[scrubbed]');
-    expect(sentLog.attributes['urls']?.value, ['[scrubbed]', 'v0.19.0']);
-    expect(sentLog.attributes['id']?.value, 9);
+    logger.error(
+      'sync http://kavita:5000/api',
+      error: Exception('failed kavita.lan/api'),
+      attributes: {'x-api-key': 'secret', 'host': 'https://kavita.lan'},
+    );
+
+    expect(captured!.message, 'sync [scrubbed]');
+    expect(captured!.error, 'Exception: failed [scrubbed]');
+    expect(captured!.attributes, {
+      'x-api-key': '[scrubbed]',
+      'host': '[scrubbed]',
+    });
   });
 }

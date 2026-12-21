@@ -14,26 +14,35 @@ const _sensitiveKeys = {
   'set-cookie',
 };
 
-const _urlBody =
-    r'(?:[^\s/?#@"\x27<>\[\]{}]+@)?'
-    r'(?:\[[0-9a-f:.]+(?:%[0-9a-z._~%+:-]*)?\]|[^\s"\x27<>()\[\]{}.,;:])'
-    r'(?:[^\s"\x27<>\[\]{}]*[^\s"\x27<>()\[\]{}.,;:])?';
+const _urlTail = r'(?:[/?#][^\s"\x27<>(),;]*)?';
+const _ipv6 =
+    r'(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}'
+    r'|(?:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?::'
+    r'(?:(?:[0-9a-f]{1,4}:){0,6}\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,6})?)'
+    r'(?:%[0-9a-z._~%+:-]+)?';
 
 final _looseUrlRegExp = RegExp(
-  r'(?:https?|wss?)://'
-  '$_urlBody'
-  r'|(?<=Failed host lookup: \x27)[^\x27\[\]\r\n]+'
-  r'|(?<=address = )[^\s,\[\]{})\x27";<>]+'
-  r'|(?<=specified in URI |\x27 in URI |, uri=|, uri = )'
-  r'(?:(?:[a-z][a-z0-9+.-]*:)?//'
-  '$_urlBody'
-  r'|[^\s,\[\]{}()\x27";<>]*[^\s,\[\]{}()\x27";<>.])',
+  r'(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,31}://(?:[^\s"\x27<>(),;]+|\([^\s"\x27<>()]*\))+'
+  r'|\['
+  '$_ipv6'
+  r'\](?::\d+)?'
+  '$_urlTail'
+  r'|(?<![0-9a-z:])(?=:*[0-9a-f])'
+  '$_ipv6'
+  r'(?![0-9a-z])'
+  '$_urlTail'
+  r'|\b\d{1,3}(?:\.\d{1,3}){3}\b(?::\d+)?'
+  '$_urlTail'
+  r'|(?<![-a-z0-9@:%._+~#=])(?:www\.)?[-a-z0-9@:%._+~#=]{1,256}\.[a-z]{2,63}\b(?::\d+)?'
+  '$_urlTail'
+  r'|(?<![a-z0-9_:-])(?:[a-z][a-z0-9_-]{0,62}:\d{2,5}(?![0-9a-z]|:[0-9a-z:])|localhost\b)'
+  '$_urlTail',
   caseSensitive: false,
 );
 
 final _apiKeyRegExp = RegExp(
-  r'(\b(?:x-)?api[-_]?key["\x27]?[ \t]*[:=][ \t]*["\x27]?)'
-  r'[^&#;,\s"\x27<>()\[\]{}]+',
+  r'(api[-_]?key["\x27]?[ \t]*(?:[:=]|%3[ad])[ \t]*["\x27]?)'
+  r'(?:(?!%26)[^&#;,\s"\x27<>()\[\]{}])+',
   caseSensitive: false,
 );
 
@@ -51,17 +60,13 @@ FutureOr<void> sentryOptionsConfiguration(SentryFlutterOptions options) {
   options.sendDefaultPii = false;
   options.enableTombstone = true;
   options.tracesSampleRate = 1.0;
-  options.beforeBreadcrumb = (breadcrumb, _) =>
-      breadcrumb != null ? _scrubBreadcrumb(breadcrumb) : null;
-  options.beforeSendLog = (log, _) => _scrubLog(log);
   options.beforeSend = (event, hint) {
     _scrubExceptions(event.exceptions ?? []);
     _scrubMessage(event.message);
     event.request?.scrubUrls();
-    event.breadcrumbs?.forEach(_scrubBreadcrumb);
     if (event.contexts['flutter_error_details']
         case final Map<Object?, Object?> details) {
-      event.contexts['flutter_error_details'] = _scrubMap(details);
+      event.contexts['flutter_error_details'] = scrubMap(details);
     }
     return event;
   };
@@ -77,49 +82,37 @@ void _scrubMessage(SentryMessage? message) {
   message?.scrubUrls();
 }
 
-Breadcrumb _scrubBreadcrumb(Breadcrumb breadcrumb) => breadcrumb
-  ..message = _scrubNullable(breadcrumb.message)
-  ..data = breadcrumb.data != null ? _scrubMap(breadcrumb.data!) : null;
-
-SentryLog _scrubLog(SentryLog log) => log
-  ..body = scrubLooseUrls(log.body)
-  ..attributes = {
-    for (final MapEntry(:key, :value) in log.attributes.entries)
-      scrubLooseUrls(key): switch (value.value) {
-        _ when isSensitiveKey(key) => .string('[scrubbed]'),
-        String s => .string(scrubLooseUrls(s)),
-        List<String> items => .stringArray(items.map(scrubLooseUrls).toList()),
-        _ => value,
-      },
-  };
-
-Map<String, Object?> _scrubMap(Map<Object?, Object?> map) => {
+Map<String, Object?> scrubMap(Map<Object?, Object?> map) => {
   for (final MapEntry(:key, :value) in map.entries)
-    scrubLooseUrls('$key'): isSensitiveKey('$key')
+    scrubLooseUrls('$key'): _isSensitiveKey('$key')
         ? '[scrubbed]'
         : _scrubValue(value),
 };
 
 Object? _scrubValue(Object? value) => switch (value) {
-  null || bool() || num() => value,
+  null || bool() || num() || Iterable<bool>() || Iterable<num>() => value,
   String s => scrubLooseUrls(s),
-  Map<Object?, Object?> map => _scrubMap(map),
+  Iterable<String> items => items.map(scrubLooseUrls).toList(),
+  Map<Object?, Object?> map => scrubMap(map),
   Iterable<Object?> items => items.map(_scrubValue).toList(),
   _ => scrubLooseUrls('$value'),
 };
 
-String? _scrubNullable(String? value) =>
+String? scrubNullable(String? value) =>
     value == null ? null : scrubLooseUrls(value);
 
-bool isSensitiveKey(String key) => _sensitiveKeys.contains(key.toLowerCase());
+bool _isSensitiveKey(String key) => _sensitiveKeys.contains(key.toLowerCase());
 
 String scrubLooseUrls(String input) => input
-    .replaceAll(_looseUrlRegExp, '[scrubbed]')
-    .replaceAllMapped(_apiKeyRegExp, (match) => '${match[1]}[scrubbed]');
+    .replaceAllMapped(_apiKeyRegExp, (match) => '${match[1]}[scrubbed]')
+    .replaceAll(_looseUrlRegExp, '[scrubbed]');
 
 extension on SentryException {
   void scrubUrls() {
-    value = _scrubNullable(value);
+    value = scrubNullable(value);
+    if (mechanism case final mechanism? when mechanism.data.isNotEmpty) {
+      mechanism.data = Map<String, dynamic>.from(scrubMap(mechanism.data));
+    }
   }
 }
 
@@ -131,15 +124,8 @@ extension on SentryMessage {
 
 extension on SentryRequest {
   void scrubUrls() {
-    url = url != null ? '[scrubbed]' : null;
-    cookies = cookies != null ? '[scrubbed]' : null;
-    queryString = _scrubNullable(queryString);
-    fragment = _scrubNullable(fragment);
-    headers = {
-      for (final MapEntry(:key, :value) in headers.entries)
-        scrubLooseUrls(key): isSensitiveKey(key)
-            ? '[scrubbed]'
-            : scrubLooseUrls(value),
-    };
+    url = scrubNullable(url);
+    queryString = scrubNullable(queryString);
+    fragment = scrubNullable(fragment);
   }
 }
