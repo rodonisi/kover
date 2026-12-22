@@ -27,10 +27,10 @@ class KoverLogger {
   }) {
     if (level > .debug) return;
 
-    _logMessage(.debug, message, attributes: attributes);
+    final scrubbed = _logMessage(.debug, message, attributes: attributes);
     Sentry.logger.debug(
-      message.toString(),
-      attributes: _mapSentryAttributes(attributes),
+      scrubbed.message,
+      attributes: _mapSentryAttributes(scrubbed.attributes),
     );
   }
 
@@ -40,10 +40,10 @@ class KoverLogger {
   }) {
     if (level > .info) return;
 
-    _logMessage(.info, message, attributes: attributes);
+    final scrubbed = _logMessage(.info, message, attributes: attributes);
     Sentry.logger.info(
-      message.toString(),
-      attributes: _mapSentryAttributes(attributes),
+      scrubbed.message,
+      attributes: _mapSentryAttributes(scrubbed.attributes),
     );
   }
 
@@ -53,10 +53,10 @@ class KoverLogger {
   }) {
     if (level > .warning) return;
 
-    _logMessage(.warning, message, attributes: attributes);
+    final scrubbed = _logMessage(.warning, message, attributes: attributes);
     Sentry.logger.warn(
-      message.toString(),
-      attributes: _mapSentryAttributes(attributes),
+      scrubbed.message,
+      attributes: _mapSentryAttributes(scrubbed.attributes),
     );
   }
 
@@ -68,7 +68,7 @@ class KoverLogger {
   }) {
     if (level > .error) return;
 
-    _logMessage(
+    final scrubbed = _logMessage(
       .error,
       message,
       error: error,
@@ -78,11 +78,11 @@ class KoverLogger {
     Sentry.captureException(
       error,
       stackTrace: stacktrace ?? StackTrace.current,
-      message: SentryMessage(message.toString()),
+      message: SentryMessage(scrubbed.message),
     );
     Sentry.logger.error(
-      message.toString(),
-      attributes: _mapSentryAttributes(attributes),
+      scrubbed.message,
+      attributes: _mapSentryAttributes(scrubbed.attributes),
     );
   }
 
@@ -94,7 +94,7 @@ class KoverLogger {
   }) {
     if (level > .fatal) return;
 
-    _logMessage(
+    final scrubbed = _logMessage(
       .fatal,
       message,
       error: error,
@@ -104,15 +104,15 @@ class KoverLogger {
     Sentry.captureException(
       error,
       stackTrace: stackTrace ?? StackTrace.current,
-      message: SentryMessage(message.toString()),
+      message: SentryMessage(scrubbed.message),
     );
     Sentry.logger.fatal(
-      message.toString(),
-      attributes: _mapSentryAttributes(attributes),
+      scrubbed.message,
+      attributes: _mapSentryAttributes(scrubbed.attributes),
     );
   }
 
-  void _logMessage(
+  ({String message, Map<String, Object?> attributes}) _logMessage(
     LogLevel level,
     dynamic message, {
     Object? error,
@@ -127,19 +127,23 @@ class KoverLogger {
       attributes: attributes,
     );
 
+    final scrubbedMessage = scrubLooseUrls(message.toString());
+    final scrubbedAttributes = scrubMap(attributes);
+
     sink?.call(
       LogEntry(
         timestamp: DateTime.now(),
         level: level,
-        message: scrubLooseUrls(message.toString()),
-        attributes: attributes.map(
-          (key, value) => MapEntry(key, scrubLooseUrls(value.toString())),
+        message: scrubbedMessage,
+        attributes: scrubbedAttributes.map(
+          (key, value) => MapEntry(key, '$value'),
         ),
-        error: error != null ? scrubLooseUrls(error.toString()) : null,
+        error: scrubNullable(error?.toString()),
       ),
     );
 
-    _sendBreadcrumb(level, message, attributes: attributes);
+    _sendBreadcrumb(level, scrubbedMessage, attributes: scrubbedAttributes);
+    return (message: scrubbedMessage, attributes: scrubbedAttributes);
   }
 
   void _logLocal(
@@ -171,8 +175,8 @@ class KoverLogger {
 
   void _sendBreadcrumb(
     LogLevel level,
-    dynamic message, {
-    Map<String, dynamic> attributes = const {},
+    String message, {
+    Map<String, Object?> attributes = const {},
   }) {
     final SentryLevel sentryLevel = switch (level) {
       .debug => .debug,
@@ -183,16 +187,16 @@ class KoverLogger {
     };
     Sentry.addBreadcrumb(
       Breadcrumb(
-        message: message.toString(),
+        message: message,
         level: sentryLevel,
         category: 'app.logger',
-        data: attributes.map((key, value) => MapEntry(key, value)),
+        data: attributes,
       ),
     );
   }
 
   static Map<String, SentryAttribute> _mapSentryAttributes(
-    Map<String, dynamic> attributes,
+    Map<String, Object?> attributes,
   ) {
     return attributes.map(
       (key, value) {
