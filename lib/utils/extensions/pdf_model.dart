@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:kover/models/pdf_model.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -13,9 +12,7 @@ extension PdfModelExtension on PdfModel {
     FilePdfModel(:final path) => PdfDocumentRefFile(path),
     UriPdfModel(:final uri, :final headers) => PdfDocumentRefUri(
       uri,
-      // Kavita's /api/Reader/pdf rejects HEAD and omits CORS Content-Range
-      // exposure, which causes pdfrx_wasm range mode to fail without fallback.
-      preferRangeAccess: !kIsWeb,
+      preferRangeAccess: true,
       headers: headers.isEmpty ? null : headers,
       key: _uriRefKey(sourceName, uri, headers),
     ),
