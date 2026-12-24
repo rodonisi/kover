@@ -557,6 +557,7 @@ class ReaderRoute extends GoRouteData with $ReaderRoute {
       key: state.pageKey,
       fullscreenDialog: true,
       child: ReaderPage(
+        key: ValueKey('reader-$seriesId-$chapterId-$readingListId'),
         seriesId: seriesId,
         chapterId: chapterId,
         readingListId: readingListId,
