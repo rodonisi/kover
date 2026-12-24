@@ -7,6 +7,7 @@ import 'package:kover/database/tables/download.dart';
 import 'package:kover/database/tables/libraries.dart';
 import 'package:kover/database/tables/progress.dart';
 import 'package:kover/database/tables/series.dart';
+import 'package:kover/database/tables/volume_covers.dart';
 import 'package:kover/database/tables/volumes.dart';
 import 'package:kover/mapping/enums/sort_direction.dart';
 import 'package:kover/models/enums/order_by_option.dart';
@@ -85,8 +86,8 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
 
     q.where(
       volumes.minNumber.isBiggerThanValue(
-        DataConstants.singleVolumeChapterMinNumber,
-      ) &
+            DataConstants.singleVolumeChapterMinNumber,
+          ) &
           volumes.maxNumber.isSmallerThanValue(
             DataConstants.specialVolumeNumber,
           ),

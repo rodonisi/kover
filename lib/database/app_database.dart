@@ -15,7 +15,7 @@ import 'package:kover/database/dao/riverpod_dao.dart';
 import 'package:kover/database/dao/series_dao.dart';
 import 'package:kover/database/dao/series_metadata_dao.dart';
 import 'package:kover/database/dao/server_fonts_dao.dart';
-import 'package:kover/database/dao/server_settings_dao.dart';
+import 'package:kover/database/dao/user_settings_dao.dart';
 import 'package:kover/database/dao/smart_filters_dao.dart';
 import 'package:kover/database/dao/storage_dao.dart';
 import 'package:kover/database/dao/volumes_dao.dart';
@@ -23,22 +23,45 @@ import 'package:kover/database/migrations/migration.dart';
 import 'package:kover/database/tables/annotations.dart';
 import 'package:kover/database/tables/book_info.dart';
 import 'package:kover/database/tables/bookmarks.dart';
+import 'package:kover/database/tables/chapter_covers.dart';
+import 'package:kover/database/tables/chapter_genres.dart';
+import 'package:kover/database/tables/chapter_people_roles.dart';
+import 'package:kover/database/tables/chapter_tags.dart';
 import 'package:kover/database/tables/chapters.dart';
+import 'package:kover/database/tables/collection_covers.dart';
+import 'package:kover/database/tables/collection_series.dart';
 import 'package:kover/database/tables/collections.dart';
 import 'package:kover/database/tables/dashboard.dart';
 import 'package:kover/database/tables/download.dart';
+import 'package:kover/database/tables/genres.dart';
 import 'package:kover/database/tables/highlight_slots.dart';
 import 'package:kover/database/tables/libraries.dart';
 import 'package:kover/database/tables/on_deck_removal.dart';
+import 'package:kover/database/tables/people.dart';
 import 'package:kover/database/tables/progress.dart';
 import 'package:kover/database/tables/reading_lists.dart';
 import 'package:kover/database/tables/riverpod_storage.dart';
+import 'package:kover/database/tables/series_covers.dart';
+import 'package:kover/database/tables/series_genres.dart';
+import 'package:kover/database/tables/series_people_roles.dart';
+import 'package:kover/database/tables/series_tags.dart';
+import 'package:kover/database/tables/smart_filter_person.dart';
+import 'package:kover/database/tables/smart_filter_reading_list.dart';
+import 'package:kover/database/tables/smart_filter_series.dart';
+import 'package:kover/database/tables/tags.dart';
+import 'package:kover/database/tables/user_chapters.dart';
+import 'package:kover/database/tables/user_collections.dart';
+import 'package:kover/database/tables/user_libraries.dart';
+import 'package:kover/database/tables/user_reading_lists.dart';
+import 'package:kover/database/tables/user_series.dart';
+import 'package:kover/database/tables/users.dart';
 import 'package:kover/database/tables/series.dart';
 import 'package:kover/database/tables/series_metadata.dart';
 import 'package:kover/database/tables/server_fonts.dart';
-import 'package:kover/database/tables/server_settings.dart';
+import 'package:kover/database/tables/user_settings.dart';
 import 'package:kover/database/tables/sidenav.dart';
 import 'package:kover/database/tables/smart_filters.dart';
+import 'package:kover/database/tables/volume_covers.dart';
 import 'package:kover/database/tables/volumes.dart';
 import 'package:kover/database/tables/want_to_read.dart';
 import 'package:kover/models/enums/age_rating.dart';
@@ -58,8 +81,15 @@ part 'app_database.g.dart';
 @DriftDatabase(
   tables: [
     RiverpodStorage,
+    Users,
     Libraries,
+    UserLibraries,
     Series,
+    UserSeries,
+    Collections,
+    UserCollections,
+    ReadingLists,
+    UserReadingLists,
     SeriesMetadata,
     SeriesCovers,
     People,
@@ -71,6 +101,7 @@ part 'app_database.g.dart';
     Volumes,
     VolumeCovers,
     Chapters,
+    UserChapters,
     ChapterCovers,
     ChapterPeopleRoles,
     ChapterGenres,
@@ -82,11 +113,9 @@ part 'app_database.g.dart';
     Annotations,
     HighlightSlots,
     DownloadedPages,
-    ServerSettings,
-    Collections,
+    UserSettings,
     CollectionSeries,
     CollectionCovers,
-    ReadingLists,
     ReadingListsChapters,
     ReadingListCovers,
     Sidenav,
@@ -111,7 +140,7 @@ part 'app_database.g.dart';
     AnnotationDao,
     DownloadDao,
     RiverpodDao,
-    ServerSettingsDao,
+    UserSettingsDao,
     CollectionsDao,
     ReadingListsDao,
     SmartFiltersDao,
@@ -126,11 +155,15 @@ class AppDatabase extends _$AppDatabase {
   @override
   int get schemaVersion => 19;
 
-  /// Clear all content data from the database. Does not clear app state data (e.g. credentials, settings).
-  /// Useful e.g. when switching user.
+  /// Clear all synced content and user-owned state from the database. Does
+  /// not clear saved [Users] rows, credentials, or settings.
   Future<void> clearDb() {
     log.info('clearing database');
     return transaction(() async {
+      await delete(userLibraries).go();
+      await delete(userSeries).go();
+      await delete(userCollections).go();
+      await delete(userReadingLists).go();
       await delete(libraries).go();
       await delete(chapters).go();
       await delete(volumes).go();
@@ -160,7 +193,7 @@ class AppDatabase extends _$AppDatabase {
       await delete(smartFilterSeries).go();
       await delete(smartFilterReadingList).go();
       await delete(smartFilterPerson).go();
-      await delete(serverSettings).go();
+      await delete(userSettings).go();
       await delete(sidenav).go();
       await delete(dashboard).go();
       await delete(highlightSlots).go();

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:hooks_riverpod/experimental/persist.dart';
 import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/models/user_model.dart';
@@ -12,6 +13,7 @@ import 'package:kover/utils/logging.dart';
 import 'package:riverpod_annotation/experimental/json_persist.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+part 'auth.freezed.dart';
 part 'auth.g.dart';
 
 class NoCredentialsException implements Exception {}
@@ -55,11 +57,32 @@ Duration? _retry(int retryCount, Object error) {
   return Duration(milliseconds: 200 * (1 << retryCount));
 }
 
+@freezed
+sealed class CredentialModel with _$CredentialModel {
+  factory CredentialModel({
+    required String apiKey,
+  }) = _CredentialModel;
+
+  factory fromJson(Map<String, dynamic> json) =>
+      _$CredentialModelFromJson(json);
+}
+
+@freezed
+sealed class AuthModel with _$AuthModel {
+  factory AuthModel({
+    required int currentUserId,
+    @Default({}) Map<int, CredentialModel> userCredentials,
+  }) = _AuthModel;
+
+  factory fromJson(Map<String, dynamic> json) => _$AuthModelFromJson(json);
+}
+
 @Riverpod(retry: _retry, keepAlive: true)
 @JsonPersist()
 class CurrentUser extends _$CurrentUser {
   @override
   Future<UserModel> build() async {
+    AuthModel(currentUserId: 0, userCredentials: {}).toJson();
     await persist(
       ref.watch(storageProvider.future),
       options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),

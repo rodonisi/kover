@@ -25,13 +25,14 @@ class ServerSettingsRepository {
     required this._client,
   });
 
-  Stream<String?> watchServerVersion() {
-    return _db.serverSettingsDao.watchServerVersion();
+  /// Watch the server version stored for [userId].
+  Stream<String?> watchServerVersion({required int userId}) {
+    return _db.userSettingsDao.watchServerVersion(userId: userId);
   }
 
-  /// Fetch server settings from the server and store them in the database
+  /// Fetch the user settings from the server and store them in the database
   Future<void> refreshServerSettings() async {
     final settingsCompanion = await _client.getServerSettings();
-    await _db.serverSettingsDao.upsertServerSettings(settingsCompanion);
+    await _db.userSettingsDao.upsertUserSettings(settingsCompanion);
   }
 }

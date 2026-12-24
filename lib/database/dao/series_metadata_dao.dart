@@ -1,7 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/series_dao.dart';
+import 'package:kover/database/tables/genres.dart';
+import 'package:kover/database/tables/people.dart';
+import 'package:kover/database/tables/series_genres.dart';
 import 'package:kover/database/tables/series_metadata.dart';
+import 'package:kover/database/tables/series_people_roles.dart';
+import 'package:kover/database/tables/series_tags.dart';
+import 'package:kover/database/tables/tags.dart';
 import 'package:kover/models/enums/person_role.dart';
 import 'package:rxdart/rxdart.dart';
 

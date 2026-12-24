@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/list_query_helpers.dart';
 import 'package:kover/database/tables/chapters.dart';
+import 'package:kover/database/tables/collection_covers.dart';
+import 'package:kover/database/tables/collection_series.dart';
 import 'package:kover/database/tables/collections.dart';
 import 'package:kover/database/tables/progress.dart';
 import 'package:kover/database/tables/series.dart';

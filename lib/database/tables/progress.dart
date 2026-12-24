@@ -2,29 +2,36 @@ import 'package:drift/drift.dart';
 import 'package:kover/database/tables/chapters.dart';
 import 'package:kover/database/tables/libraries.dart';
 import 'package:kover/database/tables/series.dart';
+import 'package:kover/database/tables/users.dart';
 import 'package:kover/database/tables/volumes.dart';
 
 @DataClassName('ReadingProgressData')
 class ReadingProgress extends Table {
+  IntColumn get userId => integer().references(
+    Users,
+    #id,
+    onDelete: .cascade,
+    onUpdate: .cascade,
+  )();
   IntColumn get chapterId => integer().references(
     Chapters,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
   IntColumn get volumeId => integer().references(
     Volumes,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
   IntColumn get seriesId => integer().references(
     Series,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
   IntColumn get libraryId => integer().references(
     Libraries,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
   IntColumn get pagesRead => integer().withDefault(const Constant(0))();
   TextColumn get bookScrollId => text().nullable()();
@@ -38,5 +45,5 @@ class ReadingProgress extends Table {
   BoolColumn get dirty => boolean().withDefault(const Constant(false))();
 
   @override
-  Set<Column<Object>>? get primaryKey => {chapterId};
+  Set<Column<Object>>? get primaryKey => {userId, chapterId};
 }

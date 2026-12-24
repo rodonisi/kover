@@ -6,6 +6,7 @@ class ReadingLists extends Table {
   TextColumn get title => text()();
   TextColumn get summary => text().nullable()();
   TextColumn get owner => text()();
+  BoolColumn get promoted => boolean().withDefault(const Constant(false))();
   DateTimeColumn get lastSyncCheck => dateTime().nullable()();
   DateTimeColumn get lastSynced => dateTime().nullable()();
 
@@ -21,12 +22,12 @@ class ReadingListsChapters extends Table {
   IntColumn get readingListId => integer().references(
     ReadingLists,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
   IntColumn get chapterId => integer().references(
     Chapters,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
   IntColumn get order => integer()();
 
@@ -38,7 +39,7 @@ class ReadingListCovers extends Table {
   IntColumn get readingListId => integer().references(
     ReadingLists,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
   TextColumn get path => text()();
   DateTimeColumn get lastModified => dateTime()();

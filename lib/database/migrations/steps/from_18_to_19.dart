@@ -1,86 +1,53 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/app_database.steps.dart';
-import 'package:kover/utils/logging.dart';
 
-/// Adds `ON DELETE CASCADE` to the remaining foreign keys (chapter/volume,
-/// progress, bookmark and metadata link rows) and removes rows that already
-/// violate a foreign key.
-///
-/// The local database is a cache of the server state, so dangling rows can be
-/// dropped safely: the next sync recreates them from the server.
 Future<void> migrateFrom18To19(
   AppDatabase db,
   Migrator m,
   Schema19 schema,
 ) async {
-  // `alterTable` runs the sqlite table rebuild and toggles foreign keys itself,
-  // so these calls must not be wrapped in an enclosing transaction.
-  await m.alterTable(TableMigration(schema.chapters));
-  await m.alterTable(TableMigration(schema.readingProgress));
-  await m.alterTable(TableMigration(schema.bookmarks));
-  await m.alterTable(TableMigration(schema.seriesPeopleRoles));
-  await m.alterTable(TableMigration(schema.seriesGenres));
-  await m.alterTable(TableMigration(schema.seriesTags));
-  await m.alterTable(TableMigration(schema.chapterPeopleRoles));
-  await m.alterTable(TableMigration(schema.chapterGenres));
-  await m.alterTable(TableMigration(schema.chapterTags));
+  final persistedUser = await _readPersistedUser(db);
+  final ownerId = persistedUser?.id ?? -1;
 
-  await _deleteForeignKeyViolations(db);
+  await m.createTable(schema.users);
+  await db.users.insertOnConflictUpdate(
+    UsersCompanion.insert(
+      username: persistedUser?.username ?? '',
+      id: Value(ownerId),
+    ),
+  );
+
+  await m.createTable(schema.userLibraries);
+  await m.createTable(schema.userSeries);
+  await m.createTable(schema.userChapters);
+  await m.createTable(schema.userCollections);
+  await m.createTable(schema.userReadingLists);
 }
 
-/// Deletes all rows reported by `PRAGMA foreign_key_check`.
-///
-/// Runs in passes because deleting a row can orphan rows that referenced it.
-Future<void> _deleteForeignKeyViolations(AppDatabase db) async {
-  const maxPasses = 5;
-  const chunkSize = 500;
+Future<({int id, String username})?> _readPersistedUser(
+  AppDatabase db,
+) async {
+  final rows = await db
+      .customSelect(
+        "SELECT data FROM riverpod_storage WHERE key = 'CurrentUser'",
+      )
+      .get();
+  if (rows.isEmpty) return null;
 
-  for (var pass = 0; pass < maxPasses; pass++) {
-    final violations = await db.customSelect('PRAGMA foreign_key_check').get();
-    if (violations.isEmpty) return;
+  final raw = rows.first.data['data'];
+  if (raw is! String) return null;
 
-    final rowIdsByTable = <String, Set<int>>{};
-    for (final row in violations) {
-      rowIdsByTable
-          .putIfAbsent(row.read<String>('table'), () => <int>{})
-          .add(row.read<int>('rowid'));
-    }
-
-    log.warning(
-      'deleting foreign key violations',
-      attributes: {
-        'pass': pass,
-        'rows': {
-          for (final entry in rowIdsByTable.entries)
-            entry.key: entry.value.length,
-        },
-      },
-    );
-
-    await db.transaction(() async {
-      for (final entry in rowIdsByTable.entries) {
-        final rowIds = entry.value.toList();
-        for (var i = 0; i < rowIds.length; i += chunkSize) {
-          final chunk = rowIds.sublist(
-            i,
-            i + chunkSize > rowIds.length ? rowIds.length : i + chunkSize,
-          );
-          final placeholders = List.filled(chunk.length, '?').join(',');
-          await db.customStatement(
-            'DELETE FROM "${entry.key}" WHERE rowid IN ($placeholders)',
-            chunk,
-          );
-        }
-      }
-    });
-  }
-
-  final remaining = await db.customSelect('PRAGMA foreign_key_check').get();
-  if (remaining.isNotEmpty) {
-    log.warning(
-      'foreign key violations remain after cleanup',
-      attributes: {'count': remaining.length},
-    );
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    final id = decoded['id'];
+    if (id is! int || id <= 0) return null;
+    final username = decoded['username'];
+    return (id: id, username: username is String ? username : '');
+  } catch (_) {
+    return null;
   }
 }

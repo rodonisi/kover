@@ -32,6 +32,7 @@ analyzer:
     - windows/**
     - macos/**
     - linux/**
+    - test/drift/app_database/generated/**
 
 plugins:
   riverpod_lint: ^3.1.8

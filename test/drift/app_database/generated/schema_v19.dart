@@ -279,6 +279,265 @@ class RiverpodStorageCompanion extends UpdateCompanion<RiverpodStorageData> {
   }
 }
 
+class Users extends Table with TableInfo<Users, UsersData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Users(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> username = GeneratedColumn<String>(
+    'username',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> created = GeneratedColumn<int>(
+    'created',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
+    defaultValue: const CustomExpression(
+      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
+    ),
+  );
+  late final GeneratedColumn<int> lastModified = GeneratedColumn<int>(
+    'last_modified',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
+    defaultValue: const CustomExpression(
+      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, username, created, lastModified];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'users';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  UsersData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UsersData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      username: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}username'],
+      )!,
+      created: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created'],
+      )!,
+      lastModified: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_modified'],
+      )!,
+    );
+  }
+
+  @override
+  Users createAlias(String alias) {
+    return Users(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class UsersData extends DataClass implements Insertable<UsersData> {
+  final int id;
+  final String username;
+  final int created;
+  final int lastModified;
+  const UsersData({
+    required this.id,
+    required this.username,
+    required this.created,
+    required this.lastModified,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['username'] = Variable<String>(username);
+    map['created'] = Variable<int>(created);
+    map['last_modified'] = Variable<int>(lastModified);
+    return map;
+  }
+
+  UsersCompanion toCompanion(bool nullToAbsent) {
+    return UsersCompanion(
+      id: Value(id),
+      username: Value(username),
+      created: Value(created),
+      lastModified: Value(lastModified),
+    );
+  }
+
+  factory UsersData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UsersData(
+      id: serializer.fromJson<int>(json['id']),
+      username: serializer.fromJson<String>(json['username']),
+      created: serializer.fromJson<int>(json['created']),
+      lastModified: serializer.fromJson<int>(json['lastModified']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'username': serializer.toJson<String>(username),
+      'created': serializer.toJson<int>(created),
+      'lastModified': serializer.toJson<int>(lastModified),
+    };
+  }
+
+  UsersData copyWith({
+    int? id,
+    String? username,
+    int? created,
+    int? lastModified,
+  }) => UsersData(
+    id: id ?? this.id,
+    username: username ?? this.username,
+    created: created ?? this.created,
+    lastModified: lastModified ?? this.lastModified,
+  );
+  UsersData copyWithCompanion(UsersCompanion data) {
+    return UsersData(
+      id: data.id.present ? data.id.value : this.id,
+      username: data.username.present ? data.username.value : this.username,
+      created: data.created.present ? data.created.value : this.created,
+      lastModified: data.lastModified.present
+          ? data.lastModified.value
+          : this.lastModified,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsersData(')
+          ..write('id: $id, ')
+          ..write('username: $username, ')
+          ..write('created: $created, ')
+          ..write('lastModified: $lastModified')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, username, created, lastModified);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UsersData &&
+          other.id == this.id &&
+          other.username == this.username &&
+          other.created == this.created &&
+          other.lastModified == this.lastModified);
+}
+
+class UsersCompanion extends UpdateCompanion<UsersData> {
+  final Value<int> id;
+  final Value<String> username;
+  final Value<int> created;
+  final Value<int> lastModified;
+  const UsersCompanion({
+    this.id = const Value.absent(),
+    this.username = const Value.absent(),
+    this.created = const Value.absent(),
+    this.lastModified = const Value.absent(),
+  });
+  UsersCompanion.insert({
+    this.id = const Value.absent(),
+    required String username,
+    this.created = const Value.absent(),
+    this.lastModified = const Value.absent(),
+  }) : username = Value(username);
+  static Insertable<UsersData> custom({
+    Expression<int>? id,
+    Expression<String>? username,
+    Expression<int>? created,
+    Expression<int>? lastModified,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (username != null) 'username': username,
+      if (created != null) 'created': created,
+      if (lastModified != null) 'last_modified': lastModified,
+    });
+  }
+
+  UsersCompanion copyWith({
+    Value<int>? id,
+    Value<String>? username,
+    Value<int>? created,
+    Value<int>? lastModified,
+  }) {
+    return UsersCompanion(
+      id: id ?? this.id,
+      username: username ?? this.username,
+      created: created ?? this.created,
+      lastModified: lastModified ?? this.lastModified,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (username.present) {
+      map['username'] = Variable<String>(username.value);
+    }
+    if (created.present) {
+      map['created'] = Variable<int>(created.value);
+    }
+    if (lastModified.present) {
+      map['last_modified'] = Variable<int>(lastModified.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UsersCompanion(')
+          ..write('id: $id, ')
+          ..write('username: $username, ')
+          ..write('created: $created, ')
+          ..write('lastModified: $lastModified')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Libraries extends Table with TableInfo<Libraries, LibrariesData> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -710,6 +969,201 @@ class LibrariesCompanion extends UpdateCompanion<LibrariesData> {
           ..write('includeInSearch: $includeInSearch, ')
           ..write('defaultLanguage: $defaultLanguage, ')
           ..write('lastScanned: $lastScanned')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class UserLibraries extends Table
+    with TableInfo<UserLibraries, UserLibrariesData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  UserLibraries(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<int> libraryId = GeneratedColumn<int>(
+    'library_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES libraries(id) ON DELETE CASCADE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [userId, libraryId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'user_libraries';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId, libraryId};
+  @override
+  UserLibrariesData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UserLibrariesData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
+      libraryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}library_id'],
+      )!,
+    );
+  }
+
+  @override
+  UserLibraries createAlias(String alias) {
+    return UserLibraries(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_id, library_id)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class UserLibrariesData extends DataClass
+    implements Insertable<UserLibrariesData> {
+  final int userId;
+  final int libraryId;
+  const UserLibrariesData({required this.userId, required this.libraryId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
+    map['library_id'] = Variable<int>(libraryId);
+    return map;
+  }
+
+  UserLibrariesCompanion toCompanion(bool nullToAbsent) {
+    return UserLibrariesCompanion(
+      userId: Value(userId),
+      libraryId: Value(libraryId),
+    );
+  }
+
+  factory UserLibrariesData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UserLibrariesData(
+      userId: serializer.fromJson<int>(json['userId']),
+      libraryId: serializer.fromJson<int>(json['libraryId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
+      'libraryId': serializer.toJson<int>(libraryId),
+    };
+  }
+
+  UserLibrariesData copyWith({int? userId, int? libraryId}) =>
+      UserLibrariesData(
+        userId: userId ?? this.userId,
+        libraryId: libraryId ?? this.libraryId,
+      );
+  UserLibrariesData copyWithCompanion(UserLibrariesCompanion data) {
+    return UserLibrariesData(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      libraryId: data.libraryId.present ? data.libraryId.value : this.libraryId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserLibrariesData(')
+          ..write('userId: $userId, ')
+          ..write('libraryId: $libraryId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, libraryId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UserLibrariesData &&
+          other.userId == this.userId &&
+          other.libraryId == this.libraryId);
+}
+
+class UserLibrariesCompanion extends UpdateCompanion<UserLibrariesData> {
+  final Value<int> userId;
+  final Value<int> libraryId;
+  final Value<int> rowid;
+  const UserLibrariesCompanion({
+    this.userId = const Value.absent(),
+    this.libraryId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UserLibrariesCompanion.insert({
+    required int userId,
+    required int libraryId,
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       libraryId = Value(libraryId);
+  static Insertable<UserLibrariesData> custom({
+    Expression<int>? userId,
+    Expression<int>? libraryId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (libraryId != null) 'library_id': libraryId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UserLibrariesCompanion copyWith({
+    Value<int>? userId,
+    Value<int>? libraryId,
+    Value<int>? rowid,
+  }) {
+    return UserLibrariesCompanion(
+      userId: userId ?? this.userId,
+      libraryId: libraryId ?? this.libraryId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (libraryId.present) {
+      map['library_id'] = Variable<int>(libraryId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserLibrariesCompanion(')
+          ..write('userId: $userId, ')
+          ..write('libraryId: $libraryId, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -1598,6 +2052,1582 @@ class SeriesCompanion extends UpdateCompanion<SeriesData> {
           ..write('lastChapterAdded: $lastChapterAdded, ')
           ..write('lastSynced: $lastSynced, ')
           ..write('remoteLastRead: $remoteLastRead')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class UserSeries extends Table with TableInfo<UserSeries, UserSeriesData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  UserSeries(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<int> seriesId = GeneratedColumn<int>(
+    'series_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES series(id) ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<int> lastSynced = GeneratedColumn<int>(
+    'last_synced',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<int> remoteLastRead = GeneratedColumn<int>(
+    'remote_last_read',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    userId,
+    seriesId,
+    lastSynced,
+    remoteLastRead,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'user_series';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId, seriesId};
+  @override
+  UserSeriesData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UserSeriesData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
+      seriesId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}series_id'],
+      )!,
+      lastSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_synced'],
+      ),
+      remoteLastRead: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remote_last_read'],
+      ),
+    );
+  }
+
+  @override
+  UserSeries createAlias(String alias) {
+    return UserSeries(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_id, series_id)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class UserSeriesData extends DataClass implements Insertable<UserSeriesData> {
+  final int userId;
+  final int seriesId;
+  final int? lastSynced;
+  final int? remoteLastRead;
+  const UserSeriesData({
+    required this.userId,
+    required this.seriesId,
+    this.lastSynced,
+    this.remoteLastRead,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
+    map['series_id'] = Variable<int>(seriesId);
+    if (!nullToAbsent || lastSynced != null) {
+      map['last_synced'] = Variable<int>(lastSynced);
+    }
+    if (!nullToAbsent || remoteLastRead != null) {
+      map['remote_last_read'] = Variable<int>(remoteLastRead);
+    }
+    return map;
+  }
+
+  UserSeriesCompanion toCompanion(bool nullToAbsent) {
+    return UserSeriesCompanion(
+      userId: Value(userId),
+      seriesId: Value(seriesId),
+      lastSynced: lastSynced == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSynced),
+      remoteLastRead: remoteLastRead == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteLastRead),
+    );
+  }
+
+  factory UserSeriesData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UserSeriesData(
+      userId: serializer.fromJson<int>(json['userId']),
+      seriesId: serializer.fromJson<int>(json['seriesId']),
+      lastSynced: serializer.fromJson<int?>(json['lastSynced']),
+      remoteLastRead: serializer.fromJson<int?>(json['remoteLastRead']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
+      'seriesId': serializer.toJson<int>(seriesId),
+      'lastSynced': serializer.toJson<int?>(lastSynced),
+      'remoteLastRead': serializer.toJson<int?>(remoteLastRead),
+    };
+  }
+
+  UserSeriesData copyWith({
+    int? userId,
+    int? seriesId,
+    Value<int?> lastSynced = const Value.absent(),
+    Value<int?> remoteLastRead = const Value.absent(),
+  }) => UserSeriesData(
+    userId: userId ?? this.userId,
+    seriesId: seriesId ?? this.seriesId,
+    lastSynced: lastSynced.present ? lastSynced.value : this.lastSynced,
+    remoteLastRead: remoteLastRead.present
+        ? remoteLastRead.value
+        : this.remoteLastRead,
+  );
+  UserSeriesData copyWithCompanion(UserSeriesCompanion data) {
+    return UserSeriesData(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      seriesId: data.seriesId.present ? data.seriesId.value : this.seriesId,
+      lastSynced: data.lastSynced.present
+          ? data.lastSynced.value
+          : this.lastSynced,
+      remoteLastRead: data.remoteLastRead.present
+          ? data.remoteLastRead.value
+          : this.remoteLastRead,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserSeriesData(')
+          ..write('userId: $userId, ')
+          ..write('seriesId: $seriesId, ')
+          ..write('lastSynced: $lastSynced, ')
+          ..write('remoteLastRead: $remoteLastRead')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, seriesId, lastSynced, remoteLastRead);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UserSeriesData &&
+          other.userId == this.userId &&
+          other.seriesId == this.seriesId &&
+          other.lastSynced == this.lastSynced &&
+          other.remoteLastRead == this.remoteLastRead);
+}
+
+class UserSeriesCompanion extends UpdateCompanion<UserSeriesData> {
+  final Value<int> userId;
+  final Value<int> seriesId;
+  final Value<int?> lastSynced;
+  final Value<int?> remoteLastRead;
+  final Value<int> rowid;
+  const UserSeriesCompanion({
+    this.userId = const Value.absent(),
+    this.seriesId = const Value.absent(),
+    this.lastSynced = const Value.absent(),
+    this.remoteLastRead = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UserSeriesCompanion.insert({
+    required int userId,
+    required int seriesId,
+    this.lastSynced = const Value.absent(),
+    this.remoteLastRead = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       seriesId = Value(seriesId);
+  static Insertable<UserSeriesData> custom({
+    Expression<int>? userId,
+    Expression<int>? seriesId,
+    Expression<int>? lastSynced,
+    Expression<int>? remoteLastRead,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (seriesId != null) 'series_id': seriesId,
+      if (lastSynced != null) 'last_synced': lastSynced,
+      if (remoteLastRead != null) 'remote_last_read': remoteLastRead,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UserSeriesCompanion copyWith({
+    Value<int>? userId,
+    Value<int>? seriesId,
+    Value<int?>? lastSynced,
+    Value<int?>? remoteLastRead,
+    Value<int>? rowid,
+  }) {
+    return UserSeriesCompanion(
+      userId: userId ?? this.userId,
+      seriesId: seriesId ?? this.seriesId,
+      lastSynced: lastSynced ?? this.lastSynced,
+      remoteLastRead: remoteLastRead ?? this.remoteLastRead,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (seriesId.present) {
+      map['series_id'] = Variable<int>(seriesId.value);
+    }
+    if (lastSynced.present) {
+      map['last_synced'] = Variable<int>(lastSynced.value);
+    }
+    if (remoteLastRead.present) {
+      map['remote_last_read'] = Variable<int>(remoteLastRead.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserSeriesCompanion(')
+          ..write('userId: $userId, ')
+          ..write('seriesId: $seriesId, ')
+          ..write('lastSynced: $lastSynced, ')
+          ..write('remoteLastRead: $remoteLastRead, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Collections extends Table with TableInfo<Collections, CollectionsData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Collections(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+    'summary',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<String> owner = GeneratedColumn<String>(
+    'owner',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> promoted = GeneratedColumn<int>(
+    'promoted',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (promoted IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  late final GeneratedColumn<int> lastSynced = GeneratedColumn<int>(
+    'last_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> created = GeneratedColumn<int>(
+    'created',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
+    defaultValue: const CustomExpression(
+      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
+    ),
+  );
+  late final GeneratedColumn<int> lastModified = GeneratedColumn<int>(
+    'last_modified',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
+    defaultValue: const CustomExpression(
+      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    summary,
+    owner,
+    promoted,
+    lastSynced,
+    created,
+    lastModified,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'collections';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CollectionsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CollectionsData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      summary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary'],
+      ),
+      owner: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner'],
+      )!,
+      promoted: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}promoted'],
+      )!,
+      lastSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_synced'],
+      )!,
+      created: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created'],
+      )!,
+      lastModified: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_modified'],
+      )!,
+    );
+  }
+
+  @override
+  Collections createAlias(String alias) {
+    return Collections(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class CollectionsData extends DataClass implements Insertable<CollectionsData> {
+  final int id;
+  final String title;
+  final String? summary;
+  final String owner;
+  final int promoted;
+  final int lastSynced;
+  final int created;
+  final int lastModified;
+  const CollectionsData({
+    required this.id,
+    required this.title,
+    this.summary,
+    required this.owner,
+    required this.promoted,
+    required this.lastSynced,
+    required this.created,
+    required this.lastModified,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || summary != null) {
+      map['summary'] = Variable<String>(summary);
+    }
+    map['owner'] = Variable<String>(owner);
+    map['promoted'] = Variable<int>(promoted);
+    map['last_synced'] = Variable<int>(lastSynced);
+    map['created'] = Variable<int>(created);
+    map['last_modified'] = Variable<int>(lastModified);
+    return map;
+  }
+
+  CollectionsCompanion toCompanion(bool nullToAbsent) {
+    return CollectionsCompanion(
+      id: Value(id),
+      title: Value(title),
+      summary: summary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summary),
+      owner: Value(owner),
+      promoted: Value(promoted),
+      lastSynced: Value(lastSynced),
+      created: Value(created),
+      lastModified: Value(lastModified),
+    );
+  }
+
+  factory CollectionsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CollectionsData(
+      id: serializer.fromJson<int>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      summary: serializer.fromJson<String?>(json['summary']),
+      owner: serializer.fromJson<String>(json['owner']),
+      promoted: serializer.fromJson<int>(json['promoted']),
+      lastSynced: serializer.fromJson<int>(json['lastSynced']),
+      created: serializer.fromJson<int>(json['created']),
+      lastModified: serializer.fromJson<int>(json['lastModified']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'title': serializer.toJson<String>(title),
+      'summary': serializer.toJson<String?>(summary),
+      'owner': serializer.toJson<String>(owner),
+      'promoted': serializer.toJson<int>(promoted),
+      'lastSynced': serializer.toJson<int>(lastSynced),
+      'created': serializer.toJson<int>(created),
+      'lastModified': serializer.toJson<int>(lastModified),
+    };
+  }
+
+  CollectionsData copyWith({
+    int? id,
+    String? title,
+    Value<String?> summary = const Value.absent(),
+    String? owner,
+    int? promoted,
+    int? lastSynced,
+    int? created,
+    int? lastModified,
+  }) => CollectionsData(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    summary: summary.present ? summary.value : this.summary,
+    owner: owner ?? this.owner,
+    promoted: promoted ?? this.promoted,
+    lastSynced: lastSynced ?? this.lastSynced,
+    created: created ?? this.created,
+    lastModified: lastModified ?? this.lastModified,
+  );
+  CollectionsData copyWithCompanion(CollectionsCompanion data) {
+    return CollectionsData(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      summary: data.summary.present ? data.summary.value : this.summary,
+      owner: data.owner.present ? data.owner.value : this.owner,
+      promoted: data.promoted.present ? data.promoted.value : this.promoted,
+      lastSynced: data.lastSynced.present
+          ? data.lastSynced.value
+          : this.lastSynced,
+      created: data.created.present ? data.created.value : this.created,
+      lastModified: data.lastModified.present
+          ? data.lastModified.value
+          : this.lastModified,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CollectionsData(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('summary: $summary, ')
+          ..write('owner: $owner, ')
+          ..write('promoted: $promoted, ')
+          ..write('lastSynced: $lastSynced, ')
+          ..write('created: $created, ')
+          ..write('lastModified: $lastModified')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    summary,
+    owner,
+    promoted,
+    lastSynced,
+    created,
+    lastModified,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CollectionsData &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.summary == this.summary &&
+          other.owner == this.owner &&
+          other.promoted == this.promoted &&
+          other.lastSynced == this.lastSynced &&
+          other.created == this.created &&
+          other.lastModified == this.lastModified);
+}
+
+class CollectionsCompanion extends UpdateCompanion<CollectionsData> {
+  final Value<int> id;
+  final Value<String> title;
+  final Value<String?> summary;
+  final Value<String> owner;
+  final Value<int> promoted;
+  final Value<int> lastSynced;
+  final Value<int> created;
+  final Value<int> lastModified;
+  const CollectionsCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.owner = const Value.absent(),
+    this.promoted = const Value.absent(),
+    this.lastSynced = const Value.absent(),
+    this.created = const Value.absent(),
+    this.lastModified = const Value.absent(),
+  });
+  CollectionsCompanion.insert({
+    this.id = const Value.absent(),
+    required String title,
+    this.summary = const Value.absent(),
+    required String owner,
+    this.promoted = const Value.absent(),
+    required int lastSynced,
+    this.created = const Value.absent(),
+    this.lastModified = const Value.absent(),
+  }) : title = Value(title),
+       owner = Value(owner),
+       lastSynced = Value(lastSynced);
+  static Insertable<CollectionsData> custom({
+    Expression<int>? id,
+    Expression<String>? title,
+    Expression<String>? summary,
+    Expression<String>? owner,
+    Expression<int>? promoted,
+    Expression<int>? lastSynced,
+    Expression<int>? created,
+    Expression<int>? lastModified,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (summary != null) 'summary': summary,
+      if (owner != null) 'owner': owner,
+      if (promoted != null) 'promoted': promoted,
+      if (lastSynced != null) 'last_synced': lastSynced,
+      if (created != null) 'created': created,
+      if (lastModified != null) 'last_modified': lastModified,
+    });
+  }
+
+  CollectionsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? title,
+    Value<String?>? summary,
+    Value<String>? owner,
+    Value<int>? promoted,
+    Value<int>? lastSynced,
+    Value<int>? created,
+    Value<int>? lastModified,
+  }) {
+    return CollectionsCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      summary: summary ?? this.summary,
+      owner: owner ?? this.owner,
+      promoted: promoted ?? this.promoted,
+      lastSynced: lastSynced ?? this.lastSynced,
+      created: created ?? this.created,
+      lastModified: lastModified ?? this.lastModified,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
+    if (owner.present) {
+      map['owner'] = Variable<String>(owner.value);
+    }
+    if (promoted.present) {
+      map['promoted'] = Variable<int>(promoted.value);
+    }
+    if (lastSynced.present) {
+      map['last_synced'] = Variable<int>(lastSynced.value);
+    }
+    if (created.present) {
+      map['created'] = Variable<int>(created.value);
+    }
+    if (lastModified.present) {
+      map['last_modified'] = Variable<int>(lastModified.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CollectionsCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('summary: $summary, ')
+          ..write('owner: $owner, ')
+          ..write('promoted: $promoted, ')
+          ..write('lastSynced: $lastSynced, ')
+          ..write('created: $created, ')
+          ..write('lastModified: $lastModified')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class UserCollections extends Table
+    with TableInfo<UserCollections, UserCollectionsData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  UserCollections(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<int> collectionId = GeneratedColumn<int>(
+    'collection_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES collections(id) ON DELETE CASCADE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [userId, collectionId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'user_collections';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId, collectionId};
+  @override
+  UserCollectionsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UserCollectionsData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
+      collectionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}collection_id'],
+      )!,
+    );
+  }
+
+  @override
+  UserCollections createAlias(String alias) {
+    return UserCollections(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_id, collection_id)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class UserCollectionsData extends DataClass
+    implements Insertable<UserCollectionsData> {
+  final int userId;
+  final int collectionId;
+  const UserCollectionsData({required this.userId, required this.collectionId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
+    map['collection_id'] = Variable<int>(collectionId);
+    return map;
+  }
+
+  UserCollectionsCompanion toCompanion(bool nullToAbsent) {
+    return UserCollectionsCompanion(
+      userId: Value(userId),
+      collectionId: Value(collectionId),
+    );
+  }
+
+  factory UserCollectionsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UserCollectionsData(
+      userId: serializer.fromJson<int>(json['userId']),
+      collectionId: serializer.fromJson<int>(json['collectionId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
+      'collectionId': serializer.toJson<int>(collectionId),
+    };
+  }
+
+  UserCollectionsData copyWith({int? userId, int? collectionId}) =>
+      UserCollectionsData(
+        userId: userId ?? this.userId,
+        collectionId: collectionId ?? this.collectionId,
+      );
+  UserCollectionsData copyWithCompanion(UserCollectionsCompanion data) {
+    return UserCollectionsData(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      collectionId: data.collectionId.present
+          ? data.collectionId.value
+          : this.collectionId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserCollectionsData(')
+          ..write('userId: $userId, ')
+          ..write('collectionId: $collectionId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, collectionId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UserCollectionsData &&
+          other.userId == this.userId &&
+          other.collectionId == this.collectionId);
+}
+
+class UserCollectionsCompanion extends UpdateCompanion<UserCollectionsData> {
+  final Value<int> userId;
+  final Value<int> collectionId;
+  final Value<int> rowid;
+  const UserCollectionsCompanion({
+    this.userId = const Value.absent(),
+    this.collectionId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UserCollectionsCompanion.insert({
+    required int userId,
+    required int collectionId,
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       collectionId = Value(collectionId);
+  static Insertable<UserCollectionsData> custom({
+    Expression<int>? userId,
+    Expression<int>? collectionId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (collectionId != null) 'collection_id': collectionId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UserCollectionsCompanion copyWith({
+    Value<int>? userId,
+    Value<int>? collectionId,
+    Value<int>? rowid,
+  }) {
+    return UserCollectionsCompanion(
+      userId: userId ?? this.userId,
+      collectionId: collectionId ?? this.collectionId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (collectionId.present) {
+      map['collection_id'] = Variable<int>(collectionId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserCollectionsCompanion(')
+          ..write('userId: $userId, ')
+          ..write('collectionId: $collectionId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class ReadingLists extends Table
+    with TableInfo<ReadingLists, ReadingListsData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  ReadingLists(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
+    'summary',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<String> owner = GeneratedColumn<String>(
+    'owner',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> promoted = GeneratedColumn<int>(
+    'promoted',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (promoted IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  late final GeneratedColumn<int> lastSyncCheck = GeneratedColumn<int>(
+    'last_sync_check',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<int> lastSynced = GeneratedColumn<int>(
+    'last_synced',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<int> created = GeneratedColumn<int>(
+    'created',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
+    defaultValue: const CustomExpression(
+      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
+    ),
+  );
+  late final GeneratedColumn<int> lastModified = GeneratedColumn<int>(
+    'last_modified',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
+    defaultValue: const CustomExpression(
+      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    title,
+    summary,
+    owner,
+    promoted,
+    lastSyncCheck,
+    lastSynced,
+    created,
+    lastModified,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reading_lists';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReadingListsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReadingListsData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      summary: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary'],
+      ),
+      owner: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner'],
+      )!,
+      promoted: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}promoted'],
+      )!,
+      lastSyncCheck: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_sync_check'],
+      ),
+      lastSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_synced'],
+      ),
+      created: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created'],
+      )!,
+      lastModified: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_modified'],
+      )!,
+    );
+  }
+
+  @override
+  ReadingLists createAlias(String alias) {
+    return ReadingLists(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class ReadingListsData extends DataClass
+    implements Insertable<ReadingListsData> {
+  final int id;
+  final String title;
+  final String? summary;
+  final String owner;
+  final int promoted;
+  final int? lastSyncCheck;
+  final int? lastSynced;
+  final int created;
+  final int lastModified;
+  const ReadingListsData({
+    required this.id,
+    required this.title,
+    this.summary,
+    required this.owner,
+    required this.promoted,
+    this.lastSyncCheck,
+    this.lastSynced,
+    required this.created,
+    required this.lastModified,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || summary != null) {
+      map['summary'] = Variable<String>(summary);
+    }
+    map['owner'] = Variable<String>(owner);
+    map['promoted'] = Variable<int>(promoted);
+    if (!nullToAbsent || lastSyncCheck != null) {
+      map['last_sync_check'] = Variable<int>(lastSyncCheck);
+    }
+    if (!nullToAbsent || lastSynced != null) {
+      map['last_synced'] = Variable<int>(lastSynced);
+    }
+    map['created'] = Variable<int>(created);
+    map['last_modified'] = Variable<int>(lastModified);
+    return map;
+  }
+
+  ReadingListsCompanion toCompanion(bool nullToAbsent) {
+    return ReadingListsCompanion(
+      id: Value(id),
+      title: Value(title),
+      summary: summary == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summary),
+      owner: Value(owner),
+      promoted: Value(promoted),
+      lastSyncCheck: lastSyncCheck == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncCheck),
+      lastSynced: lastSynced == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSynced),
+      created: Value(created),
+      lastModified: Value(lastModified),
+    );
+  }
+
+  factory ReadingListsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReadingListsData(
+      id: serializer.fromJson<int>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      summary: serializer.fromJson<String?>(json['summary']),
+      owner: serializer.fromJson<String>(json['owner']),
+      promoted: serializer.fromJson<int>(json['promoted']),
+      lastSyncCheck: serializer.fromJson<int?>(json['lastSyncCheck']),
+      lastSynced: serializer.fromJson<int?>(json['lastSynced']),
+      created: serializer.fromJson<int>(json['created']),
+      lastModified: serializer.fromJson<int>(json['lastModified']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'title': serializer.toJson<String>(title),
+      'summary': serializer.toJson<String?>(summary),
+      'owner': serializer.toJson<String>(owner),
+      'promoted': serializer.toJson<int>(promoted),
+      'lastSyncCheck': serializer.toJson<int?>(lastSyncCheck),
+      'lastSynced': serializer.toJson<int?>(lastSynced),
+      'created': serializer.toJson<int>(created),
+      'lastModified': serializer.toJson<int>(lastModified),
+    };
+  }
+
+  ReadingListsData copyWith({
+    int? id,
+    String? title,
+    Value<String?> summary = const Value.absent(),
+    String? owner,
+    int? promoted,
+    Value<int?> lastSyncCheck = const Value.absent(),
+    Value<int?> lastSynced = const Value.absent(),
+    int? created,
+    int? lastModified,
+  }) => ReadingListsData(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    summary: summary.present ? summary.value : this.summary,
+    owner: owner ?? this.owner,
+    promoted: promoted ?? this.promoted,
+    lastSyncCheck: lastSyncCheck.present
+        ? lastSyncCheck.value
+        : this.lastSyncCheck,
+    lastSynced: lastSynced.present ? lastSynced.value : this.lastSynced,
+    created: created ?? this.created,
+    lastModified: lastModified ?? this.lastModified,
+  );
+  ReadingListsData copyWithCompanion(ReadingListsCompanion data) {
+    return ReadingListsData(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      summary: data.summary.present ? data.summary.value : this.summary,
+      owner: data.owner.present ? data.owner.value : this.owner,
+      promoted: data.promoted.present ? data.promoted.value : this.promoted,
+      lastSyncCheck: data.lastSyncCheck.present
+          ? data.lastSyncCheck.value
+          : this.lastSyncCheck,
+      lastSynced: data.lastSynced.present
+          ? data.lastSynced.value
+          : this.lastSynced,
+      created: data.created.present ? data.created.value : this.created,
+      lastModified: data.lastModified.present
+          ? data.lastModified.value
+          : this.lastModified,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingListsData(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('summary: $summary, ')
+          ..write('owner: $owner, ')
+          ..write('promoted: $promoted, ')
+          ..write('lastSyncCheck: $lastSyncCheck, ')
+          ..write('lastSynced: $lastSynced, ')
+          ..write('created: $created, ')
+          ..write('lastModified: $lastModified')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    title,
+    summary,
+    owner,
+    promoted,
+    lastSyncCheck,
+    lastSynced,
+    created,
+    lastModified,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReadingListsData &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.summary == this.summary &&
+          other.owner == this.owner &&
+          other.promoted == this.promoted &&
+          other.lastSyncCheck == this.lastSyncCheck &&
+          other.lastSynced == this.lastSynced &&
+          other.created == this.created &&
+          other.lastModified == this.lastModified);
+}
+
+class ReadingListsCompanion extends UpdateCompanion<ReadingListsData> {
+  final Value<int> id;
+  final Value<String> title;
+  final Value<String?> summary;
+  final Value<String> owner;
+  final Value<int> promoted;
+  final Value<int?> lastSyncCheck;
+  final Value<int?> lastSynced;
+  final Value<int> created;
+  final Value<int> lastModified;
+  const ReadingListsCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.summary = const Value.absent(),
+    this.owner = const Value.absent(),
+    this.promoted = const Value.absent(),
+    this.lastSyncCheck = const Value.absent(),
+    this.lastSynced = const Value.absent(),
+    this.created = const Value.absent(),
+    this.lastModified = const Value.absent(),
+  });
+  ReadingListsCompanion.insert({
+    this.id = const Value.absent(),
+    required String title,
+    this.summary = const Value.absent(),
+    required String owner,
+    this.promoted = const Value.absent(),
+    this.lastSyncCheck = const Value.absent(),
+    this.lastSynced = const Value.absent(),
+    this.created = const Value.absent(),
+    this.lastModified = const Value.absent(),
+  }) : title = Value(title),
+       owner = Value(owner);
+  static Insertable<ReadingListsData> custom({
+    Expression<int>? id,
+    Expression<String>? title,
+    Expression<String>? summary,
+    Expression<String>? owner,
+    Expression<int>? promoted,
+    Expression<int>? lastSyncCheck,
+    Expression<int>? lastSynced,
+    Expression<int>? created,
+    Expression<int>? lastModified,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (summary != null) 'summary': summary,
+      if (owner != null) 'owner': owner,
+      if (promoted != null) 'promoted': promoted,
+      if (lastSyncCheck != null) 'last_sync_check': lastSyncCheck,
+      if (lastSynced != null) 'last_synced': lastSynced,
+      if (created != null) 'created': created,
+      if (lastModified != null) 'last_modified': lastModified,
+    });
+  }
+
+  ReadingListsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? title,
+    Value<String?>? summary,
+    Value<String>? owner,
+    Value<int>? promoted,
+    Value<int?>? lastSyncCheck,
+    Value<int?>? lastSynced,
+    Value<int>? created,
+    Value<int>? lastModified,
+  }) {
+    return ReadingListsCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      summary: summary ?? this.summary,
+      owner: owner ?? this.owner,
+      promoted: promoted ?? this.promoted,
+      lastSyncCheck: lastSyncCheck ?? this.lastSyncCheck,
+      lastSynced: lastSynced ?? this.lastSynced,
+      created: created ?? this.created,
+      lastModified: lastModified ?? this.lastModified,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (summary.present) {
+      map['summary'] = Variable<String>(summary.value);
+    }
+    if (owner.present) {
+      map['owner'] = Variable<String>(owner.value);
+    }
+    if (promoted.present) {
+      map['promoted'] = Variable<int>(promoted.value);
+    }
+    if (lastSyncCheck.present) {
+      map['last_sync_check'] = Variable<int>(lastSyncCheck.value);
+    }
+    if (lastSynced.present) {
+      map['last_synced'] = Variable<int>(lastSynced.value);
+    }
+    if (created.present) {
+      map['created'] = Variable<int>(created.value);
+    }
+    if (lastModified.present) {
+      map['last_modified'] = Variable<int>(lastModified.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingListsCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('summary: $summary, ')
+          ..write('owner: $owner, ')
+          ..write('promoted: $promoted, ')
+          ..write('lastSyncCheck: $lastSyncCheck, ')
+          ..write('lastSynced: $lastSynced, ')
+          ..write('created: $created, ')
+          ..write('lastModified: $lastModified')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class UserReadingLists extends Table
+    with TableInfo<UserReadingLists, UserReadingListsData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  UserReadingLists(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<int> readingListId = GeneratedColumn<int>(
+    'reading_list_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES reading_lists(id) ON DELETE CASCADE',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [userId, readingListId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'user_reading_lists';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId, readingListId};
+  @override
+  UserReadingListsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UserReadingListsData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
+      readingListId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reading_list_id'],
+      )!,
+    );
+  }
+
+  @override
+  UserReadingLists createAlias(String alias) {
+    return UserReadingLists(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_id, reading_list_id)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class UserReadingListsData extends DataClass
+    implements Insertable<UserReadingListsData> {
+  final int userId;
+  final int readingListId;
+  const UserReadingListsData({
+    required this.userId,
+    required this.readingListId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
+    map['reading_list_id'] = Variable<int>(readingListId);
+    return map;
+  }
+
+  UserReadingListsCompanion toCompanion(bool nullToAbsent) {
+    return UserReadingListsCompanion(
+      userId: Value(userId),
+      readingListId: Value(readingListId),
+    );
+  }
+
+  factory UserReadingListsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UserReadingListsData(
+      userId: serializer.fromJson<int>(json['userId']),
+      readingListId: serializer.fromJson<int>(json['readingListId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
+      'readingListId': serializer.toJson<int>(readingListId),
+    };
+  }
+
+  UserReadingListsData copyWith({int? userId, int? readingListId}) =>
+      UserReadingListsData(
+        userId: userId ?? this.userId,
+        readingListId: readingListId ?? this.readingListId,
+      );
+  UserReadingListsData copyWithCompanion(UserReadingListsCompanion data) {
+    return UserReadingListsData(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      readingListId: data.readingListId.present
+          ? data.readingListId.value
+          : this.readingListId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserReadingListsData(')
+          ..write('userId: $userId, ')
+          ..write('readingListId: $readingListId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(userId, readingListId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UserReadingListsData &&
+          other.userId == this.userId &&
+          other.readingListId == this.readingListId);
+}
+
+class UserReadingListsCompanion extends UpdateCompanion<UserReadingListsData> {
+  final Value<int> userId;
+  final Value<int> readingListId;
+  final Value<int> rowid;
+  const UserReadingListsCompanion({
+    this.userId = const Value.absent(),
+    this.readingListId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UserReadingListsCompanion.insert({
+    required int userId,
+    required int readingListId,
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       readingListId = Value(readingListId);
+  static Insertable<UserReadingListsData> custom({
+    Expression<int>? userId,
+    Expression<int>? readingListId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (readingListId != null) 'reading_list_id': readingListId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UserReadingListsCompanion copyWith({
+    Value<int>? userId,
+    Value<int>? readingListId,
+    Value<int>? rowid,
+  }) {
+    return UserReadingListsCompanion(
+      userId: userId ?? this.userId,
+      readingListId: readingListId ?? this.readingListId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (readingListId.present) {
+      map['reading_list_id'] = Variable<int>(readingListId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserReadingListsCompanion(')
+          ..write('userId: $userId, ')
+          ..write('readingListId: $readingListId, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -4614,22 +6644,6 @@ class Chapters extends Table with TableInfo<Chapters, ChaptersData> {
     $customConstraints: 'NOT NULL DEFAULT 0',
     defaultValue: const CustomExpression('0'),
   );
-  late final GeneratedColumn<int> remotePagesRead = GeneratedColumn<int>(
-    'remote_pages_read',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<int> remoteLastRead = GeneratedColumn<int>(
-    'remote_last_read',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
   late final GeneratedColumn<int> created = GeneratedColumn<int>(
     'created',
     aliasedName,
@@ -4673,8 +6687,6 @@ class Chapters extends Table with TableInfo<Chapters, ChaptersData> {
     publicationStatus,
     webLinks,
     totalReads,
-    remotePagesRead,
-    remoteLastRead,
     created,
     lastModified,
   ];
@@ -4793,14 +6805,6 @@ class Chapters extends Table with TableInfo<Chapters, ChaptersData> {
         DriftSqlType.int,
         data['${effectivePrefix}total_reads'],
       )!,
-      remotePagesRead: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}remote_pages_read'],
-      ),
-      remoteLastRead: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}remote_last_read'],
-      ),
       created: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created'],
@@ -4852,8 +6856,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
   final String publicationStatus;
   final String? webLinks;
   final int totalReads;
-  final int? remotePagesRead;
-  final int? remoteLastRead;
   final int created;
   final int lastModified;
   const ChaptersData({
@@ -4882,8 +6884,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
     required this.publicationStatus,
     this.webLinks,
     required this.totalReads,
-    this.remotePagesRead,
-    this.remoteLastRead,
     required this.created,
     required this.lastModified,
   });
@@ -4935,12 +6935,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
       map['web_links'] = Variable<String>(webLinks);
     }
     map['total_reads'] = Variable<int>(totalReads);
-    if (!nullToAbsent || remotePagesRead != null) {
-      map['remote_pages_read'] = Variable<int>(remotePagesRead);
-    }
-    if (!nullToAbsent || remoteLastRead != null) {
-      map['remote_last_read'] = Variable<int>(remoteLastRead);
-    }
     map['created'] = Variable<int>(created);
     map['last_modified'] = Variable<int>(lastModified);
     return map;
@@ -4991,12 +6985,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
           ? const Value.absent()
           : Value(webLinks),
       totalReads: Value(totalReads),
-      remotePagesRead: remotePagesRead == null && nullToAbsent
-          ? const Value.absent()
-          : Value(remotePagesRead),
-      remoteLastRead: remoteLastRead == null && nullToAbsent
-          ? const Value.absent()
-          : Value(remoteLastRead),
       created: Value(created),
       lastModified: Value(lastModified),
     );
@@ -5033,8 +7021,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
       publicationStatus: serializer.fromJson<String>(json['publicationStatus']),
       webLinks: serializer.fromJson<String?>(json['webLinks']),
       totalReads: serializer.fromJson<int>(json['totalReads']),
-      remotePagesRead: serializer.fromJson<int?>(json['remotePagesRead']),
-      remoteLastRead: serializer.fromJson<int?>(json['remoteLastRead']),
       created: serializer.fromJson<int>(json['created']),
       lastModified: serializer.fromJson<int>(json['lastModified']),
     );
@@ -5068,8 +7054,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
       'publicationStatus': serializer.toJson<String>(publicationStatus),
       'webLinks': serializer.toJson<String?>(webLinks),
       'totalReads': serializer.toJson<int>(totalReads),
-      'remotePagesRead': serializer.toJson<int?>(remotePagesRead),
-      'remoteLastRead': serializer.toJson<int?>(remoteLastRead),
       'created': serializer.toJson<int>(created),
       'lastModified': serializer.toJson<int>(lastModified),
     };
@@ -5101,8 +7085,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
     String? publicationStatus,
     Value<String?> webLinks = const Value.absent(),
     int? totalReads,
-    Value<int?> remotePagesRead = const Value.absent(),
-    Value<int?> remoteLastRead = const Value.absent(),
     int? created,
     int? lastModified,
   }) => ChaptersData(
@@ -5137,12 +7119,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
     publicationStatus: publicationStatus ?? this.publicationStatus,
     webLinks: webLinks.present ? webLinks.value : this.webLinks,
     totalReads: totalReads ?? this.totalReads,
-    remotePagesRead: remotePagesRead.present
-        ? remotePagesRead.value
-        : this.remotePagesRead,
-    remoteLastRead: remoteLastRead.present
-        ? remoteLastRead.value
-        : this.remoteLastRead,
     created: created ?? this.created,
     lastModified: lastModified ?? this.lastModified,
   );
@@ -5189,12 +7165,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
       totalReads: data.totalReads.present
           ? data.totalReads.value
           : this.totalReads,
-      remotePagesRead: data.remotePagesRead.present
-          ? data.remotePagesRead.value
-          : this.remotePagesRead,
-      remoteLastRead: data.remoteLastRead.present
-          ? data.remoteLastRead.value
-          : this.remoteLastRead,
       created: data.created.present ? data.created.value : this.created,
       lastModified: data.lastModified.present
           ? data.lastModified.value
@@ -5230,8 +7200,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
           ..write('publicationStatus: $publicationStatus, ')
           ..write('webLinks: $webLinks, ')
           ..write('totalReads: $totalReads, ')
-          ..write('remotePagesRead: $remotePagesRead, ')
-          ..write('remoteLastRead: $remoteLastRead, ')
           ..write('created: $created, ')
           ..write('lastModified: $lastModified')
           ..write(')'))
@@ -5265,8 +7233,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
     publicationStatus,
     webLinks,
     totalReads,
-    remotePagesRead,
-    remoteLastRead,
     created,
     lastModified,
   ]);
@@ -5299,8 +7265,6 @@ class ChaptersData extends DataClass implements Insertable<ChaptersData> {
           other.publicationStatus == this.publicationStatus &&
           other.webLinks == this.webLinks &&
           other.totalReads == this.totalReads &&
-          other.remotePagesRead == this.remotePagesRead &&
-          other.remoteLastRead == this.remoteLastRead &&
           other.created == this.created &&
           other.lastModified == this.lastModified);
 }
@@ -5331,8 +7295,6 @@ class ChaptersCompanion extends UpdateCompanion<ChaptersData> {
   final Value<String> publicationStatus;
   final Value<String?> webLinks;
   final Value<int> totalReads;
-  final Value<int?> remotePagesRead;
-  final Value<int?> remoteLastRead;
   final Value<int> created;
   final Value<int> lastModified;
   const ChaptersCompanion({
@@ -5361,8 +7323,6 @@ class ChaptersCompanion extends UpdateCompanion<ChaptersData> {
     this.publicationStatus = const Value.absent(),
     this.webLinks = const Value.absent(),
     this.totalReads = const Value.absent(),
-    this.remotePagesRead = const Value.absent(),
-    this.remoteLastRead = const Value.absent(),
     this.created = const Value.absent(),
     this.lastModified = const Value.absent(),
   });
@@ -5392,8 +7352,6 @@ class ChaptersCompanion extends UpdateCompanion<ChaptersData> {
     required String publicationStatus,
     this.webLinks = const Value.absent(),
     this.totalReads = const Value.absent(),
-    this.remotePagesRead = const Value.absent(),
-    this.remoteLastRead = const Value.absent(),
     required int created,
     required int lastModified,
   }) : volumeId = Value(volumeId),
@@ -5435,8 +7393,6 @@ class ChaptersCompanion extends UpdateCompanion<ChaptersData> {
     Expression<String>? publicationStatus,
     Expression<String>? webLinks,
     Expression<int>? totalReads,
-    Expression<int>? remotePagesRead,
-    Expression<int>? remoteLastRead,
     Expression<int>? created,
     Expression<int>? lastModified,
   }) {
@@ -5466,8 +7422,6 @@ class ChaptersCompanion extends UpdateCompanion<ChaptersData> {
       if (publicationStatus != null) 'publication_status': publicationStatus,
       if (webLinks != null) 'web_links': webLinks,
       if (totalReads != null) 'total_reads': totalReads,
-      if (remotePagesRead != null) 'remote_pages_read': remotePagesRead,
-      if (remoteLastRead != null) 'remote_last_read': remoteLastRead,
       if (created != null) 'created': created,
       if (lastModified != null) 'last_modified': lastModified,
     });
@@ -5499,8 +7453,6 @@ class ChaptersCompanion extends UpdateCompanion<ChaptersData> {
     Value<String>? publicationStatus,
     Value<String?>? webLinks,
     Value<int>? totalReads,
-    Value<int?>? remotePagesRead,
-    Value<int?>? remoteLastRead,
     Value<int>? created,
     Value<int>? lastModified,
   }) {
@@ -5530,8 +7482,6 @@ class ChaptersCompanion extends UpdateCompanion<ChaptersData> {
       publicationStatus: publicationStatus ?? this.publicationStatus,
       webLinks: webLinks ?? this.webLinks,
       totalReads: totalReads ?? this.totalReads,
-      remotePagesRead: remotePagesRead ?? this.remotePagesRead,
-      remoteLastRead: remoteLastRead ?? this.remoteLastRead,
       created: created ?? this.created,
       lastModified: lastModified ?? this.lastModified,
     );
@@ -5615,12 +7565,6 @@ class ChaptersCompanion extends UpdateCompanion<ChaptersData> {
     if (totalReads.present) {
       map['total_reads'] = Variable<int>(totalReads.value);
     }
-    if (remotePagesRead.present) {
-      map['remote_pages_read'] = Variable<int>(remotePagesRead.value);
-    }
-    if (remoteLastRead.present) {
-      map['remote_last_read'] = Variable<int>(remoteLastRead.value);
-    }
     if (created.present) {
       map['created'] = Variable<int>(created.value);
     }
@@ -5658,10 +7602,298 @@ class ChaptersCompanion extends UpdateCompanion<ChaptersData> {
           ..write('publicationStatus: $publicationStatus, ')
           ..write('webLinks: $webLinks, ')
           ..write('totalReads: $totalReads, ')
-          ..write('remotePagesRead: $remotePagesRead, ')
-          ..write('remoteLastRead: $remoteLastRead, ')
           ..write('created: $created, ')
           ..write('lastModified: $lastModified')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class UserChapters extends Table
+    with TableInfo<UserChapters, UserChaptersData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  UserChapters(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<int> chapterId = GeneratedColumn<int>(
+    'chapter_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES chapters(id) ON DELETE CASCADE',
+  );
+  late final GeneratedColumn<int> remotePagesRead = GeneratedColumn<int>(
+    'remote_pages_read',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<int> remoteLastRead = GeneratedColumn<int>(
+    'remote_last_read',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    userId,
+    chapterId,
+    remotePagesRead,
+    remoteLastRead,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'user_chapters';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {userId, chapterId};
+  @override
+  UserChaptersData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return UserChaptersData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
+      chapterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chapter_id'],
+      )!,
+      remotePagesRead: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remote_pages_read'],
+      ),
+      remoteLastRead: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remote_last_read'],
+      ),
+    );
+  }
+
+  @override
+  UserChapters createAlias(String alias) {
+    return UserChapters(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_id, chapter_id)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class UserChaptersData extends DataClass
+    implements Insertable<UserChaptersData> {
+  final int userId;
+  final int chapterId;
+  final int? remotePagesRead;
+  final int? remoteLastRead;
+  const UserChaptersData({
+    required this.userId,
+    required this.chapterId,
+    this.remotePagesRead,
+    this.remoteLastRead,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
+    map['chapter_id'] = Variable<int>(chapterId);
+    if (!nullToAbsent || remotePagesRead != null) {
+      map['remote_pages_read'] = Variable<int>(remotePagesRead);
+    }
+    if (!nullToAbsent || remoteLastRead != null) {
+      map['remote_last_read'] = Variable<int>(remoteLastRead);
+    }
+    return map;
+  }
+
+  UserChaptersCompanion toCompanion(bool nullToAbsent) {
+    return UserChaptersCompanion(
+      userId: Value(userId),
+      chapterId: Value(chapterId),
+      remotePagesRead: remotePagesRead == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remotePagesRead),
+      remoteLastRead: remoteLastRead == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteLastRead),
+    );
+  }
+
+  factory UserChaptersData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return UserChaptersData(
+      userId: serializer.fromJson<int>(json['userId']),
+      chapterId: serializer.fromJson<int>(json['chapterId']),
+      remotePagesRead: serializer.fromJson<int?>(json['remotePagesRead']),
+      remoteLastRead: serializer.fromJson<int?>(json['remoteLastRead']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
+      'chapterId': serializer.toJson<int>(chapterId),
+      'remotePagesRead': serializer.toJson<int?>(remotePagesRead),
+      'remoteLastRead': serializer.toJson<int?>(remoteLastRead),
+    };
+  }
+
+  UserChaptersData copyWith({
+    int? userId,
+    int? chapterId,
+    Value<int?> remotePagesRead = const Value.absent(),
+    Value<int?> remoteLastRead = const Value.absent(),
+  }) => UserChaptersData(
+    userId: userId ?? this.userId,
+    chapterId: chapterId ?? this.chapterId,
+    remotePagesRead: remotePagesRead.present
+        ? remotePagesRead.value
+        : this.remotePagesRead,
+    remoteLastRead: remoteLastRead.present
+        ? remoteLastRead.value
+        : this.remoteLastRead,
+  );
+  UserChaptersData copyWithCompanion(UserChaptersCompanion data) {
+    return UserChaptersData(
+      userId: data.userId.present ? data.userId.value : this.userId,
+      chapterId: data.chapterId.present ? data.chapterId.value : this.chapterId,
+      remotePagesRead: data.remotePagesRead.present
+          ? data.remotePagesRead.value
+          : this.remotePagesRead,
+      remoteLastRead: data.remoteLastRead.present
+          ? data.remoteLastRead.value
+          : this.remoteLastRead,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserChaptersData(')
+          ..write('userId: $userId, ')
+          ..write('chapterId: $chapterId, ')
+          ..write('remotePagesRead: $remotePagesRead, ')
+          ..write('remoteLastRead: $remoteLastRead')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(userId, chapterId, remotePagesRead, remoteLastRead);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is UserChaptersData &&
+          other.userId == this.userId &&
+          other.chapterId == this.chapterId &&
+          other.remotePagesRead == this.remotePagesRead &&
+          other.remoteLastRead == this.remoteLastRead);
+}
+
+class UserChaptersCompanion extends UpdateCompanion<UserChaptersData> {
+  final Value<int> userId;
+  final Value<int> chapterId;
+  final Value<int?> remotePagesRead;
+  final Value<int?> remoteLastRead;
+  final Value<int> rowid;
+  const UserChaptersCompanion({
+    this.userId = const Value.absent(),
+    this.chapterId = const Value.absent(),
+    this.remotePagesRead = const Value.absent(),
+    this.remoteLastRead = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  UserChaptersCompanion.insert({
+    required int userId,
+    required int chapterId,
+    this.remotePagesRead = const Value.absent(),
+    this.remoteLastRead = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       chapterId = Value(chapterId);
+  static Insertable<UserChaptersData> custom({
+    Expression<int>? userId,
+    Expression<int>? chapterId,
+    Expression<int>? remotePagesRead,
+    Expression<int>? remoteLastRead,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
+      if (chapterId != null) 'chapter_id': chapterId,
+      if (remotePagesRead != null) 'remote_pages_read': remotePagesRead,
+      if (remoteLastRead != null) 'remote_last_read': remoteLastRead,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  UserChaptersCompanion copyWith({
+    Value<int>? userId,
+    Value<int>? chapterId,
+    Value<int?>? remotePagesRead,
+    Value<int?>? remoteLastRead,
+    Value<int>? rowid,
+  }) {
+    return UserChaptersCompanion(
+      userId: userId ?? this.userId,
+      chapterId: chapterId ?? this.chapterId,
+      remotePagesRead: remotePagesRead ?? this.remotePagesRead,
+      remoteLastRead: remoteLastRead ?? this.remoteLastRead,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (chapterId.present) {
+      map['chapter_id'] = Variable<int>(chapterId.value);
+    }
+    if (remotePagesRead.present) {
+      map['remote_pages_read'] = Variable<int>(remotePagesRead.value);
+    }
+    if (remoteLastRead.present) {
+      map['remote_last_read'] = Variable<int>(remoteLastRead.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('UserChaptersCompanion(')
+          ..write('userId: $userId, ')
+          ..write('chapterId: $chapterId, ')
+          ..write('remotePagesRead: $remotePagesRead, ')
+          ..write('remoteLastRead: $remoteLastRead, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -6515,12 +8747,21 @@ class ReadingProgress extends Table
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   ReadingProgress(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
   late final GeneratedColumn<int> chapterId = GeneratedColumn<int>(
     'chapter_id',
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
+    requiredDuringInsert: true,
     $customConstraints: 'NOT NULL REFERENCES chapters(id) ON DELETE CASCADE',
   );
   late final GeneratedColumn<int> volumeId = GeneratedColumn<int>(
@@ -6606,6 +8847,7 @@ class ReadingProgress extends Table
   );
   @override
   List<GeneratedColumn> get $columns => [
+    userId,
     chapterId,
     volumeId,
     seriesId,
@@ -6623,11 +8865,15 @@ class ReadingProgress extends Table
   String get actualTableName => $name;
   static const String $name = 'reading_progress';
   @override
-  Set<GeneratedColumn> get $primaryKey => {chapterId};
+  Set<GeneratedColumn> get $primaryKey => {userId, chapterId};
   @override
   ReadingProgressData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return ReadingProgressData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
       chapterId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}chapter_id'],
@@ -6677,13 +8923,16 @@ class ReadingProgress extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY (chapter_id)'];
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_id, chapter_id)',
+  ];
   @override
   bool get dontWriteConstraints => true;
 }
 
 class ReadingProgressData extends DataClass
     implements Insertable<ReadingProgressData> {
+  final int userId;
   final int chapterId;
   final int volumeId;
   final int seriesId;
@@ -6695,6 +8944,7 @@ class ReadingProgressData extends DataClass
   final int lastModified;
   final int dirty;
   const ReadingProgressData({
+    required this.userId,
     required this.chapterId,
     required this.volumeId,
     required this.seriesId,
@@ -6709,6 +8959,7 @@ class ReadingProgressData extends DataClass
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
     map['chapter_id'] = Variable<int>(chapterId);
     map['volume_id'] = Variable<int>(volumeId);
     map['series_id'] = Variable<int>(seriesId);
@@ -6726,6 +8977,7 @@ class ReadingProgressData extends DataClass
 
   ReadingProgressCompanion toCompanion(bool nullToAbsent) {
     return ReadingProgressCompanion(
+      userId: Value(userId),
       chapterId: Value(chapterId),
       volumeId: Value(volumeId),
       seriesId: Value(seriesId),
@@ -6747,6 +8999,7 @@ class ReadingProgressData extends DataClass
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return ReadingProgressData(
+      userId: serializer.fromJson<int>(json['userId']),
       chapterId: serializer.fromJson<int>(json['chapterId']),
       volumeId: serializer.fromJson<int>(json['volumeId']),
       seriesId: serializer.fromJson<int>(json['seriesId']),
@@ -6763,6 +9016,7 @@ class ReadingProgressData extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
       'chapterId': serializer.toJson<int>(chapterId),
       'volumeId': serializer.toJson<int>(volumeId),
       'seriesId': serializer.toJson<int>(seriesId),
@@ -6777,6 +9031,7 @@ class ReadingProgressData extends DataClass
   }
 
   ReadingProgressData copyWith({
+    int? userId,
     int? chapterId,
     int? volumeId,
     int? seriesId,
@@ -6788,6 +9043,7 @@ class ReadingProgressData extends DataClass
     int? lastModified,
     int? dirty,
   }) => ReadingProgressData(
+    userId: userId ?? this.userId,
     chapterId: chapterId ?? this.chapterId,
     volumeId: volumeId ?? this.volumeId,
     seriesId: seriesId ?? this.seriesId,
@@ -6801,6 +9057,7 @@ class ReadingProgressData extends DataClass
   );
   ReadingProgressData copyWithCompanion(ReadingProgressCompanion data) {
     return ReadingProgressData(
+      userId: data.userId.present ? data.userId.value : this.userId,
       chapterId: data.chapterId.present ? data.chapterId.value : this.chapterId,
       volumeId: data.volumeId.present ? data.volumeId.value : this.volumeId,
       seriesId: data.seriesId.present ? data.seriesId.value : this.seriesId,
@@ -6823,6 +9080,7 @@ class ReadingProgressData extends DataClass
   @override
   String toString() {
     return (StringBuffer('ReadingProgressData(')
+          ..write('userId: $userId, ')
           ..write('chapterId: $chapterId, ')
           ..write('volumeId: $volumeId, ')
           ..write('seriesId: $seriesId, ')
@@ -6839,6 +9097,7 @@ class ReadingProgressData extends DataClass
 
   @override
   int get hashCode => Object.hash(
+    userId,
     chapterId,
     volumeId,
     seriesId,
@@ -6854,6 +9113,7 @@ class ReadingProgressData extends DataClass
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is ReadingProgressData &&
+          other.userId == this.userId &&
           other.chapterId == this.chapterId &&
           other.volumeId == this.volumeId &&
           other.seriesId == this.seriesId &&
@@ -6867,6 +9127,7 @@ class ReadingProgressData extends DataClass
 }
 
 class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
+  final Value<int> userId;
   final Value<int> chapterId;
   final Value<int> volumeId;
   final Value<int> seriesId;
@@ -6877,7 +9138,9 @@ class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
   final Value<int> created;
   final Value<int> lastModified;
   final Value<int> dirty;
+  final Value<int> rowid;
   const ReadingProgressCompanion({
+    this.userId = const Value.absent(),
     this.chapterId = const Value.absent(),
     this.volumeId = const Value.absent(),
     this.seriesId = const Value.absent(),
@@ -6888,9 +9151,11 @@ class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
     this.created = const Value.absent(),
     this.lastModified = const Value.absent(),
     this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   ReadingProgressCompanion.insert({
-    this.chapterId = const Value.absent(),
+    required int userId,
+    required int chapterId,
     required int volumeId,
     required int seriesId,
     required int libraryId,
@@ -6900,10 +9165,14 @@ class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
     this.created = const Value.absent(),
     this.lastModified = const Value.absent(),
     this.dirty = const Value.absent(),
-  }) : volumeId = Value(volumeId),
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       chapterId = Value(chapterId),
+       volumeId = Value(volumeId),
        seriesId = Value(seriesId),
        libraryId = Value(libraryId);
   static Insertable<ReadingProgressData> custom({
+    Expression<int>? userId,
     Expression<int>? chapterId,
     Expression<int>? volumeId,
     Expression<int>? seriesId,
@@ -6914,8 +9183,10 @@ class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
     Expression<int>? created,
     Expression<int>? lastModified,
     Expression<int>? dirty,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
       if (chapterId != null) 'chapter_id': chapterId,
       if (volumeId != null) 'volume_id': volumeId,
       if (seriesId != null) 'series_id': seriesId,
@@ -6926,10 +9197,12 @@ class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
       if (created != null) 'created': created,
       if (lastModified != null) 'last_modified': lastModified,
       if (dirty != null) 'dirty': dirty,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   ReadingProgressCompanion copyWith({
+    Value<int>? userId,
     Value<int>? chapterId,
     Value<int>? volumeId,
     Value<int>? seriesId,
@@ -6940,8 +9213,10 @@ class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
     Value<int>? created,
     Value<int>? lastModified,
     Value<int>? dirty,
+    Value<int>? rowid,
   }) {
     return ReadingProgressCompanion(
+      userId: userId ?? this.userId,
       chapterId: chapterId ?? this.chapterId,
       volumeId: volumeId ?? this.volumeId,
       seriesId: seriesId ?? this.seriesId,
@@ -6952,12 +9227,16 @@ class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
       created: created ?? this.created,
       lastModified: lastModified ?? this.lastModified,
       dirty: dirty ?? this.dirty,
+      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
     if (chapterId.present) {
       map['chapter_id'] = Variable<int>(chapterId.value);
     }
@@ -6988,12 +9267,16 @@ class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
     if (dirty.present) {
       map['dirty'] = Variable<int>(dirty.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
   @override
   String toString() {
     return (StringBuffer('ReadingProgressCompanion(')
+          ..write('userId: $userId, ')
           ..write('chapterId: $chapterId, ')
           ..write('volumeId: $volumeId, ')
           ..write('seriesId: $seriesId, ')
@@ -7003,7 +9286,8 @@ class ReadingProgressCompanion extends UpdateCompanion<ReadingProgressData> {
           ..write('totalReads: $totalReads, ')
           ..write('created: $created, ')
           ..write('lastModified: $lastModified, ')
-          ..write('dirty: $dirty')
+          ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -7288,12 +9572,21 @@ class WantToRead extends Table with TableInfo<WantToRead, WantToReadData> {
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   WantToRead(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
   late final GeneratedColumn<int> seriesId = GeneratedColumn<int>(
     'series_id',
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
+    requiredDuringInsert: true,
     $customConstraints: 'NOT NULL REFERENCES series(id) ON DELETE CASCADE',
   );
   late final GeneratedColumn<int> isWantToRead = GeneratedColumn<int>(
@@ -7315,18 +9608,22 @@ class WantToRead extends Table with TableInfo<WantToRead, WantToReadData> {
     defaultValue: const CustomExpression('0'),
   );
   @override
-  List<GeneratedColumn> get $columns => [seriesId, isWantToRead, dirty];
+  List<GeneratedColumn> get $columns => [userId, seriesId, isWantToRead, dirty];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
   static const String $name = 'want_to_read';
   @override
-  Set<GeneratedColumn> get $primaryKey => {seriesId};
+  Set<GeneratedColumn> get $primaryKey => {userId, seriesId};
   @override
   WantToReadData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return WantToReadData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
       seriesId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}series_id'],
@@ -7348,16 +9645,20 @@ class WantToRead extends Table with TableInfo<WantToRead, WantToReadData> {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY (series_id)'];
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_id, series_id)',
+  ];
   @override
   bool get dontWriteConstraints => true;
 }
 
 class WantToReadData extends DataClass implements Insertable<WantToReadData> {
+  final int userId;
   final int seriesId;
   final int isWantToRead;
   final int dirty;
   const WantToReadData({
+    required this.userId,
     required this.seriesId,
     required this.isWantToRead,
     required this.dirty,
@@ -7365,6 +9666,7 @@ class WantToReadData extends DataClass implements Insertable<WantToReadData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
     map['series_id'] = Variable<int>(seriesId);
     map['is_want_to_read'] = Variable<int>(isWantToRead);
     map['dirty'] = Variable<int>(dirty);
@@ -7373,6 +9675,7 @@ class WantToReadData extends DataClass implements Insertable<WantToReadData> {
 
   WantToReadCompanion toCompanion(bool nullToAbsent) {
     return WantToReadCompanion(
+      userId: Value(userId),
       seriesId: Value(seriesId),
       isWantToRead: Value(isWantToRead),
       dirty: Value(dirty),
@@ -7385,6 +9688,7 @@ class WantToReadData extends DataClass implements Insertable<WantToReadData> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return WantToReadData(
+      userId: serializer.fromJson<int>(json['userId']),
       seriesId: serializer.fromJson<int>(json['seriesId']),
       isWantToRead: serializer.fromJson<int>(json['isWantToRead']),
       dirty: serializer.fromJson<int>(json['dirty']),
@@ -7394,20 +9698,27 @@ class WantToReadData extends DataClass implements Insertable<WantToReadData> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
       'seriesId': serializer.toJson<int>(seriesId),
       'isWantToRead': serializer.toJson<int>(isWantToRead),
       'dirty': serializer.toJson<int>(dirty),
     };
   }
 
-  WantToReadData copyWith({int? seriesId, int? isWantToRead, int? dirty}) =>
-      WantToReadData(
-        seriesId: seriesId ?? this.seriesId,
-        isWantToRead: isWantToRead ?? this.isWantToRead,
-        dirty: dirty ?? this.dirty,
-      );
+  WantToReadData copyWith({
+    int? userId,
+    int? seriesId,
+    int? isWantToRead,
+    int? dirty,
+  }) => WantToReadData(
+    userId: userId ?? this.userId,
+    seriesId: seriesId ?? this.seriesId,
+    isWantToRead: isWantToRead ?? this.isWantToRead,
+    dirty: dirty ?? this.dirty,
+  );
   WantToReadData copyWithCompanion(WantToReadCompanion data) {
     return WantToReadData(
+      userId: data.userId.present ? data.userId.value : this.userId,
       seriesId: data.seriesId.present ? data.seriesId.value : this.seriesId,
       isWantToRead: data.isWantToRead.present
           ? data.isWantToRead.value
@@ -7419,6 +9730,7 @@ class WantToReadData extends DataClass implements Insertable<WantToReadData> {
   @override
   String toString() {
     return (StringBuffer('WantToReadData(')
+          ..write('userId: $userId, ')
           ..write('seriesId: $seriesId, ')
           ..write('isWantToRead: $isWantToRead, ')
           ..write('dirty: $dirty')
@@ -7427,57 +9739,76 @@ class WantToReadData extends DataClass implements Insertable<WantToReadData> {
   }
 
   @override
-  int get hashCode => Object.hash(seriesId, isWantToRead, dirty);
+  int get hashCode => Object.hash(userId, seriesId, isWantToRead, dirty);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is WantToReadData &&
+          other.userId == this.userId &&
           other.seriesId == this.seriesId &&
           other.isWantToRead == this.isWantToRead &&
           other.dirty == this.dirty);
 }
 
 class WantToReadCompanion extends UpdateCompanion<WantToReadData> {
+  final Value<int> userId;
   final Value<int> seriesId;
   final Value<int> isWantToRead;
   final Value<int> dirty;
+  final Value<int> rowid;
   const WantToReadCompanion({
+    this.userId = const Value.absent(),
     this.seriesId = const Value.absent(),
     this.isWantToRead = const Value.absent(),
     this.dirty = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   WantToReadCompanion.insert({
-    this.seriesId = const Value.absent(),
+    required int userId,
+    required int seriesId,
     this.isWantToRead = const Value.absent(),
     this.dirty = const Value.absent(),
-  });
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       seriesId = Value(seriesId);
   static Insertable<WantToReadData> custom({
+    Expression<int>? userId,
     Expression<int>? seriesId,
     Expression<int>? isWantToRead,
     Expression<int>? dirty,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
       if (seriesId != null) 'series_id': seriesId,
       if (isWantToRead != null) 'is_want_to_read': isWantToRead,
       if (dirty != null) 'dirty': dirty,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   WantToReadCompanion copyWith({
+    Value<int>? userId,
     Value<int>? seriesId,
     Value<int>? isWantToRead,
     Value<int>? dirty,
+    Value<int>? rowid,
   }) {
     return WantToReadCompanion(
+      userId: userId ?? this.userId,
       seriesId: seriesId ?? this.seriesId,
       isWantToRead: isWantToRead ?? this.isWantToRead,
       dirty: dirty ?? this.dirty,
+      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
     if (seriesId.present) {
       map['series_id'] = Variable<int>(seriesId.value);
     }
@@ -7487,15 +9818,20 @@ class WantToReadCompanion extends UpdateCompanion<WantToReadData> {
     if (dirty.present) {
       map['dirty'] = Variable<int>(dirty.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
   @override
   String toString() {
     return (StringBuffer('WantToReadCompanion(')
+          ..write('userId: $userId, ')
           ..write('seriesId: $seriesId, ')
           ..write('isWantToRead: $isWantToRead, ')
-          ..write('dirty: $dirty')
+          ..write('dirty: $dirty, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -7514,6 +9850,15 @@ class Bookmarks extends Table with TableInfo<Bookmarks, BookmarksData> {
     type: DriftSqlType.int,
     requiredDuringInsert: false,
     $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
   );
   late final GeneratedColumn<int> serverId = GeneratedColumn<int>(
     'server_id',
@@ -7604,6 +9949,7 @@ class Bookmarks extends Table with TableInfo<Bookmarks, BookmarksData> {
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    userId,
     serverId,
     seriesId,
     volumeId,
@@ -7624,7 +9970,7 @@ class Bookmarks extends Table with TableInfo<Bookmarks, BookmarksData> {
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
   List<Set<GeneratedColumn>> get uniqueKeys => [
-    {chapterId, page, xPath, imageOffset},
+    {userId, chapterId, page, xPath, imageOffset},
   ];
   @override
   BookmarksData map(Map<String, dynamic> data, {String? tablePrefix}) {
@@ -7633,6 +9979,10 @@ class Bookmarks extends Table with TableInfo<Bookmarks, BookmarksData> {
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
       )!,
       serverId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -7684,7 +10034,7 @@ class Bookmarks extends Table with TableInfo<Bookmarks, BookmarksData> {
 
   @override
   List<String> get customConstraints => const [
-    'UNIQUE (chapter_id, page, x_path, image_offset)',
+    'UNIQUE (user_id, chapter_id, page, x_path, image_offset)',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -7692,6 +10042,7 @@ class Bookmarks extends Table with TableInfo<Bookmarks, BookmarksData> {
 
 class BookmarksData extends DataClass implements Insertable<BookmarksData> {
   final int id;
+  final int userId;
   final int? serverId;
   final int seriesId;
   final int volumeId;
@@ -7704,6 +10055,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
   final int removed;
   const BookmarksData({
     required this.id,
+    required this.userId,
     this.serverId,
     required this.seriesId,
     required this.volumeId,
@@ -7719,6 +10071,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['user_id'] = Variable<int>(userId);
     if (!nullToAbsent || serverId != null) {
       map['server_id'] = Variable<int>(serverId);
     }
@@ -7739,6 +10092,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
   BookmarksCompanion toCompanion(bool nullToAbsent) {
     return BookmarksCompanion(
       id: Value(id),
+      userId: Value(userId),
       serverId: serverId == null && nullToAbsent
           ? const Value.absent()
           : Value(serverId),
@@ -7763,6 +10117,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return BookmarksData(
       id: serializer.fromJson<int>(json['id']),
+      userId: serializer.fromJson<int>(json['userId']),
       serverId: serializer.fromJson<int?>(json['serverId']),
       seriesId: serializer.fromJson<int>(json['seriesId']),
       volumeId: serializer.fromJson<int>(json['volumeId']),
@@ -7780,6 +10135,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'userId': serializer.toJson<int>(userId),
       'serverId': serializer.toJson<int?>(serverId),
       'seriesId': serializer.toJson<int>(seriesId),
       'volumeId': serializer.toJson<int>(volumeId),
@@ -7795,6 +10151,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
 
   BookmarksData copyWith({
     int? id,
+    int? userId,
     Value<int?> serverId = const Value.absent(),
     int? seriesId,
     int? volumeId,
@@ -7807,6 +10164,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
     int? removed,
   }) => BookmarksData(
     id: id ?? this.id,
+    userId: userId ?? this.userId,
     serverId: serverId.present ? serverId.value : this.serverId,
     seriesId: seriesId ?? this.seriesId,
     volumeId: volumeId ?? this.volumeId,
@@ -7821,6 +10179,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
   BookmarksData copyWithCompanion(BookmarksCompanion data) {
     return BookmarksData(
       id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
       serverId: data.serverId.present ? data.serverId.value : this.serverId,
       seriesId: data.seriesId.present ? data.seriesId.value : this.seriesId,
       volumeId: data.volumeId.present ? data.volumeId.value : this.volumeId,
@@ -7840,6 +10199,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
   String toString() {
     return (StringBuffer('BookmarksData(')
           ..write('id: $id, ')
+          ..write('userId: $userId, ')
           ..write('serverId: $serverId, ')
           ..write('seriesId: $seriesId, ')
           ..write('volumeId: $volumeId, ')
@@ -7857,6 +10217,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
   @override
   int get hashCode => Object.hash(
     id,
+    userId,
     serverId,
     seriesId,
     volumeId,
@@ -7873,6 +10234,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
       identical(this, other) ||
       (other is BookmarksData &&
           other.id == this.id &&
+          other.userId == this.userId &&
           other.serverId == this.serverId &&
           other.seriesId == this.seriesId &&
           other.volumeId == this.volumeId &&
@@ -7887,6 +10249,7 @@ class BookmarksData extends DataClass implements Insertable<BookmarksData> {
 
 class BookmarksCompanion extends UpdateCompanion<BookmarksData> {
   final Value<int> id;
+  final Value<int> userId;
   final Value<int?> serverId;
   final Value<int> seriesId;
   final Value<int> volumeId;
@@ -7899,6 +10262,7 @@ class BookmarksCompanion extends UpdateCompanion<BookmarksData> {
   final Value<int> removed;
   const BookmarksCompanion({
     this.id = const Value.absent(),
+    this.userId = const Value.absent(),
     this.serverId = const Value.absent(),
     this.seriesId = const Value.absent(),
     this.volumeId = const Value.absent(),
@@ -7912,6 +10276,7 @@ class BookmarksCompanion extends UpdateCompanion<BookmarksData> {
   });
   BookmarksCompanion.insert({
     this.id = const Value.absent(),
+    required int userId,
     this.serverId = const Value.absent(),
     required int seriesId,
     required int volumeId,
@@ -7922,12 +10287,14 @@ class BookmarksCompanion extends UpdateCompanion<BookmarksData> {
     this.created = const Value.absent(),
     this.dirty = const Value.absent(),
     this.removed = const Value.absent(),
-  }) : seriesId = Value(seriesId),
+  }) : userId = Value(userId),
+       seriesId = Value(seriesId),
        volumeId = Value(volumeId),
        chapterId = Value(chapterId),
        page = Value(page);
   static Insertable<BookmarksData> custom({
     Expression<int>? id,
+    Expression<int>? userId,
     Expression<int>? serverId,
     Expression<int>? seriesId,
     Expression<int>? volumeId,
@@ -7941,6 +10308,7 @@ class BookmarksCompanion extends UpdateCompanion<BookmarksData> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
       if (serverId != null) 'server_id': serverId,
       if (seriesId != null) 'series_id': seriesId,
       if (volumeId != null) 'volume_id': volumeId,
@@ -7956,6 +10324,7 @@ class BookmarksCompanion extends UpdateCompanion<BookmarksData> {
 
   BookmarksCompanion copyWith({
     Value<int>? id,
+    Value<int>? userId,
     Value<int?>? serverId,
     Value<int>? seriesId,
     Value<int>? volumeId,
@@ -7969,6 +10338,7 @@ class BookmarksCompanion extends UpdateCompanion<BookmarksData> {
   }) {
     return BookmarksCompanion(
       id: id ?? this.id,
+      userId: userId ?? this.userId,
       serverId: serverId ?? this.serverId,
       seriesId: seriesId ?? this.seriesId,
       volumeId: volumeId ?? this.volumeId,
@@ -7987,6 +10357,9 @@ class BookmarksCompanion extends UpdateCompanion<BookmarksData> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
     }
     if (serverId.present) {
       map['server_id'] = Variable<int>(serverId.value);
@@ -8025,6 +10398,7 @@ class BookmarksCompanion extends UpdateCompanion<BookmarksData> {
   String toString() {
     return (StringBuffer('BookmarksCompanion(')
           ..write('id: $id, ')
+          ..write('userId: $userId, ')
           ..write('serverId: $serverId, ')
           ..write('seriesId: $seriesId, ')
           ..write('volumeId: $volumeId, ')
@@ -9096,12 +11470,21 @@ class HighlightSlots extends Table
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   HighlightSlots(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
   late final GeneratedColumn<int> slotNumber = GeneratedColumn<int>(
     'slot_number',
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
+    requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
   late final GeneratedColumn<int> red = GeneratedColumn<int>(
@@ -9137,18 +11520,29 @@ class HighlightSlots extends Table
     $customConstraints: 'NULL',
   );
   @override
-  List<GeneratedColumn> get $columns => [slotNumber, red, green, blue, alpha];
+  List<GeneratedColumn> get $columns => [
+    userId,
+    slotNumber,
+    red,
+    green,
+    blue,
+    alpha,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
   static const String $name = 'highlight_slots';
   @override
-  Set<GeneratedColumn> get $primaryKey => {slotNumber};
+  Set<GeneratedColumn> get $primaryKey => {userId, slotNumber};
   @override
   HighlightSlotsData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return HighlightSlotsData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
       slotNumber: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}slot_number'],
@@ -9178,19 +11572,23 @@ class HighlightSlots extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY (slot_number)'];
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_id, slot_number)',
+  ];
   @override
   bool get dontWriteConstraints => true;
 }
 
 class HighlightSlotsData extends DataClass
     implements Insertable<HighlightSlotsData> {
+  final int userId;
   final int slotNumber;
   final int? red;
   final int? green;
   final int? blue;
   final double? alpha;
   const HighlightSlotsData({
+    required this.userId,
     required this.slotNumber,
     this.red,
     this.green,
@@ -9200,6 +11598,7 @@ class HighlightSlotsData extends DataClass
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
     map['slot_number'] = Variable<int>(slotNumber);
     if (!nullToAbsent || red != null) {
       map['red'] = Variable<int>(red);
@@ -9218,6 +11617,7 @@ class HighlightSlotsData extends DataClass
 
   HighlightSlotsCompanion toCompanion(bool nullToAbsent) {
     return HighlightSlotsCompanion(
+      userId: Value(userId),
       slotNumber: Value(slotNumber),
       red: red == null && nullToAbsent ? const Value.absent() : Value(red),
       green: green == null && nullToAbsent
@@ -9236,6 +11636,7 @@ class HighlightSlotsData extends DataClass
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return HighlightSlotsData(
+      userId: serializer.fromJson<int>(json['userId']),
       slotNumber: serializer.fromJson<int>(json['slotNumber']),
       red: serializer.fromJson<int?>(json['red']),
       green: serializer.fromJson<int?>(json['green']),
@@ -9247,6 +11648,7 @@ class HighlightSlotsData extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
       'slotNumber': serializer.toJson<int>(slotNumber),
       'red': serializer.toJson<int?>(red),
       'green': serializer.toJson<int?>(green),
@@ -9256,12 +11658,14 @@ class HighlightSlotsData extends DataClass
   }
 
   HighlightSlotsData copyWith({
+    int? userId,
     int? slotNumber,
     Value<int?> red = const Value.absent(),
     Value<int?> green = const Value.absent(),
     Value<int?> blue = const Value.absent(),
     Value<double?> alpha = const Value.absent(),
   }) => HighlightSlotsData(
+    userId: userId ?? this.userId,
     slotNumber: slotNumber ?? this.slotNumber,
     red: red.present ? red.value : this.red,
     green: green.present ? green.value : this.green,
@@ -9270,6 +11674,7 @@ class HighlightSlotsData extends DataClass
   );
   HighlightSlotsData copyWithCompanion(HighlightSlotsCompanion data) {
     return HighlightSlotsData(
+      userId: data.userId.present ? data.userId.value : this.userId,
       slotNumber: data.slotNumber.present
           ? data.slotNumber.value
           : this.slotNumber,
@@ -9283,6 +11688,7 @@ class HighlightSlotsData extends DataClass
   @override
   String toString() {
     return (StringBuffer('HighlightSlotsData(')
+          ..write('userId: $userId, ')
           ..write('slotNumber: $slotNumber, ')
           ..write('red: $red, ')
           ..write('green: $green, ')
@@ -9293,11 +11699,12 @@ class HighlightSlotsData extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(slotNumber, red, green, blue, alpha);
+  int get hashCode => Object.hash(userId, slotNumber, red, green, blue, alpha);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is HighlightSlotsData &&
+          other.userId == this.userId &&
           other.slotNumber == this.slotNumber &&
           other.red == this.red &&
           other.green == this.green &&
@@ -9306,60 +11713,78 @@ class HighlightSlotsData extends DataClass
 }
 
 class HighlightSlotsCompanion extends UpdateCompanion<HighlightSlotsData> {
+  final Value<int> userId;
   final Value<int> slotNumber;
   final Value<int?> red;
   final Value<int?> green;
   final Value<int?> blue;
   final Value<double?> alpha;
+  final Value<int> rowid;
   const HighlightSlotsCompanion({
+    this.userId = const Value.absent(),
     this.slotNumber = const Value.absent(),
     this.red = const Value.absent(),
     this.green = const Value.absent(),
     this.blue = const Value.absent(),
     this.alpha = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   HighlightSlotsCompanion.insert({
-    this.slotNumber = const Value.absent(),
+    required int userId,
+    required int slotNumber,
     this.red = const Value.absent(),
     this.green = const Value.absent(),
     this.blue = const Value.absent(),
     this.alpha = const Value.absent(),
-  });
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       slotNumber = Value(slotNumber);
   static Insertable<HighlightSlotsData> custom({
+    Expression<int>? userId,
     Expression<int>? slotNumber,
     Expression<int>? red,
     Expression<int>? green,
     Expression<int>? blue,
     Expression<double>? alpha,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
       if (slotNumber != null) 'slot_number': slotNumber,
       if (red != null) 'red': red,
       if (green != null) 'green': green,
       if (blue != null) 'blue': blue,
       if (alpha != null) 'alpha': alpha,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   HighlightSlotsCompanion copyWith({
+    Value<int>? userId,
     Value<int>? slotNumber,
     Value<int?>? red,
     Value<int?>? green,
     Value<int?>? blue,
     Value<double?>? alpha,
+    Value<int>? rowid,
   }) {
     return HighlightSlotsCompanion(
+      userId: userId ?? this.userId,
       slotNumber: slotNumber ?? this.slotNumber,
       red: red ?? this.red,
       green: green ?? this.green,
       blue: blue ?? this.blue,
       alpha: alpha ?? this.alpha,
+      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
     if (slotNumber.present) {
       map['slot_number'] = Variable<int>(slotNumber.value);
     }
@@ -9375,17 +11800,22 @@ class HighlightSlotsCompanion extends UpdateCompanion<HighlightSlotsData> {
     if (alpha.present) {
       map['alpha'] = Variable<double>(alpha.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
   @override
   String toString() {
     return (StringBuffer('HighlightSlotsCompanion(')
+          ..write('userId: $userId, ')
           ..write('slotNumber: $slotNumber, ')
           ..write('red: $red, ')
           ..write('green: $green, ')
           ..write('blue: $blue, ')
-          ..write('alpha: $alpha')
+          ..write('alpha: $alpha, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -9705,19 +12135,20 @@ class DownloadedPagesCompanion extends UpdateCompanion<DownloadedPagesData> {
   }
 }
 
-class ServerSettings extends Table
-    with TableInfo<ServerSettings, ServerSettingsData> {
+class UserSettings extends Table
+    with TableInfo<UserSettings, UserSettingsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  ServerSettings(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<String> key = GeneratedColumn<String>(
-    'key',
+  UserSettings(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
     aliasedName,
     false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
   );
   late final GeneratedColumn<String> installVersion = GeneratedColumn<String>(
     'install_version',
@@ -9732,20 +12163,22 @@ class ServerSettings extends Table
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 30',
+    defaultValue: const CustomExpression('30'),
   );
   late final GeneratedColumn<int> onDeckUpdateDays = GeneratedColumn<int>(
     'on_deck_update_days',
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 7',
+    defaultValue: const CustomExpression('7'),
   );
   @override
   List<GeneratedColumn> get $columns => [
-    key,
+    userId,
     installVersion,
     onDeckProgressDays,
     onDeckUpdateDays,
@@ -9754,16 +12187,16 @@ class ServerSettings extends Table
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'server_settings';
+  static const String $name = 'user_settings';
   @override
-  Set<GeneratedColumn> get $primaryKey => {key};
+  Set<GeneratedColumn> get $primaryKey => {userId};
   @override
-  ServerSettingsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+  UserSettingsData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return ServerSettingsData(
-      key: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}key'],
+    return UserSettingsData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
       )!,
       installVersion: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -9781,24 +12214,24 @@ class ServerSettings extends Table
   }
 
   @override
-  ServerSettings createAlias(String alias) {
-    return ServerSettings(attachedDatabase, alias);
+  UserSettings createAlias(String alias) {
+    return UserSettings(attachedDatabase, alias);
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY ("key")'];
+  List<String> get customConstraints => const ['PRIMARY KEY (user_id)'];
   @override
   bool get dontWriteConstraints => true;
 }
 
-class ServerSettingsData extends DataClass
-    implements Insertable<ServerSettingsData> {
-  final String key;
+class UserSettingsData extends DataClass
+    implements Insertable<UserSettingsData> {
+  final int userId;
   final String? installVersion;
   final int onDeckProgressDays;
   final int onDeckUpdateDays;
-  const ServerSettingsData({
-    required this.key,
+  const UserSettingsData({
+    required this.userId,
     this.installVersion,
     required this.onDeckProgressDays,
     required this.onDeckUpdateDays,
@@ -9806,7 +12239,7 @@ class ServerSettingsData extends DataClass
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['key'] = Variable<String>(key);
+    map['user_id'] = Variable<int>(userId);
     if (!nullToAbsent || installVersion != null) {
       map['install_version'] = Variable<String>(installVersion);
     }
@@ -9815,9 +12248,9 @@ class ServerSettingsData extends DataClass
     return map;
   }
 
-  ServerSettingsCompanion toCompanion(bool nullToAbsent) {
-    return ServerSettingsCompanion(
-      key: Value(key),
+  UserSettingsCompanion toCompanion(bool nullToAbsent) {
+    return UserSettingsCompanion(
+      userId: Value(userId),
       installVersion: installVersion == null && nullToAbsent
           ? const Value.absent()
           : Value(installVersion),
@@ -9826,13 +12259,13 @@ class ServerSettingsData extends DataClass
     );
   }
 
-  factory ServerSettingsData.fromJson(
+  factory UserSettingsData.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return ServerSettingsData(
-      key: serializer.fromJson<String>(json['key']),
+    return UserSettingsData(
+      userId: serializer.fromJson<int>(json['userId']),
       installVersion: serializer.fromJson<String?>(json['installVersion']),
       onDeckProgressDays: serializer.fromJson<int>(json['onDeckProgressDays']),
       onDeckUpdateDays: serializer.fromJson<int>(json['onDeckUpdateDays']),
@@ -9842,29 +12275,29 @@ class ServerSettingsData extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'key': serializer.toJson<String>(key),
+      'userId': serializer.toJson<int>(userId),
       'installVersion': serializer.toJson<String?>(installVersion),
       'onDeckProgressDays': serializer.toJson<int>(onDeckProgressDays),
       'onDeckUpdateDays': serializer.toJson<int>(onDeckUpdateDays),
     };
   }
 
-  ServerSettingsData copyWith({
-    String? key,
+  UserSettingsData copyWith({
+    int? userId,
     Value<String?> installVersion = const Value.absent(),
     int? onDeckProgressDays,
     int? onDeckUpdateDays,
-  }) => ServerSettingsData(
-    key: key ?? this.key,
+  }) => UserSettingsData(
+    userId: userId ?? this.userId,
     installVersion: installVersion.present
         ? installVersion.value
         : this.installVersion,
     onDeckProgressDays: onDeckProgressDays ?? this.onDeckProgressDays,
     onDeckUpdateDays: onDeckUpdateDays ?? this.onDeckUpdateDays,
   );
-  ServerSettingsData copyWithCompanion(ServerSettingsCompanion data) {
-    return ServerSettingsData(
-      key: data.key.present ? data.key.value : this.key,
+  UserSettingsData copyWithCompanion(UserSettingsCompanion data) {
+    return UserSettingsData(
+      userId: data.userId.present ? data.userId.value : this.userId,
       installVersion: data.installVersion.present
           ? data.installVersion.value
           : this.installVersion,
@@ -9879,8 +12312,8 @@ class ServerSettingsData extends DataClass
 
   @override
   String toString() {
-    return (StringBuffer('ServerSettingsData(')
-          ..write('key: $key, ')
+    return (StringBuffer('UserSettingsData(')
+          ..write('userId: $userId, ')
           ..write('installVersion: $installVersion, ')
           ..write('onDeckProgressDays: $onDeckProgressDays, ')
           ..write('onDeckUpdateDays: $onDeckUpdateDays')
@@ -9890,77 +12323,68 @@ class ServerSettingsData extends DataClass
 
   @override
   int get hashCode =>
-      Object.hash(key, installVersion, onDeckProgressDays, onDeckUpdateDays);
+      Object.hash(userId, installVersion, onDeckProgressDays, onDeckUpdateDays);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is ServerSettingsData &&
-          other.key == this.key &&
+      (other is UserSettingsData &&
+          other.userId == this.userId &&
           other.installVersion == this.installVersion &&
           other.onDeckProgressDays == this.onDeckProgressDays &&
           other.onDeckUpdateDays == this.onDeckUpdateDays);
 }
 
-class ServerSettingsCompanion extends UpdateCompanion<ServerSettingsData> {
-  final Value<String> key;
+class UserSettingsCompanion extends UpdateCompanion<UserSettingsData> {
+  final Value<int> userId;
   final Value<String?> installVersion;
   final Value<int> onDeckProgressDays;
   final Value<int> onDeckUpdateDays;
-  final Value<int> rowid;
-  const ServerSettingsCompanion({
-    this.key = const Value.absent(),
+  const UserSettingsCompanion({
+    this.userId = const Value.absent(),
     this.installVersion = const Value.absent(),
     this.onDeckProgressDays = const Value.absent(),
     this.onDeckUpdateDays = const Value.absent(),
-    this.rowid = const Value.absent(),
   });
-  ServerSettingsCompanion.insert({
-    required String key,
+  UserSettingsCompanion.insert({
+    this.userId = const Value.absent(),
     this.installVersion = const Value.absent(),
-    required int onDeckProgressDays,
-    required int onDeckUpdateDays,
-    this.rowid = const Value.absent(),
-  }) : key = Value(key),
-       onDeckProgressDays = Value(onDeckProgressDays),
-       onDeckUpdateDays = Value(onDeckUpdateDays);
-  static Insertable<ServerSettingsData> custom({
-    Expression<String>? key,
+    this.onDeckProgressDays = const Value.absent(),
+    this.onDeckUpdateDays = const Value.absent(),
+  });
+  static Insertable<UserSettingsData> custom({
+    Expression<int>? userId,
     Expression<String>? installVersion,
     Expression<int>? onDeckProgressDays,
     Expression<int>? onDeckUpdateDays,
-    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (key != null) 'key': key,
+      if (userId != null) 'user_id': userId,
       if (installVersion != null) 'install_version': installVersion,
       if (onDeckProgressDays != null)
         'on_deck_progress_days': onDeckProgressDays,
       if (onDeckUpdateDays != null) 'on_deck_update_days': onDeckUpdateDays,
-      if (rowid != null) 'rowid': rowid,
     });
   }
 
-  ServerSettingsCompanion copyWith({
-    Value<String>? key,
+  UserSettingsCompanion copyWith({
+    Value<int>? userId,
     Value<String?>? installVersion,
     Value<int>? onDeckProgressDays,
     Value<int>? onDeckUpdateDays,
-    Value<int>? rowid,
   }) {
-    return ServerSettingsCompanion(
-      key: key ?? this.key,
+    return UserSettingsCompanion(
+      userId: userId ?? this.userId,
       installVersion: installVersion ?? this.installVersion,
       onDeckProgressDays: onDeckProgressDays ?? this.onDeckProgressDays,
       onDeckUpdateDays: onDeckUpdateDays ?? this.onDeckUpdateDays,
-      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (key.present) {
-      map['key'] = Variable<String>(key.value);
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
     }
     if (installVersion.present) {
       map['install_version'] = Variable<String>(installVersion.value);
@@ -9971,398 +12395,16 @@ class ServerSettingsCompanion extends UpdateCompanion<ServerSettingsData> {
     if (onDeckUpdateDays.present) {
       map['on_deck_update_days'] = Variable<int>(onDeckUpdateDays.value);
     }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
     return map;
   }
 
   @override
   String toString() {
-    return (StringBuffer('ServerSettingsCompanion(')
-          ..write('key: $key, ')
+    return (StringBuffer('UserSettingsCompanion(')
+          ..write('userId: $userId, ')
           ..write('installVersion: $installVersion, ')
           ..write('onDeckProgressDays: $onDeckProgressDays, ')
-          ..write('onDeckUpdateDays: $onDeckUpdateDays, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class Collections extends Table with TableInfo<Collections, CollectionsData> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  Collections(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> title = GeneratedColumn<String>(
-    'title',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
-    'summary',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> owner = GeneratedColumn<String>(
-    'owner',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<int> lastSynced = GeneratedColumn<int>(
-    'last_synced',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<int> created = GeneratedColumn<int>(
-    'created',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
-    defaultValue: const CustomExpression(
-      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
-    ),
-  );
-  late final GeneratedColumn<int> lastModified = GeneratedColumn<int>(
-    'last_modified',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
-    defaultValue: const CustomExpression(
-      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
-    ),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    title,
-    summary,
-    owner,
-    lastSynced,
-    created,
-    lastModified,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'collections';
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  CollectionsData map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return CollectionsData(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}id'],
-      )!,
-      title: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}title'],
-      )!,
-      summary: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}summary'],
-      ),
-      owner: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}owner'],
-      )!,
-      lastSynced: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}last_synced'],
-      )!,
-      created: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}created'],
-      )!,
-      lastModified: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}last_modified'],
-      )!,
-    );
-  }
-
-  @override
-  Collections createAlias(String alias) {
-    return Collections(attachedDatabase, alias);
-  }
-
-  @override
-  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
-  @override
-  bool get dontWriteConstraints => true;
-}
-
-class CollectionsData extends DataClass implements Insertable<CollectionsData> {
-  final int id;
-  final String title;
-  final String? summary;
-  final String owner;
-  final int lastSynced;
-  final int created;
-  final int lastModified;
-  const CollectionsData({
-    required this.id,
-    required this.title,
-    this.summary,
-    required this.owner,
-    required this.lastSynced,
-    required this.created,
-    required this.lastModified,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['title'] = Variable<String>(title);
-    if (!nullToAbsent || summary != null) {
-      map['summary'] = Variable<String>(summary);
-    }
-    map['owner'] = Variable<String>(owner);
-    map['last_synced'] = Variable<int>(lastSynced);
-    map['created'] = Variable<int>(created);
-    map['last_modified'] = Variable<int>(lastModified);
-    return map;
-  }
-
-  CollectionsCompanion toCompanion(bool nullToAbsent) {
-    return CollectionsCompanion(
-      id: Value(id),
-      title: Value(title),
-      summary: summary == null && nullToAbsent
-          ? const Value.absent()
-          : Value(summary),
-      owner: Value(owner),
-      lastSynced: Value(lastSynced),
-      created: Value(created),
-      lastModified: Value(lastModified),
-    );
-  }
-
-  factory CollectionsData.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return CollectionsData(
-      id: serializer.fromJson<int>(json['id']),
-      title: serializer.fromJson<String>(json['title']),
-      summary: serializer.fromJson<String?>(json['summary']),
-      owner: serializer.fromJson<String>(json['owner']),
-      lastSynced: serializer.fromJson<int>(json['lastSynced']),
-      created: serializer.fromJson<int>(json['created']),
-      lastModified: serializer.fromJson<int>(json['lastModified']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'title': serializer.toJson<String>(title),
-      'summary': serializer.toJson<String?>(summary),
-      'owner': serializer.toJson<String>(owner),
-      'lastSynced': serializer.toJson<int>(lastSynced),
-      'created': serializer.toJson<int>(created),
-      'lastModified': serializer.toJson<int>(lastModified),
-    };
-  }
-
-  CollectionsData copyWith({
-    int? id,
-    String? title,
-    Value<String?> summary = const Value.absent(),
-    String? owner,
-    int? lastSynced,
-    int? created,
-    int? lastModified,
-  }) => CollectionsData(
-    id: id ?? this.id,
-    title: title ?? this.title,
-    summary: summary.present ? summary.value : this.summary,
-    owner: owner ?? this.owner,
-    lastSynced: lastSynced ?? this.lastSynced,
-    created: created ?? this.created,
-    lastModified: lastModified ?? this.lastModified,
-  );
-  CollectionsData copyWithCompanion(CollectionsCompanion data) {
-    return CollectionsData(
-      id: data.id.present ? data.id.value : this.id,
-      title: data.title.present ? data.title.value : this.title,
-      summary: data.summary.present ? data.summary.value : this.summary,
-      owner: data.owner.present ? data.owner.value : this.owner,
-      lastSynced: data.lastSynced.present
-          ? data.lastSynced.value
-          : this.lastSynced,
-      created: data.created.present ? data.created.value : this.created,
-      lastModified: data.lastModified.present
-          ? data.lastModified.value
-          : this.lastModified,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('CollectionsData(')
-          ..write('id: $id, ')
-          ..write('title: $title, ')
-          ..write('summary: $summary, ')
-          ..write('owner: $owner, ')
-          ..write('lastSynced: $lastSynced, ')
-          ..write('created: $created, ')
-          ..write('lastModified: $lastModified')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode =>
-      Object.hash(id, title, summary, owner, lastSynced, created, lastModified);
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is CollectionsData &&
-          other.id == this.id &&
-          other.title == this.title &&
-          other.summary == this.summary &&
-          other.owner == this.owner &&
-          other.lastSynced == this.lastSynced &&
-          other.created == this.created &&
-          other.lastModified == this.lastModified);
-}
-
-class CollectionsCompanion extends UpdateCompanion<CollectionsData> {
-  final Value<int> id;
-  final Value<String> title;
-  final Value<String?> summary;
-  final Value<String> owner;
-  final Value<int> lastSynced;
-  final Value<int> created;
-  final Value<int> lastModified;
-  const CollectionsCompanion({
-    this.id = const Value.absent(),
-    this.title = const Value.absent(),
-    this.summary = const Value.absent(),
-    this.owner = const Value.absent(),
-    this.lastSynced = const Value.absent(),
-    this.created = const Value.absent(),
-    this.lastModified = const Value.absent(),
-  });
-  CollectionsCompanion.insert({
-    this.id = const Value.absent(),
-    required String title,
-    this.summary = const Value.absent(),
-    required String owner,
-    required int lastSynced,
-    this.created = const Value.absent(),
-    this.lastModified = const Value.absent(),
-  }) : title = Value(title),
-       owner = Value(owner),
-       lastSynced = Value(lastSynced);
-  static Insertable<CollectionsData> custom({
-    Expression<int>? id,
-    Expression<String>? title,
-    Expression<String>? summary,
-    Expression<String>? owner,
-    Expression<int>? lastSynced,
-    Expression<int>? created,
-    Expression<int>? lastModified,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (title != null) 'title': title,
-      if (summary != null) 'summary': summary,
-      if (owner != null) 'owner': owner,
-      if (lastSynced != null) 'last_synced': lastSynced,
-      if (created != null) 'created': created,
-      if (lastModified != null) 'last_modified': lastModified,
-    });
-  }
-
-  CollectionsCompanion copyWith({
-    Value<int>? id,
-    Value<String>? title,
-    Value<String?>? summary,
-    Value<String>? owner,
-    Value<int>? lastSynced,
-    Value<int>? created,
-    Value<int>? lastModified,
-  }) {
-    return CollectionsCompanion(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      summary: summary ?? this.summary,
-      owner: owner ?? this.owner,
-      lastSynced: lastSynced ?? this.lastSynced,
-      created: created ?? this.created,
-      lastModified: lastModified ?? this.lastModified,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
-    if (title.present) {
-      map['title'] = Variable<String>(title.value);
-    }
-    if (summary.present) {
-      map['summary'] = Variable<String>(summary.value);
-    }
-    if (owner.present) {
-      map['owner'] = Variable<String>(owner.value);
-    }
-    if (lastSynced.present) {
-      map['last_synced'] = Variable<int>(lastSynced.value);
-    }
-    if (created.present) {
-      map['created'] = Variable<int>(created.value);
-    }
-    if (lastModified.present) {
-      map['last_modified'] = Variable<int>(lastModified.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('CollectionsCompanion(')
-          ..write('id: $id, ')
-          ..write('title: $title, ')
-          ..write('summary: $summary, ')
-          ..write('owner: $owner, ')
-          ..write('lastSynced: $lastSynced, ')
-          ..write('created: $created, ')
-          ..write('lastModified: $lastModified')
+          ..write('onDeckUpdateDays: $onDeckUpdateDays')
           ..write(')'))
         .toString();
   }
@@ -10785,440 +12827,6 @@ class CollectionCoversCompanion extends UpdateCompanion<CollectionCoversData> {
     return (StringBuffer('CollectionCoversCompanion(')
           ..write('collectionId: $collectionId, ')
           ..write('path: $path, ')
-          ..write('lastModified: $lastModified')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class ReadingLists extends Table
-    with TableInfo<ReadingLists, ReadingListsData> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  ReadingLists(this.attachedDatabase, [this._alias]);
-  late final GeneratedColumn<int> id = GeneratedColumn<int>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> title = GeneratedColumn<String>(
-    'title',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<String> summary = GeneratedColumn<String>(
-    'summary',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<String> owner = GeneratedColumn<String>(
-    'owner',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumn<int> lastSyncCheck = GeneratedColumn<int>(
-    'last_sync_check',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<int> lastSynced = GeneratedColumn<int>(
-    'last_synced',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NULL',
-  );
-  late final GeneratedColumn<int> created = GeneratedColumn<int>(
-    'created',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
-    defaultValue: const CustomExpression(
-      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
-    ),
-  );
-  late final GeneratedColumn<int> lastModified = GeneratedColumn<int>(
-    'last_modified',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    $customConstraints: 'NOT NULL DEFAULT (CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER))',
-    defaultValue: const CustomExpression(
-      'CAST(strftime(\'%s\', CURRENT_TIMESTAMP) AS INTEGER)',
-    ),
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    title,
-    summary,
-    owner,
-    lastSyncCheck,
-    lastSynced,
-    created,
-    lastModified,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'reading_lists';
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  ReadingListsData map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return ReadingListsData(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}id'],
-      )!,
-      title: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}title'],
-      )!,
-      summary: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}summary'],
-      ),
-      owner: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}owner'],
-      )!,
-      lastSyncCheck: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}last_sync_check'],
-      ),
-      lastSynced: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}last_synced'],
-      ),
-      created: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}created'],
-      )!,
-      lastModified: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}last_modified'],
-      )!,
-    );
-  }
-
-  @override
-  ReadingLists createAlias(String alias) {
-    return ReadingLists(attachedDatabase, alias);
-  }
-
-  @override
-  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
-  @override
-  bool get dontWriteConstraints => true;
-}
-
-class ReadingListsData extends DataClass
-    implements Insertable<ReadingListsData> {
-  final int id;
-  final String title;
-  final String? summary;
-  final String owner;
-  final int? lastSyncCheck;
-  final int? lastSynced;
-  final int created;
-  final int lastModified;
-  const ReadingListsData({
-    required this.id,
-    required this.title,
-    this.summary,
-    required this.owner,
-    this.lastSyncCheck,
-    this.lastSynced,
-    required this.created,
-    required this.lastModified,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<int>(id);
-    map['title'] = Variable<String>(title);
-    if (!nullToAbsent || summary != null) {
-      map['summary'] = Variable<String>(summary);
-    }
-    map['owner'] = Variable<String>(owner);
-    if (!nullToAbsent || lastSyncCheck != null) {
-      map['last_sync_check'] = Variable<int>(lastSyncCheck);
-    }
-    if (!nullToAbsent || lastSynced != null) {
-      map['last_synced'] = Variable<int>(lastSynced);
-    }
-    map['created'] = Variable<int>(created);
-    map['last_modified'] = Variable<int>(lastModified);
-    return map;
-  }
-
-  ReadingListsCompanion toCompanion(bool nullToAbsent) {
-    return ReadingListsCompanion(
-      id: Value(id),
-      title: Value(title),
-      summary: summary == null && nullToAbsent
-          ? const Value.absent()
-          : Value(summary),
-      owner: Value(owner),
-      lastSyncCheck: lastSyncCheck == null && nullToAbsent
-          ? const Value.absent()
-          : Value(lastSyncCheck),
-      lastSynced: lastSynced == null && nullToAbsent
-          ? const Value.absent()
-          : Value(lastSynced),
-      created: Value(created),
-      lastModified: Value(lastModified),
-    );
-  }
-
-  factory ReadingListsData.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return ReadingListsData(
-      id: serializer.fromJson<int>(json['id']),
-      title: serializer.fromJson<String>(json['title']),
-      summary: serializer.fromJson<String?>(json['summary']),
-      owner: serializer.fromJson<String>(json['owner']),
-      lastSyncCheck: serializer.fromJson<int?>(json['lastSyncCheck']),
-      lastSynced: serializer.fromJson<int?>(json['lastSynced']),
-      created: serializer.fromJson<int>(json['created']),
-      lastModified: serializer.fromJson<int>(json['lastModified']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<int>(id),
-      'title': serializer.toJson<String>(title),
-      'summary': serializer.toJson<String?>(summary),
-      'owner': serializer.toJson<String>(owner),
-      'lastSyncCheck': serializer.toJson<int?>(lastSyncCheck),
-      'lastSynced': serializer.toJson<int?>(lastSynced),
-      'created': serializer.toJson<int>(created),
-      'lastModified': serializer.toJson<int>(lastModified),
-    };
-  }
-
-  ReadingListsData copyWith({
-    int? id,
-    String? title,
-    Value<String?> summary = const Value.absent(),
-    String? owner,
-    Value<int?> lastSyncCheck = const Value.absent(),
-    Value<int?> lastSynced = const Value.absent(),
-    int? created,
-    int? lastModified,
-  }) => ReadingListsData(
-    id: id ?? this.id,
-    title: title ?? this.title,
-    summary: summary.present ? summary.value : this.summary,
-    owner: owner ?? this.owner,
-    lastSyncCheck: lastSyncCheck.present
-        ? lastSyncCheck.value
-        : this.lastSyncCheck,
-    lastSynced: lastSynced.present ? lastSynced.value : this.lastSynced,
-    created: created ?? this.created,
-    lastModified: lastModified ?? this.lastModified,
-  );
-  ReadingListsData copyWithCompanion(ReadingListsCompanion data) {
-    return ReadingListsData(
-      id: data.id.present ? data.id.value : this.id,
-      title: data.title.present ? data.title.value : this.title,
-      summary: data.summary.present ? data.summary.value : this.summary,
-      owner: data.owner.present ? data.owner.value : this.owner,
-      lastSyncCheck: data.lastSyncCheck.present
-          ? data.lastSyncCheck.value
-          : this.lastSyncCheck,
-      lastSynced: data.lastSynced.present
-          ? data.lastSynced.value
-          : this.lastSynced,
-      created: data.created.present ? data.created.value : this.created,
-      lastModified: data.lastModified.present
-          ? data.lastModified.value
-          : this.lastModified,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('ReadingListsData(')
-          ..write('id: $id, ')
-          ..write('title: $title, ')
-          ..write('summary: $summary, ')
-          ..write('owner: $owner, ')
-          ..write('lastSyncCheck: $lastSyncCheck, ')
-          ..write('lastSynced: $lastSynced, ')
-          ..write('created: $created, ')
-          ..write('lastModified: $lastModified')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    title,
-    summary,
-    owner,
-    lastSyncCheck,
-    lastSynced,
-    created,
-    lastModified,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is ReadingListsData &&
-          other.id == this.id &&
-          other.title == this.title &&
-          other.summary == this.summary &&
-          other.owner == this.owner &&
-          other.lastSyncCheck == this.lastSyncCheck &&
-          other.lastSynced == this.lastSynced &&
-          other.created == this.created &&
-          other.lastModified == this.lastModified);
-}
-
-class ReadingListsCompanion extends UpdateCompanion<ReadingListsData> {
-  final Value<int> id;
-  final Value<String> title;
-  final Value<String?> summary;
-  final Value<String> owner;
-  final Value<int?> lastSyncCheck;
-  final Value<int?> lastSynced;
-  final Value<int> created;
-  final Value<int> lastModified;
-  const ReadingListsCompanion({
-    this.id = const Value.absent(),
-    this.title = const Value.absent(),
-    this.summary = const Value.absent(),
-    this.owner = const Value.absent(),
-    this.lastSyncCheck = const Value.absent(),
-    this.lastSynced = const Value.absent(),
-    this.created = const Value.absent(),
-    this.lastModified = const Value.absent(),
-  });
-  ReadingListsCompanion.insert({
-    this.id = const Value.absent(),
-    required String title,
-    this.summary = const Value.absent(),
-    required String owner,
-    this.lastSyncCheck = const Value.absent(),
-    this.lastSynced = const Value.absent(),
-    this.created = const Value.absent(),
-    this.lastModified = const Value.absent(),
-  }) : title = Value(title),
-       owner = Value(owner);
-  static Insertable<ReadingListsData> custom({
-    Expression<int>? id,
-    Expression<String>? title,
-    Expression<String>? summary,
-    Expression<String>? owner,
-    Expression<int>? lastSyncCheck,
-    Expression<int>? lastSynced,
-    Expression<int>? created,
-    Expression<int>? lastModified,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (title != null) 'title': title,
-      if (summary != null) 'summary': summary,
-      if (owner != null) 'owner': owner,
-      if (lastSyncCheck != null) 'last_sync_check': lastSyncCheck,
-      if (lastSynced != null) 'last_synced': lastSynced,
-      if (created != null) 'created': created,
-      if (lastModified != null) 'last_modified': lastModified,
-    });
-  }
-
-  ReadingListsCompanion copyWith({
-    Value<int>? id,
-    Value<String>? title,
-    Value<String?>? summary,
-    Value<String>? owner,
-    Value<int?>? lastSyncCheck,
-    Value<int?>? lastSynced,
-    Value<int>? created,
-    Value<int>? lastModified,
-  }) {
-    return ReadingListsCompanion(
-      id: id ?? this.id,
-      title: title ?? this.title,
-      summary: summary ?? this.summary,
-      owner: owner ?? this.owner,
-      lastSyncCheck: lastSyncCheck ?? this.lastSyncCheck,
-      lastSynced: lastSynced ?? this.lastSynced,
-      created: created ?? this.created,
-      lastModified: lastModified ?? this.lastModified,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<int>(id.value);
-    }
-    if (title.present) {
-      map['title'] = Variable<String>(title.value);
-    }
-    if (summary.present) {
-      map['summary'] = Variable<String>(summary.value);
-    }
-    if (owner.present) {
-      map['owner'] = Variable<String>(owner.value);
-    }
-    if (lastSyncCheck.present) {
-      map['last_sync_check'] = Variable<int>(lastSyncCheck.value);
-    }
-    if (lastSynced.present) {
-      map['last_synced'] = Variable<int>(lastSynced.value);
-    }
-    if (created.present) {
-      map['created'] = Variable<int>(created.value);
-    }
-    if (lastModified.present) {
-      map['last_modified'] = Variable<int>(lastModified.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('ReadingListsCompanion(')
-          ..write('id: $id, ')
-          ..write('title: $title, ')
-          ..write('summary: $summary, ')
-          ..write('owner: $owner, ')
-          ..write('lastSyncCheck: $lastSyncCheck, ')
-          ..write('lastSynced: $lastSynced, ')
-          ..write('created: $created, ')
           ..write('lastModified: $lastModified')
           ..write(')'))
         .toString();
@@ -11699,12 +13307,21 @@ class Sidenav extends Table with TableInfo<Sidenav, SidenavData> {
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   Sidenav(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
     'id',
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
+    requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
@@ -11749,6 +13366,7 @@ class Sidenav extends Table with TableInfo<Sidenav, SidenavData> {
   );
   @override
   List<GeneratedColumn> get $columns => [
+    userId,
     id,
     name,
     order,
@@ -11762,11 +13380,15 @@ class Sidenav extends Table with TableInfo<Sidenav, SidenavData> {
   String get actualTableName => $name;
   static const String $name = 'sidenav';
   @override
-  Set<GeneratedColumn> get $primaryKey => {id};
+  Set<GeneratedColumn> get $primaryKey => {userId, id};
   @override
   SidenavData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return SidenavData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -11800,12 +13422,13 @@ class Sidenav extends Table with TableInfo<Sidenav, SidenavData> {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (user_id, id)'];
   @override
   bool get dontWriteConstraints => true;
 }
 
 class SidenavData extends DataClass implements Insertable<SidenavData> {
+  final int userId;
   final int id;
   final String? name;
   final int order;
@@ -11813,6 +13436,7 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
   final String streamType;
   final int? libraryId;
   const SidenavData({
+    required this.userId,
     required this.id,
     this.name,
     required this.order,
@@ -11823,6 +13447,7 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || name != null) {
       map['name'] = Variable<String>(name);
@@ -11838,6 +13463,7 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
 
   SidenavCompanion toCompanion(bool nullToAbsent) {
     return SidenavCompanion(
+      userId: Value(userId),
       id: Value(id),
       name: name == null && nullToAbsent ? const Value.absent() : Value(name),
       order: Value(order),
@@ -11855,6 +13481,7 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return SidenavData(
+      userId: serializer.fromJson<int>(json['userId']),
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String?>(json['name']),
       order: serializer.fromJson<int>(json['order']),
@@ -11867,6 +13494,7 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String?>(name),
       'order': serializer.toJson<int>(order),
@@ -11877,6 +13505,7 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
   }
 
   SidenavData copyWith({
+    int? userId,
     int? id,
     Value<String?> name = const Value.absent(),
     int? order,
@@ -11884,6 +13513,7 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
     String? streamType,
     Value<int?> libraryId = const Value.absent(),
   }) => SidenavData(
+    userId: userId ?? this.userId,
     id: id ?? this.id,
     name: name.present ? name.value : this.name,
     order: order ?? this.order,
@@ -11893,6 +13523,7 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
   );
   SidenavData copyWithCompanion(SidenavCompanion data) {
     return SidenavData(
+      userId: data.userId.present ? data.userId.value : this.userId,
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       order: data.order.present ? data.order.value : this.order,
@@ -11907,6 +13538,7 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
   @override
   String toString() {
     return (StringBuffer('SidenavData(')
+          ..write('userId: $userId, ')
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('order: $order, ')
@@ -11919,11 +13551,12 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
 
   @override
   int get hashCode =>
-      Object.hash(id, name, order, visible, streamType, libraryId);
+      Object.hash(userId, id, name, order, visible, streamType, libraryId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SidenavData &&
+          other.userId == this.userId &&
           other.id == this.id &&
           other.name == this.name &&
           other.order == this.order &&
@@ -11933,69 +13566,88 @@ class SidenavData extends DataClass implements Insertable<SidenavData> {
 }
 
 class SidenavCompanion extends UpdateCompanion<SidenavData> {
+  final Value<int> userId;
   final Value<int> id;
   final Value<String?> name;
   final Value<int> order;
   final Value<int> visible;
   final Value<String> streamType;
   final Value<int?> libraryId;
+  final Value<int> rowid;
   const SidenavCompanion({
+    this.userId = const Value.absent(),
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.order = const Value.absent(),
     this.visible = const Value.absent(),
     this.streamType = const Value.absent(),
     this.libraryId = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   SidenavCompanion.insert({
-    this.id = const Value.absent(),
+    required int userId,
+    required int id,
     this.name = const Value.absent(),
     required int order,
     required int visible,
     required String streamType,
     this.libraryId = const Value.absent(),
-  }) : order = Value(order),
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       id = Value(id),
+       order = Value(order),
        visible = Value(visible),
        streamType = Value(streamType);
   static Insertable<SidenavData> custom({
+    Expression<int>? userId,
     Expression<int>? id,
     Expression<String>? name,
     Expression<int>? order,
     Expression<int>? visible,
     Expression<String>? streamType,
     Expression<int>? libraryId,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (order != null) 'order': order,
       if (visible != null) 'visible': visible,
       if (streamType != null) 'stream_type': streamType,
       if (libraryId != null) 'library_id': libraryId,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   SidenavCompanion copyWith({
+    Value<int>? userId,
     Value<int>? id,
     Value<String?>? name,
     Value<int>? order,
     Value<int>? visible,
     Value<String>? streamType,
     Value<int?>? libraryId,
+    Value<int>? rowid,
   }) {
     return SidenavCompanion(
+      userId: userId ?? this.userId,
       id: id ?? this.id,
       name: name ?? this.name,
       order: order ?? this.order,
       visible: visible ?? this.visible,
       streamType: streamType ?? this.streamType,
       libraryId: libraryId ?? this.libraryId,
+      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -12014,18 +13666,23 @@ class SidenavCompanion extends UpdateCompanion<SidenavData> {
     if (libraryId.present) {
       map['library_id'] = Variable<int>(libraryId.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
   @override
   String toString() {
     return (StringBuffer('SidenavCompanion(')
+          ..write('userId: $userId, ')
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('order: $order, ')
           ..write('visible: $visible, ')
           ..write('streamType: $streamType, ')
-          ..write('libraryId: $libraryId')
+          ..write('libraryId: $libraryId, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -12041,9 +13698,27 @@ class SmartFilters extends Table
     'id',
     aliasedName,
     false,
+    hasAutoIncrement: true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY AUTOINCREMENT',
+  );
+  late final GeneratedColumn<int> serverId = GeneratedColumn<int>(
+    'server_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
   );
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
     'name',
@@ -12094,6 +13769,8 @@ class SmartFilters extends Table
   @override
   List<GeneratedColumn> get $columns => [
     id,
+    serverId,
+    userId,
     name,
     filter,
     type,
@@ -12108,12 +13785,24 @@ class SmartFilters extends Table
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {userId, serverId},
+  ];
+  @override
   SmartFiltersData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return SmartFiltersData(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
+      )!,
+      serverId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}server_id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
       )!,
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
@@ -12144,7 +13833,7 @@ class SmartFilters extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
+  List<String> get customConstraints => const ['UNIQUE (user_id, server_id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -12152,6 +13841,8 @@ class SmartFilters extends Table
 class SmartFiltersData extends DataClass
     implements Insertable<SmartFiltersData> {
   final int id;
+  final int serverId;
+  final int userId;
   final String? name;
   final String? filter;
   final int type;
@@ -12159,6 +13850,8 @@ class SmartFiltersData extends DataClass
   final int created;
   const SmartFiltersData({
     required this.id,
+    required this.serverId,
+    required this.userId,
     this.name,
     this.filter,
     required this.type,
@@ -12169,6 +13862,8 @@ class SmartFiltersData extends DataClass
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
+    map['server_id'] = Variable<int>(serverId);
+    map['user_id'] = Variable<int>(userId);
     if (!nullToAbsent || name != null) {
       map['name'] = Variable<String>(name);
     }
@@ -12184,6 +13879,8 @@ class SmartFiltersData extends DataClass
   SmartFiltersCompanion toCompanion(bool nullToAbsent) {
     return SmartFiltersCompanion(
       id: Value(id),
+      serverId: Value(serverId),
+      userId: Value(userId),
       name: name == null && nullToAbsent ? const Value.absent() : Value(name),
       filter: filter == null && nullToAbsent
           ? const Value.absent()
@@ -12201,6 +13898,8 @@ class SmartFiltersData extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return SmartFiltersData(
       id: serializer.fromJson<int>(json['id']),
+      serverId: serializer.fromJson<int>(json['serverId']),
+      userId: serializer.fromJson<int>(json['userId']),
       name: serializer.fromJson<String?>(json['name']),
       filter: serializer.fromJson<String?>(json['filter']),
       type: serializer.fromJson<int>(json['type']),
@@ -12213,6 +13912,8 @@ class SmartFiltersData extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
+      'serverId': serializer.toJson<int>(serverId),
+      'userId': serializer.toJson<int>(userId),
       'name': serializer.toJson<String?>(name),
       'filter': serializer.toJson<String?>(filter),
       'type': serializer.toJson<int>(type),
@@ -12223,6 +13924,8 @@ class SmartFiltersData extends DataClass
 
   SmartFiltersData copyWith({
     int? id,
+    int? serverId,
+    int? userId,
     Value<String?> name = const Value.absent(),
     Value<String?> filter = const Value.absent(),
     int? type,
@@ -12230,6 +13933,8 @@ class SmartFiltersData extends DataClass
     int? created,
   }) => SmartFiltersData(
     id: id ?? this.id,
+    serverId: serverId ?? this.serverId,
+    userId: userId ?? this.userId,
     name: name.present ? name.value : this.name,
     filter: filter.present ? filter.value : this.filter,
     type: type ?? this.type,
@@ -12239,6 +13944,8 @@ class SmartFiltersData extends DataClass
   SmartFiltersData copyWithCompanion(SmartFiltersCompanion data) {
     return SmartFiltersData(
       id: data.id.present ? data.id.value : this.id,
+      serverId: data.serverId.present ? data.serverId.value : this.serverId,
+      userId: data.userId.present ? data.userId.value : this.userId,
       name: data.name.present ? data.name.value : this.name,
       filter: data.filter.present ? data.filter.value : this.filter,
       type: data.type.present ? data.type.value : this.type,
@@ -12253,6 +13960,8 @@ class SmartFiltersData extends DataClass
   String toString() {
     return (StringBuffer('SmartFiltersData(')
           ..write('id: $id, ')
+          ..write('serverId: $serverId, ')
+          ..write('userId: $userId, ')
           ..write('name: $name, ')
           ..write('filter: $filter, ')
           ..write('type: $type, ')
@@ -12263,13 +13972,23 @@ class SmartFiltersData extends DataClass
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, filter, type, lastModified, created);
+  int get hashCode => Object.hash(
+    id,
+    serverId,
+    userId,
+    name,
+    filter,
+    type,
+    lastModified,
+    created,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SmartFiltersData &&
           other.id == this.id &&
+          other.serverId == this.serverId &&
+          other.userId == this.userId &&
           other.name == this.name &&
           other.filter == this.filter &&
           other.type == this.type &&
@@ -12279,6 +13998,8 @@ class SmartFiltersData extends DataClass
 
 class SmartFiltersCompanion extends UpdateCompanion<SmartFiltersData> {
   final Value<int> id;
+  final Value<int> serverId;
+  final Value<int> userId;
   final Value<String?> name;
   final Value<String?> filter;
   final Value<int> type;
@@ -12286,6 +14007,8 @@ class SmartFiltersCompanion extends UpdateCompanion<SmartFiltersData> {
   final Value<int> created;
   const SmartFiltersCompanion({
     this.id = const Value.absent(),
+    this.serverId = const Value.absent(),
+    this.userId = const Value.absent(),
     this.name = const Value.absent(),
     this.filter = const Value.absent(),
     this.type = const Value.absent(),
@@ -12294,14 +14017,20 @@ class SmartFiltersCompanion extends UpdateCompanion<SmartFiltersData> {
   });
   SmartFiltersCompanion.insert({
     this.id = const Value.absent(),
+    required int serverId,
+    required int userId,
     this.name = const Value.absent(),
     this.filter = const Value.absent(),
     required int type,
     this.lastModified = const Value.absent(),
     this.created = const Value.absent(),
-  }) : type = Value(type);
+  }) : serverId = Value(serverId),
+       userId = Value(userId),
+       type = Value(type);
   static Insertable<SmartFiltersData> custom({
     Expression<int>? id,
+    Expression<int>? serverId,
+    Expression<int>? userId,
     Expression<String>? name,
     Expression<String>? filter,
     Expression<int>? type,
@@ -12310,6 +14039,8 @@ class SmartFiltersCompanion extends UpdateCompanion<SmartFiltersData> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
+      if (serverId != null) 'server_id': serverId,
+      if (userId != null) 'user_id': userId,
       if (name != null) 'name': name,
       if (filter != null) 'filter': filter,
       if (type != null) 'type': type,
@@ -12320,6 +14051,8 @@ class SmartFiltersCompanion extends UpdateCompanion<SmartFiltersData> {
 
   SmartFiltersCompanion copyWith({
     Value<int>? id,
+    Value<int>? serverId,
+    Value<int>? userId,
     Value<String?>? name,
     Value<String?>? filter,
     Value<int>? type,
@@ -12328,6 +14061,8 @@ class SmartFiltersCompanion extends UpdateCompanion<SmartFiltersData> {
   }) {
     return SmartFiltersCompanion(
       id: id ?? this.id,
+      serverId: serverId ?? this.serverId,
+      userId: userId ?? this.userId,
       name: name ?? this.name,
       filter: filter ?? this.filter,
       type: type ?? this.type,
@@ -12341,6 +14076,12 @@ class SmartFiltersCompanion extends UpdateCompanion<SmartFiltersData> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<int>(id.value);
+    }
+    if (serverId.present) {
+      map['server_id'] = Variable<int>(serverId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -12364,6 +14105,8 @@ class SmartFiltersCompanion extends UpdateCompanion<SmartFiltersData> {
   String toString() {
     return (StringBuffer('SmartFiltersCompanion(')
           ..write('id: $id, ')
+          ..write('serverId: $serverId, ')
+          ..write('userId: $userId, ')
           ..write('name: $name, ')
           ..write('filter: $filter, ')
           ..write('type: $type, ')
@@ -12379,12 +14122,21 @@ class Dashboard extends Table with TableInfo<Dashboard, DashboardData> {
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   Dashboard(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
     'id',
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
+    requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
   late final GeneratedColumn<String> name = GeneratedColumn<String>(
@@ -12429,6 +14181,7 @@ class Dashboard extends Table with TableInfo<Dashboard, DashboardData> {
   );
   @override
   List<GeneratedColumn> get $columns => [
+    userId,
     id,
     name,
     order,
@@ -12442,11 +14195,15 @@ class Dashboard extends Table with TableInfo<Dashboard, DashboardData> {
   String get actualTableName => $name;
   static const String $name = 'dashboard';
   @override
-  Set<GeneratedColumn> get $primaryKey => {id};
+  Set<GeneratedColumn> get $primaryKey => {userId, id};
   @override
   DashboardData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return DashboardData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
@@ -12480,12 +14237,13 @@ class Dashboard extends Table with TableInfo<Dashboard, DashboardData> {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (user_id, id)'];
   @override
   bool get dontWriteConstraints => true;
 }
 
 class DashboardData extends DataClass implements Insertable<DashboardData> {
+  final int userId;
   final int id;
   final String? name;
   final int order;
@@ -12493,6 +14251,7 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
   final String type;
   final int? smartFilterId;
   const DashboardData({
+    required this.userId,
     required this.id,
     this.name,
     required this.order,
@@ -12503,6 +14262,7 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || name != null) {
       map['name'] = Variable<String>(name);
@@ -12518,6 +14278,7 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
 
   DashboardCompanion toCompanion(bool nullToAbsent) {
     return DashboardCompanion(
+      userId: Value(userId),
       id: Value(id),
       name: name == null && nullToAbsent ? const Value.absent() : Value(name),
       order: Value(order),
@@ -12535,6 +14296,7 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return DashboardData(
+      userId: serializer.fromJson<int>(json['userId']),
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String?>(json['name']),
       order: serializer.fromJson<int>(json['order']),
@@ -12547,6 +14309,7 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String?>(name),
       'order': serializer.toJson<int>(order),
@@ -12557,6 +14320,7 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
   }
 
   DashboardData copyWith({
+    int? userId,
     int? id,
     Value<String?> name = const Value.absent(),
     int? order,
@@ -12564,6 +14328,7 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
     String? type,
     Value<int?> smartFilterId = const Value.absent(),
   }) => DashboardData(
+    userId: userId ?? this.userId,
     id: id ?? this.id,
     name: name.present ? name.value : this.name,
     order: order ?? this.order,
@@ -12575,6 +14340,7 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
   );
   DashboardData copyWithCompanion(DashboardCompanion data) {
     return DashboardData(
+      userId: data.userId.present ? data.userId.value : this.userId,
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
       order: data.order.present ? data.order.value : this.order,
@@ -12589,6 +14355,7 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
   @override
   String toString() {
     return (StringBuffer('DashboardData(')
+          ..write('userId: $userId, ')
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('order: $order, ')
@@ -12601,11 +14368,12 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
 
   @override
   int get hashCode =>
-      Object.hash(id, name, order, visible, type, smartFilterId);
+      Object.hash(userId, id, name, order, visible, type, smartFilterId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DashboardData &&
+          other.userId == this.userId &&
           other.id == this.id &&
           other.name == this.name &&
           other.order == this.order &&
@@ -12615,69 +14383,88 @@ class DashboardData extends DataClass implements Insertable<DashboardData> {
 }
 
 class DashboardCompanion extends UpdateCompanion<DashboardData> {
+  final Value<int> userId;
   final Value<int> id;
   final Value<String?> name;
   final Value<int> order;
   final Value<int> visible;
   final Value<String> type;
   final Value<int?> smartFilterId;
+  final Value<int> rowid;
   const DashboardCompanion({
+    this.userId = const Value.absent(),
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.order = const Value.absent(),
     this.visible = const Value.absent(),
     this.type = const Value.absent(),
     this.smartFilterId = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   DashboardCompanion.insert({
-    this.id = const Value.absent(),
+    required int userId,
+    required int id,
     this.name = const Value.absent(),
     required int order,
     required int visible,
     required String type,
     this.smartFilterId = const Value.absent(),
-  }) : order = Value(order),
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       id = Value(id),
+       order = Value(order),
        visible = Value(visible),
        type = Value(type);
   static Insertable<DashboardData> custom({
+    Expression<int>? userId,
     Expression<int>? id,
     Expression<String>? name,
     Expression<int>? order,
     Expression<int>? visible,
     Expression<String>? type,
     Expression<int>? smartFilterId,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
       if (id != null) 'id': id,
       if (name != null) 'name': name,
       if (order != null) 'order': order,
       if (visible != null) 'visible': visible,
       if (type != null) 'type': type,
       if (smartFilterId != null) 'smart_filter_id': smartFilterId,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   DashboardCompanion copyWith({
+    Value<int>? userId,
     Value<int>? id,
     Value<String?>? name,
     Value<int>? order,
     Value<int>? visible,
     Value<String>? type,
     Value<int?>? smartFilterId,
+    Value<int>? rowid,
   }) {
     return DashboardCompanion(
+      userId: userId ?? this.userId,
       id: id ?? this.id,
       name: name ?? this.name,
       order: order ?? this.order,
       visible: visible ?? this.visible,
       type: type ?? this.type,
       smartFilterId: smartFilterId ?? this.smartFilterId,
+      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
@@ -12696,18 +14483,23 @@ class DashboardCompanion extends UpdateCompanion<DashboardData> {
     if (smartFilterId.present) {
       map['smart_filter_id'] = Variable<int>(smartFilterId.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
   @override
   String toString() {
     return (StringBuffer('DashboardCompanion(')
+          ..write('userId: $userId, ')
           ..write('id: $id, ')
           ..write('name: $name, ')
           ..write('order: $order, ')
           ..write('visible: $visible, ')
           ..write('type: $type, ')
-          ..write('smartFilterId: $smartFilterId')
+          ..write('smartFilterId: $smartFilterId, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -12719,12 +14511,21 @@ class OnDeckRemoval extends Table
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
   OnDeckRemoval(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
+  );
   late final GeneratedColumn<int> seriesId = GeneratedColumn<int>(
     'series_id',
     aliasedName,
     false,
     type: DriftSqlType.int,
-    requiredDuringInsert: false,
+    requiredDuringInsert: true,
     $customConstraints: 'NOT NULL REFERENCES series(id) ON DELETE CASCADE',
   );
   late final GeneratedColumn<int> dirty = GeneratedColumn<int>(
@@ -12748,18 +14549,22 @@ class OnDeckRemoval extends Table
     ),
   );
   @override
-  List<GeneratedColumn> get $columns => [seriesId, dirty, created];
+  List<GeneratedColumn> get $columns => [userId, seriesId, dirty, created];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
   static const String $name = 'on_deck_removal';
   @override
-  Set<GeneratedColumn> get $primaryKey => {seriesId};
+  Set<GeneratedColumn> get $primaryKey => {userId, seriesId};
   @override
   OnDeckRemovalData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
     return OnDeckRemovalData(
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
       seriesId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}series_id'],
@@ -12781,17 +14586,21 @@ class OnDeckRemoval extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY (series_id)'];
+  List<String> get customConstraints => const [
+    'PRIMARY KEY (user_id, series_id)',
+  ];
   @override
   bool get dontWriteConstraints => true;
 }
 
 class OnDeckRemovalData extends DataClass
     implements Insertable<OnDeckRemovalData> {
+  final int userId;
   final int seriesId;
   final int dirty;
   final int created;
   const OnDeckRemovalData({
+    required this.userId,
     required this.seriesId,
     required this.dirty,
     required this.created,
@@ -12799,6 +14608,7 @@ class OnDeckRemovalData extends DataClass
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    map['user_id'] = Variable<int>(userId);
     map['series_id'] = Variable<int>(seriesId);
     map['dirty'] = Variable<int>(dirty);
     map['created'] = Variable<int>(created);
@@ -12807,6 +14617,7 @@ class OnDeckRemovalData extends DataClass
 
   OnDeckRemovalCompanion toCompanion(bool nullToAbsent) {
     return OnDeckRemovalCompanion(
+      userId: Value(userId),
       seriesId: Value(seriesId),
       dirty: Value(dirty),
       created: Value(created),
@@ -12819,6 +14630,7 @@ class OnDeckRemovalData extends DataClass
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return OnDeckRemovalData(
+      userId: serializer.fromJson<int>(json['userId']),
       seriesId: serializer.fromJson<int>(json['seriesId']),
       dirty: serializer.fromJson<int>(json['dirty']),
       created: serializer.fromJson<int>(json['created']),
@@ -12828,20 +14640,27 @@ class OnDeckRemovalData extends DataClass
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
+      'userId': serializer.toJson<int>(userId),
       'seriesId': serializer.toJson<int>(seriesId),
       'dirty': serializer.toJson<int>(dirty),
       'created': serializer.toJson<int>(created),
     };
   }
 
-  OnDeckRemovalData copyWith({int? seriesId, int? dirty, int? created}) =>
-      OnDeckRemovalData(
-        seriesId: seriesId ?? this.seriesId,
-        dirty: dirty ?? this.dirty,
-        created: created ?? this.created,
-      );
+  OnDeckRemovalData copyWith({
+    int? userId,
+    int? seriesId,
+    int? dirty,
+    int? created,
+  }) => OnDeckRemovalData(
+    userId: userId ?? this.userId,
+    seriesId: seriesId ?? this.seriesId,
+    dirty: dirty ?? this.dirty,
+    created: created ?? this.created,
+  );
   OnDeckRemovalData copyWithCompanion(OnDeckRemovalCompanion data) {
     return OnDeckRemovalData(
+      userId: data.userId.present ? data.userId.value : this.userId,
       seriesId: data.seriesId.present ? data.seriesId.value : this.seriesId,
       dirty: data.dirty.present ? data.dirty.value : this.dirty,
       created: data.created.present ? data.created.value : this.created,
@@ -12851,6 +14670,7 @@ class OnDeckRemovalData extends DataClass
   @override
   String toString() {
     return (StringBuffer('OnDeckRemovalData(')
+          ..write('userId: $userId, ')
           ..write('seriesId: $seriesId, ')
           ..write('dirty: $dirty, ')
           ..write('created: $created')
@@ -12859,57 +14679,76 @@ class OnDeckRemovalData extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(seriesId, dirty, created);
+  int get hashCode => Object.hash(userId, seriesId, dirty, created);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is OnDeckRemovalData &&
+          other.userId == this.userId &&
           other.seriesId == this.seriesId &&
           other.dirty == this.dirty &&
           other.created == this.created);
 }
 
 class OnDeckRemovalCompanion extends UpdateCompanion<OnDeckRemovalData> {
+  final Value<int> userId;
   final Value<int> seriesId;
   final Value<int> dirty;
   final Value<int> created;
+  final Value<int> rowid;
   const OnDeckRemovalCompanion({
+    this.userId = const Value.absent(),
     this.seriesId = const Value.absent(),
     this.dirty = const Value.absent(),
     this.created = const Value.absent(),
+    this.rowid = const Value.absent(),
   });
   OnDeckRemovalCompanion.insert({
-    this.seriesId = const Value.absent(),
+    required int userId,
+    required int seriesId,
     this.dirty = const Value.absent(),
     this.created = const Value.absent(),
-  });
+    this.rowid = const Value.absent(),
+  }) : userId = Value(userId),
+       seriesId = Value(seriesId);
   static Insertable<OnDeckRemovalData> custom({
+    Expression<int>? userId,
     Expression<int>? seriesId,
     Expression<int>? dirty,
     Expression<int>? created,
+    Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
+      if (userId != null) 'user_id': userId,
       if (seriesId != null) 'series_id': seriesId,
       if (dirty != null) 'dirty': dirty,
       if (created != null) 'created': created,
+      if (rowid != null) 'rowid': rowid,
     });
   }
 
   OnDeckRemovalCompanion copyWith({
+    Value<int>? userId,
     Value<int>? seriesId,
     Value<int>? dirty,
     Value<int>? created,
+    Value<int>? rowid,
   }) {
     return OnDeckRemovalCompanion(
+      userId: userId ?? this.userId,
       seriesId: seriesId ?? this.seriesId,
       dirty: dirty ?? this.dirty,
       created: created ?? this.created,
+      rowid: rowid ?? this.rowid,
     );
   }
 
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
     if (seriesId.present) {
       map['series_id'] = Variable<int>(seriesId.value);
     }
@@ -12919,15 +14758,20 @@ class OnDeckRemovalCompanion extends UpdateCompanion<OnDeckRemovalData> {
     if (created.present) {
       map['created'] = Variable<int>(created.value);
     }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
     return map;
   }
 
   @override
   String toString() {
     return (StringBuffer('OnDeckRemovalCompanion(')
+          ..write('userId: $userId, ')
           ..write('seriesId: $seriesId, ')
           ..write('dirty: $dirty, ')
-          ..write('created: $created')
+          ..write('created: $created, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -14075,8 +15919,15 @@ class ServerFontsCompanion extends UpdateCompanion<ServerFontsData> {
 class DatabaseAtV19 extends GeneratedDatabase {
   DatabaseAtV19(QueryExecutor e) : super(e);
   late final RiverpodStorage riverpodStorage = RiverpodStorage(this);
+  late final Users users = Users(this);
   late final Libraries libraries = Libraries(this);
+  late final UserLibraries userLibraries = UserLibraries(this);
   late final Series series = Series(this);
+  late final UserSeries userSeries = UserSeries(this);
+  late final Collections collections = Collections(this);
+  late final UserCollections userCollections = UserCollections(this);
+  late final ReadingLists readingLists = ReadingLists(this);
+  late final UserReadingLists userReadingLists = UserReadingLists(this);
   late final SeriesMetadata seriesMetadata = SeriesMetadata(this);
   late final SeriesCovers seriesCovers = SeriesCovers(this);
   late final People people = People(this);
@@ -14088,6 +15939,7 @@ class DatabaseAtV19 extends GeneratedDatabase {
   late final Volumes volumes = Volumes(this);
   late final VolumeCovers volumeCovers = VolumeCovers(this);
   late final Chapters chapters = Chapters(this);
+  late final UserChapters userChapters = UserChapters(this);
   late final ChapterCovers chapterCovers = ChapterCovers(this);
   late final ChapterPeopleRoles chapterPeopleRoles = ChapterPeopleRoles(this);
   late final ChapterGenres chapterGenres = ChapterGenres(this);
@@ -14099,11 +15951,9 @@ class DatabaseAtV19 extends GeneratedDatabase {
   late final Annotations annotations = Annotations(this);
   late final HighlightSlots highlightSlots = HighlightSlots(this);
   late final DownloadedPages downloadedPages = DownloadedPages(this);
-  late final ServerSettings serverSettings = ServerSettings(this);
-  late final Collections collections = Collections(this);
+  late final UserSettings userSettings = UserSettings(this);
   late final CollectionSeries collectionSeries = CollectionSeries(this);
   late final CollectionCovers collectionCovers = CollectionCovers(this);
-  late final ReadingLists readingLists = ReadingLists(this);
   late final ReadingListsChapters readingListsChapters = ReadingListsChapters(
     this,
   );
@@ -14123,8 +15973,15 @@ class DatabaseAtV19 extends GeneratedDatabase {
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     riverpodStorage,
+    users,
     libraries,
+    userLibraries,
     series,
+    userSeries,
+    collections,
+    userCollections,
+    readingLists,
+    userReadingLists,
     seriesMetadata,
     seriesCovers,
     people,
@@ -14136,6 +15993,7 @@ class DatabaseAtV19 extends GeneratedDatabase {
     volumes,
     volumeCovers,
     chapters,
+    userChapters,
     chapterCovers,
     chapterPeopleRoles,
     chapterGenres,
@@ -14147,11 +16005,9 @@ class DatabaseAtV19 extends GeneratedDatabase {
     annotations,
     highlightSlots,
     downloadedPages,
-    serverSettings,
-    collections,
+    userSettings,
     collectionSeries,
     collectionCovers,
-    readingLists,
     readingListsChapters,
     readingListCovers,
     sidenav,
@@ -14167,10 +16023,94 @@ class DatabaseAtV19 extends GeneratedDatabase {
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_libraries', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('user_libraries', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'libraries',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_libraries', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'libraries',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('series', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_series', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('user_series', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'series',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_series', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_collections', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('user_collections', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'collections',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_collections', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_reading_lists', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('user_reading_lists', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'reading_lists',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_reading_lists', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -14258,6 +16198,27 @@ class DatabaseAtV19 extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_chapters', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('user_chapters', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'chapters',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_chapters', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'chapters',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -14307,6 +16268,20 @@ class DatabaseAtV19 extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('reading_progress', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('reading_progress', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'chapters',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -14342,10 +16317,38 @@ class DatabaseAtV19 extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('want_to_read', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('want_to_read', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'series',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('want_to_read', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('bookmarks', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('bookmarks', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -14398,10 +16401,38 @@ class DatabaseAtV19 extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('highlight_slots', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('highlight_slots', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'chapters',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('downloaded_pages', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('user_settings', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('user_settings', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -14447,10 +16478,66 @@ class DatabaseAtV19 extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('sidenav', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('sidenav', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('smart_filters', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('smart_filters', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('dashboard', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('dashboard', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'smart_filters',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('dashboard', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('on_deck_removal', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'users',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('on_deck_removal', kind: UpdateKind.update)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(

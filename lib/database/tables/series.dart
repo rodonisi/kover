@@ -42,16 +42,3 @@ class Series extends Table {
     {id, libraryId},
   ];
 }
-
-class SeriesCovers extends Table {
-  IntColumn get seriesId => integer().references(
-    Series,
-    #id,
-    onDelete: KeyAction.cascade,
-  )();
-  TextColumn get path => text()();
-  DateTimeColumn get lastModified => dateTime()();
-
-  @override
-  Set<Column<Object>>? get primaryKey => {seriesId};
-}

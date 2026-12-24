@@ -4,14 +4,21 @@ import 'package:kover/database/dao/chapters_dao.dart';
 import 'package:kover/database/dao/list_query_helpers.dart';
 import 'package:kover/database/dao/volumes_dao.dart';
 import 'package:kover/database/tables/bookmarks.dart';
+import 'package:kover/database/tables/chapter_genres.dart';
+import 'package:kover/database/tables/chapter_people_roles.dart';
+import 'package:kover/database/tables/chapter_tags.dart';
 import 'package:kover/database/tables/chapters.dart';
 import 'package:kover/database/tables/download.dart';
+import 'package:kover/database/tables/genres.dart';
 import 'package:kover/database/tables/libraries.dart';
 import 'package:kover/database/tables/on_deck_removal.dart';
+import 'package:kover/database/tables/people.dart';
 import 'package:kover/database/tables/progress.dart';
 import 'package:kover/database/tables/series.dart';
-import 'package:kover/database/tables/server_settings.dart';
+import 'package:kover/database/tables/series_covers.dart';
 import 'package:kover/database/tables/series_metadata.dart';
+import 'package:kover/database/tables/tags.dart';
+import 'package:kover/database/tables/user_settings.dart';
 import 'package:kover/database/tables/volumes.dart';
 import 'package:kover/database/tables/want_to_read.dart';
 import 'package:kover/mapping/enums/sort_direction.dart';
@@ -31,7 +38,7 @@ part 'series_dao.g.dart';
     Chapters,
     ReadingProgress,
     WantToRead,
-    ServerSettings,
+    UserSettings,
     Libraries,
     OnDeckRemoval,
     People,
@@ -415,8 +422,8 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
   /// A series is on deck when:
   /// - The user has read some pages but not all (partially read)
   /// - AND either:
-  ///   - The last reading activity was within [ServerSettings.onDeckProgressDays] days, OR
-  ///   - A chapter was added within [ServerSettings.onDeckUpdateDays] days
+  ///   - The last reading activity was within [UserSettings.onDeckProgressDays] days, OR
+  ///   - A chapter was added within [UserSettings.onDeckUpdateDays] days
   ///
   /// Ordered by most recent reading activity, then most recently updated.
   JoinedSelectStatement _buildOnDeckQuery() {
@@ -434,8 +441,8 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
           onDeckRemoval.seriesId.equalsExp(series.id),
         ),
         leftOuterJoin(
-          serverSettings,
-          serverSettings.key.equals(DataConstants.serverSettingsKey),
+          userSettings,
+          userSettings.userId.equalsExp(readingProgress.userId),
         ),
       ])
       ..where(
@@ -471,7 +478,7 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
     final seriesData = row.readTable(series);
     if (pagesRead >= seriesData.pages) return false;
 
-    final settings = row.readTableOrNull(serverSettings);
+    final settings = row.readTableOrNull(userSettings);
     final progressDays =
         settings?.onDeckProgressDays ?? DataConstants.onDeckProgressDays;
     final updateDays =

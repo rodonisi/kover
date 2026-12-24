@@ -9,14 +9,26 @@ import 'package:kover/models/enums/age_rating.dart';
 class Annotations extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get serverId => integer().nullable()();
-  IntColumn get seriesId =>
-      integer().references(Series, #id, onDelete: .cascade)();
-  IntColumn get volumeId =>
-      integer().references(Volumes, #id, onDelete: .cascade)();
-  IntColumn get chapterId =>
-      integer().references(Chapters, #id, onDelete: .cascade)();
-  IntColumn get libraryId =>
-      integer().references(Libraries, #id, onDelete: .cascade)();
+  IntColumn get seriesId => integer().references(
+    Series,
+    #id,
+    onDelete: .cascade,
+  )();
+  IntColumn get volumeId => integer().references(
+    Volumes,
+    #id,
+    onDelete: .cascade,
+  )();
+  IntColumn get chapterId => integer().references(
+    Chapters,
+    #id,
+    onDelete: .cascade,
+  )();
+  IntColumn get libraryId => integer().references(
+    Libraries,
+    #id,
+    onDelete: .cascade,
+  )();
   IntColumn get pageNumber => integer()();
   IntColumn get ownerUserId => integer()();
   TextColumn get ownerUsername => text().nullable()();

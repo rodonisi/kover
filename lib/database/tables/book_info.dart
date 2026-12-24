@@ -8,7 +8,7 @@ class BookChaptersTable extends Table {
   IntColumn get chapterId => integer().references(
     Chapters,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
   TextColumn get title => text()();
   IntColumn get page => integer()();

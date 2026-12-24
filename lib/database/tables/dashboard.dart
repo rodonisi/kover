@@ -1,8 +1,15 @@
 import 'package:drift/drift.dart';
 import 'package:kover/database/tables/smart_filters.dart';
+import 'package:kover/database/tables/users.dart';
 import 'package:kover/models/enums/dashboard_stream_type.dart';
 
 class Dashboard extends Table {
+  IntColumn get userId => integer().references(
+    Users,
+    #id,
+    onDelete: .cascade,
+    onUpdate: .cascade,
+  )();
   IntColumn get id => integer()();
   TextColumn get name => text().nullable()();
   IntColumn get order => integer()();
@@ -15,5 +22,5 @@ class Dashboard extends Table {
   )();
 
   @override
-  Set<Column<Object>>? get primaryKey => {id};
+  Set<Column<Object>>? get primaryKey => {userId, id};
 }
