@@ -93,6 +93,10 @@ class IsolatedSyncWorker implements SyncWorker {
     _receivePort.listen(_handleFromIsolate);
   }
 
+  @visibleForTesting
+  factory fromPorts(ReceivePort receivePort, SendPort sendPort) =>
+      IsolatedSyncWorker._(receivePort, sendPort);
+
   @override
   Future<void> runPhase(SyncPhase phase) async {
     if (_closed) throw StateError('Closed');
@@ -105,25 +109,43 @@ class IsolatedSyncWorker implements SyncWorker {
     return completer.future;
   }
 
-  void _handleFromIsolate(dynamic message) {
-    final (SyncPhase phase, Object? response) = message as (SyncPhase, Object?);
-    final completer = _runningPhases.remove(phase);
-
-    if (response is RemoteError) {
-      completer?.completeError(response);
-    } else {
-      completer?.complete();
+  void _handleFromIsolate(Object? message) {
+    switch (message) {
+      case (final SyncPhase phase, final Object? response):
+        final completer = _runningPhases.remove(phase);
+        if (response is RemoteError) {
+          completer?.completeError(response);
+        } else {
+          completer?.complete();
+        }
+      case [final Object? error, final Object? stackTrace]:
+        final remoteError = RemoteError('$error', '${stackTrace ?? ''}');
+        log.error('sync worker isolate crashed', error: remoteError);
+        _failAndClose(remoteError);
+      case null:
+        final exitError = StateError('Sync worker isolate exited unexpectedly');
+        log.error('sync worker isolate exited', error: exitError);
+        _failAndClose(exitError);
     }
+  }
+
+  void _failAndClose(Object error) {
+    if (_closed) return;
+    _closed = true;
+    final pending = _runningPhases.values.toList();
+    _runningPhases.clear();
+    for (final completer in pending) {
+      if (!completer.isCompleted) completer.completeError(error);
+    }
+    _receivePort.close();
   }
 
   @override
   void close() {
-    if (!_closed) {
-      _closed = true;
-      _sendPort.send('shutdown');
-      if (_runningPhases.isEmpty) _receivePort.close();
-      log.debug('SyncWorker closed');
-    }
+    if (_closed) return;
+    _sendPort.send('shutdown');
+    _failAndClose(StateError('Closed'));
+    log.debug('SyncWorker closed');
   }
 
   static Future<SyncWorker> spawn({
@@ -139,16 +161,29 @@ class IsolatedSyncWorker implements SyncWorker {
 
     final initPort = RawReceivePort();
     final connection = Completer<(ReceivePort, SendPort)>.sync();
-    initPort.handler = (initialMessage) {
-      final port = initialMessage as SendPort;
-      connection.complete((
-        ReceivePort.fromRawReceivePort(initPort),
-        port,
-      ));
+    initPort.handler = (Object? initialMessage) {
+      if (connection.isCompleted) return;
+      switch (initialMessage) {
+        case final SendPort port:
+          connection.complete((
+            ReceivePort.fromRawReceivePort(initPort),
+            port,
+          ));
+        case [final Object? error, final Object? stackTrace]:
+          initPort.close();
+          connection.completeError(
+            RemoteError('$error', '${stackTrace ?? ''}'),
+          );
+        default:
+          initPort.close();
+          connection.completeError(
+            StateError('Sync worker isolate exited before initialization'),
+          );
+      }
     };
 
     try {
-      await Isolate.spawn(
+      final isolate = await Isolate.spawn(
         _startRemoteIsolate,
         SyncWorkerArgs(
           sendPort: initPort.sendPort,
@@ -158,7 +193,11 @@ class IsolatedSyncWorker implements SyncWorker {
           customHeaders: customHeaders,
           ignoreCertificateValidation: ignoreCertificateValidation,
         ),
+        paused: true,
+        onError: initPort.sendPort,
+        onExit: initPort.sendPort,
       );
+      isolate.resume(isolate.pauseCapability!);
     } on Object {
       initPort.close();
       rethrow;
@@ -172,34 +211,38 @@ class IsolatedSyncWorker implements SyncWorker {
 
   static void _startRemoteIsolate(SyncWorkerArgs args) {
     BackgroundIsolateBinaryMessenger.ensureInitialized(args.rootIsolateToken);
-    final receivePort = ReceivePort();
-    args.sendPort.send(receivePort.sendPort);
-    _handleCommandsToIsolate(receivePort, args);
-  }
-
-  static void _handleCommandsToIsolate(
-    ReceivePort receivePort,
-    SyncWorkerArgs args,
-  ) {
     final engine = SyncEngine.fromCredentials(
       url: args.url,
       apiKey: args.key,
       customHeaders: args.customHeaders,
+      ignoreCertificateValidation: args.ignoreCertificateValidation,
     );
+    final receivePort = ReceivePort();
+    _handleCommandsToIsolate(receivePort, engine, args.sendPort);
+    args.sendPort.send(receivePort.sendPort);
+  }
 
+  static void _handleCommandsToIsolate(
+    ReceivePort receivePort,
+    SyncEngine engine,
+    SendPort sendPort,
+  ) {
     receivePort.listen((message) async {
       if (message == 'shutdown') {
-        await engine.close();
-        receivePort.close();
+        try {
+          await engine.close();
+        } finally {
+          receivePort.close();
+        }
         return;
       }
 
       final phase = message as SyncPhase;
       try {
         await engine.runPhase(phase);
-        args.sendPort.send((phase, null));
+        sendPort.send((phase, null));
       } catch (e, stacktrace) {
-        args.sendPort.send((
+        sendPort.send((
           phase,
           RemoteError(e.toString(), stacktrace.toString()),
         ));

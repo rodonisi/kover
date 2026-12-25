@@ -71,6 +71,7 @@ ChopperClient authenticatedClient(Ref ref) {
     ],
     converter: $JsonSerializableConverter(),
   );
+  ref.onDispose(client.dispose);
 
   return client;
 }
