@@ -132,11 +132,10 @@ class IsolatedSyncWorker implements SyncWorker {
   void _failAndClose(Object error) {
     if (_closed) return;
     _closed = true;
-    final pending = _runningPhases.values.toList();
-    _runningPhases.clear();
-    for (final completer in pending) {
+    for (final completer in _runningPhases.values) {
       if (!completer.isCompleted) completer.completeError(error);
     }
+    _runningPhases.clear();
     _receivePort.close();
   }
 
