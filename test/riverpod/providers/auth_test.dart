@@ -17,6 +17,7 @@ import 'package:kover/riverpod/repository/annotation_repository.dart';
 import 'package:kover/riverpod/repository/storage_repository.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 @GenerateNiceMocks([
   MockSpec<Openapi>(),
@@ -474,5 +475,45 @@ void main() {
         });
       },
     );
+  });
+
+  test('syncs pdfrx http client factory with certificate setting', () async {
+    final container = ProviderContainer.test(
+      overrides: [
+        credentialsProvider.overrideWithBuild(
+          (_, _) => const CredentialsState(
+            url: 'https://example.com',
+            apiKey: 'valid_api_key',
+            ignoreCertificateValidation: true,
+          ),
+        ),
+      ],
+    );
+
+    await container.read(credentialsProvider.future);
+    container.read(authenticatedClientProvider);
+    final factory = Pdfrx.createHttpClient;
+    expect(factory, isNotNull);
+
+    final first = factory!();
+    final second = factory();
+    expect(identical(first, second), isFalse);
+    first.close();
+    second.close();
+
+    await container
+        .read(credentialsProvider.notifier)
+        .updateIgnoreCertificateValidation(false);
+    container.read(authenticatedClientProvider);
+    expect(Pdfrx.createHttpClient, isNull);
+
+    await container
+        .read(credentialsProvider.notifier)
+        .updateIgnoreCertificateValidation(true);
+    container.read(authenticatedClientProvider);
+    expect(Pdfrx.createHttpClient, isNotNull);
+
+    container.dispose();
+    expect(Pdfrx.createHttpClient, isNull);
   });
 }

@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:kover/models/pdf_model.dart';
 import 'package:kover/pages/reader/overlay/reader_overlay.dart';
 import 'package:kover/pages/reader/pdf_reader/horizontal_page_layout.dart';
 import 'package:kover/pages/reader/pdf_reader/pdf_reader_provider.dart';
@@ -12,6 +13,7 @@ import 'package:kover/riverpod/providers/reader/reader_navigation.dart';
 import 'package:kover/utils/constants/kover_icons.dart';
 import 'package:kover/utils/constants/layout_constants.dart';
 import 'package:kover/utils/extensions/pdf_model.dart';
+import 'package:kover/utils/logging.dart';
 import 'package:kover/widgets/util/async_value.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -203,6 +205,25 @@ class PdfReader extends HookConsumerWidget {
                         data.settings.readerMode == .vertical
                     ? .vertical
                     : .free,
+                behaviorControlParams: PdfViewerBehaviorControlParams(
+                  loadPageDimensionsOnDemand: pdf is UriPdfModel,
+                ),
+                loadingBannerBuilder: (context, bytesDownloaded, totalBytes) =>
+                    const Center(child: CircularProgressIndicator()),
+                errorBannerBuilder: (context, error, stackTrace, documentRef) {
+                  log.error(
+                    'failed to load pdf',
+                    error: error,
+                    stacktrace: stackTrace,
+                    attributes: {'chapter_id': chapterId},
+                  );
+                  return Center(
+                    child: Icon(
+                      KoverIcons.error,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  );
+                },
                 textSelectionParams: PdfTextSelectionParams(
                   onTextSelectionChange: (selection) {
                     if (selection.hasSelectedText != hasSelection.value) {
@@ -222,7 +243,9 @@ class PdfReader extends HookConsumerWidget {
                       ),
                     );
                   }
-                  toc.value = await document.loadOutline();
+                  final outline = await document.loadOutline();
+                  if (!context.mounted) return;
+                  toc.value = outline;
                 },
                 onPageChanged: (page) {
                   if (page == null) return;

@@ -73,6 +73,44 @@ void main() {
     expect(pdfFile.documentRef(sourceName: '2'), isA<PdfDocumentRefFile>());
   });
 
+  test('builds uri pdf document ref with chapter key and headers', () {
+    final uri = Uri.parse(
+      'https://kavita.example/api/Reader/pdf?chapterId=2&apiKey=secret',
+    );
+    final rotated = Uri.parse(
+      'https://kavita.example/api/Reader/pdf?chapterId=2&apiKey=next',
+    );
+    final model = PdfModel.uri(
+      uri: uri,
+      headers: const {'x-api-key': 'secret', 'X-Proxy': 'a'},
+    );
+    final sameCase = PdfModel.uri(
+      uri: uri,
+      headers: const {'X-Api-Key': 'secret', 'x-proxy': 'a'},
+    );
+    final rotatedModel = PdfModel.uri(
+      uri: rotated,
+      headers: const {'x-api-key': 'next', 'X-Proxy': 'a'},
+    );
+
+    final ref = model.documentRef(sourceName: '2') as PdfDocumentRefUri;
+    final sameRef = sameCase.documentRef(sourceName: '2') as PdfDocumentRefUri;
+    final rotatedRef =
+        rotatedModel.documentRef(sourceName: '2') as PdfDocumentRefUri;
+    final noHeadersRef = PdfModel.uri(
+      uri: uri,
+    ).documentRef(sourceName: '2') as PdfDocumentRefUri;
+
+    expect(ref.uri, uri);
+    expect(ref.preferRangeAccess, isTrue);
+    expect(ref.headers, const {'x-api-key': 'secret', 'X-Proxy': 'a'});
+    expect(noHeadersRef.headers, isNull);
+    expect(ref.key.sourceName, '2');
+    expect(ref.key.toString(), isNot(contains('secret')));
+    expect(ref.key, sameRef.key);
+    expect(ref.key, isNot(rotatedRef.key));
+  });
+
   test('preserves resource map identity on page content models', () {
     final root = DocumentFragment();
     final resources = Map<String, EncodedBytes>.unmodifiable({

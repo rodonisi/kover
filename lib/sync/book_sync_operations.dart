@@ -72,19 +72,16 @@ class const BookSyncOperations({
     cancellationToken: cancellationToken,
   );
 
-  /// Get PDF for [chapterId]
-  Future<Uint8List> getPdf({required int chapterId}) async {
-    final res = await _client.apiReaderPdfGet(
-      chapterId: chapterId,
-      apiKey: _apiKey,
-    );
-
-    if (!res.isSuccessful || res.bodyBytes.isEmpty) {
-      throw Exception('Failed to load PDF: ${res.error ?? 'empty response'}');
-    }
-
-    return res.bodyBytes;
-  }
+  /// Returns the authenticated PDF URL for [chapterId].
+  Uri pdfUri({required int chapterId}) => Request(
+    HttpMethod.Get,
+    Uri(path: '/api/Reader/pdf'),
+    _client.client.baseUrl,
+    parameters: {
+      'chapterId': chapterId,
+      'apiKey': _apiKey,
+    },
+  ).url;
 
   /// Streams PDF bytes for [chapterId].
   Stream<List<int>> streamPdf({

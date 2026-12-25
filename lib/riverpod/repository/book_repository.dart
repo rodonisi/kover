@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -29,15 +30,26 @@ BookRepository bookRepository(Ref ref) {
   final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
   final apiKey = ref.watch(apiKeyProvider);
+  final customHeaders =
+      ref.watch(credentialsProvider).value?.customHeaders ?? const {};
 
   final client = BookSyncOperations(client: restClient, apiKey: apiKey!);
-  return BookRepository(db: db, storage: storage, client: client);
+  return BookRepository(
+    db: db,
+    storage: storage,
+    client: client,
+    pdfHeaders: Map.unmodifiable({
+      'x-api-key': apiKey,
+      ...customHeaders,
+    }),
+  );
 }
 
 class const BookRepository({
   required final AppDatabase _db,
   required final StorageAdapter _storage,
   required final BookSyncOperations _client,
+  final Map<String, String> _pdfHeaders = const {},
 }) {
   /// Watch TOC for [chapterId]
   Stream<List<BookChapterModel>> watchBookChapters(int chapterId) {
@@ -114,29 +126,46 @@ class const BookRepository({
   }) => _readStoredOrRemote(
     chapterId: chapterId,
     page: page,
-    fetch: () => _client.getImagePage(chapterId: chapterId, page: page),
     fromFile: (path) => ImageModel.file(path: path),
     fromBytes: (bytes) => ImageModel(data: EncodedBytes(bytes)),
+    remote: () async => ImageModel(
+      data: EncodedBytes(
+        await _client.getImagePage(chapterId: chapterId, page: page),
+      ),
+    ),
   );
 
-  Future<PdfModel> getPdf({required int chapterId}) => _readStoredOrRemote(
+  /// Get [chapterId] as a PDF. Returns the stored file or bytes if [chapterId]
+  /// is downloaded, otherwise returns a streamable URI for the server.
+  Future<PdfModel> getPdf({
+    required int chapterId,
+    bool allowFetch = true,
+  }) => _readStoredOrRemote(
     chapterId: chapterId,
     page: 0,
-    fetch: () => _client.getPdf(chapterId: chapterId),
     fromFile: (path) => PdfModel.file(path: path),
     fromBytes: (bytes) => PdfModel(data: EncodedBytes(bytes)),
+    remote: () {
+      if (!allowFetch) {
+        throw Exception('PDF is unavailable offline');
+      }
+      return PdfModel.uri(
+        uri: _client.pdfUri(chapterId: chapterId),
+        headers: _pdfHeaders,
+      );
+    },
   );
 
   Future<T> _readStoredOrRemote<T>({
     required int chapterId,
     required int page,
-    required Future<Uint8List> Function() fetch,
     required T Function(String path) fromFile,
     required T Function(Uint8List bytes) fromBytes,
+    required FutureOr<T> Function() remote,
   }) async {
     final path = await _downloadedPagePath(chapterId, page);
     if (path == null) {
-      return fromBytes(await fetch());
+      return await remote();
     }
 
     log.debug(
@@ -151,7 +180,7 @@ class const BookRepository({
       return fromBytes(bytes);
     }
 
-    return fromBytes(await fetch());
+    return await remote();
   }
 
   Future<String?> _downloadedPagePath(int chapterId, int page) async {

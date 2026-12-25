@@ -201,7 +201,6 @@ void main() {
     when(
       client.getImagePage(chapterId: 10, page: 0),
     ).thenThrow(Exception('offline'));
-    when(client.getPdf(chapterId: 20)).thenThrow(Exception('offline'));
     when(
       client.getPageContent(chapterId: 30, page: 0),
     ).thenThrow(Exception('offline'));
@@ -222,11 +221,15 @@ void main() {
       repo.getImagePage(chapterId: 10, page: 0),
       throwsException,
     );
-    await expectLater(repo.getPdf(chapterId: 20), throwsException);
+    await expectLater(
+      repo.getPdf(chapterId: 20, allowFetch: false),
+      throwsException,
+    );
     await expectLater(
       repo.getEpubPage(chapterId: 30, page: 0),
       throwsException,
     );
+    verifyNever(client.pdfUri(chapterId: 20));
     expect(
       await database.downloadDao.downloadedPageNumbers(chapterId: 10),
       {0, 1},
@@ -241,13 +244,20 @@ void main() {
 
   test('falls back online when local files are missing', () async {
     final storage = MemoryStorageAdapter();
-    final repo = BookRepository(db: database, storage: storage, client: client);
+    const pdfHeaders = {'x-api-key': 'secret', 'X-Proxy': 'ok'};
+    final pdfUri = Uri.parse(
+      'https://kavita.example/api/Reader/pdf?chapterId=20&apiKey=secret',
+    );
+    final repo = BookRepository(
+      db: database,
+      storage: storage,
+      client: client,
+      pdfHeaders: pdfHeaders,
+    );
     when(
       client.getImagePage(chapterId: 10, page: 0),
     ).thenAnswer((_) async => Uint8List.fromList([1, 2, 3]));
-    when(
-      client.getPdf(chapterId: 20),
-    ).thenAnswer((_) async => Uint8List.fromList([4, 5, 6]));
+    when(client.pdfUri(chapterId: 20)).thenReturn(pdfUri);
     when(client.getPageContent(chapterId: 30, page: 0)).thenAnswer(
       (_) async => PageContent(
         root: DocumentFragment.html('<p>remote</p>'),
@@ -279,10 +289,7 @@ void main() {
       image,
       ImageModel(data: EncodedBytes(Uint8List.fromList([1, 2, 3]))),
     );
-    expect(
-      pdf,
-      PdfModel(data: EncodedBytes(Uint8List.fromList([4, 5, 6]))),
-    );
+    expect(pdf, PdfModel.uri(uri: pdfUri, headers: pdfHeaders));
     expect(epub.root.outerHtml, contains('remote'));
     expect(await database.downloadDao.downloadedPageNumbers(chapterId: 10), {
       0,
@@ -294,5 +301,30 @@ void main() {
     expect(await database.downloadDao.downloadedPageNumbers(chapterId: 30), {
       0,
     });
+  });
+
+  test('streams undownloaded pdf uri online and fails fast offline', () async {
+    final storage = MemoryStorageAdapter();
+    const pdfHeaders = {'x-api-key': 'secret', 'X-Proxy': 'ok'};
+    final pdfUri = Uri.parse(
+      'https://kavita.example/api/Reader/pdf?chapterId=21&apiKey=secret',
+    );
+    final repo = BookRepository(
+      db: database,
+      storage: storage,
+      client: client,
+      pdfHeaders: pdfHeaders,
+    );
+    when(client.pdfUri(chapterId: 21)).thenReturn(pdfUri);
+
+    expect(
+      await repo.getPdf(chapterId: 21),
+      PdfModel.uri(uri: pdfUri, headers: pdfHeaders),
+    );
+    await expectLater(
+      repo.getPdf(chapterId: 21, allowFetch: false),
+      throwsException,
+    );
+    verify(client.pdfUri(chapterId: 21)).called(1);
   });
 }
