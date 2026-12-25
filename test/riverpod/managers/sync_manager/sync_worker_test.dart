@@ -7,21 +7,13 @@ import 'package:kover/riverpod/managers/sync_manager/sync_worker.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  (ReceivePort, ReceivePort, IsolatedSyncWorker) createWorker() {
+  test('close rejects pending phase and sends shutdown', () async {
     final mainPort = ReceivePort();
     final remotePort = ReceivePort();
     addTearDown(mainPort.close);
     addTearDown(remotePort.close);
-    return (
-      mainPort,
-      remotePort,
-      IsolatedSyncWorker.fromPorts(mainPort, remotePort.sendPort),
-    );
-  }
-
-  test('close rejects pending phase and sends shutdown', () async {
-    final (_, remotePort, worker) = createWorker();
     final commands = remotePort.take(2).toList();
+    final worker = IsolatedSyncWorker.fromPorts(mainPort, remotePort.sendPort);
     final pending = worker.runPhase(const .libraries());
     worker.close();
 
@@ -31,7 +23,10 @@ void main() {
   });
 
   test('isolate exit rejects pending phase and closes worker', () async {
-    final (mainPort, _, worker) = createWorker();
+    final mainPort = ReceivePort();
+    final remotePort = ReceivePort();
+    addTearDown(remotePort.close);
+    final worker = IsolatedSyncWorker.fromPorts(mainPort, remotePort.sendPort);
     final pending = worker.runPhase(const .libraries());
     mainPort.sendPort.send(null);
 
@@ -40,15 +35,11 @@ void main() {
   });
 
   test('spawn fails fast when remote isolate crashes on startup', () async {
-    await expectLater(
-      IsolatedSyncWorker.spawn(url: 'http://[::1', key: 'test-key'),
-      throwsA(
-        isA<RemoteError>().having(
-          (e) => e.toString(),
-          'message',
-          contains('FormatException'),
-        ),
-      ),
-    );
+    final err = await IsolatedSyncWorker.spawn(
+      url: 'http://[::1',
+      key: 'test-key',
+    ).then<Object?>((_) => null, onError: (Object e) => e);
+    expect(err, isA<RemoteError>());
+    expect('$err', contains('FormatException'));
   });
 }
