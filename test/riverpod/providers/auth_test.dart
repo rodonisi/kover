@@ -491,10 +491,7 @@ void main() {
     );
 
     await container.read(credentialsProvider.future);
-    final disposed = container
-        .read(authenticatedClientProvider)
-        .onRequest
-        .drain<void>();
+    container.read(authenticatedClientProvider);
     final factory = Pdfrx.createHttpClient;
     expect(factory, isNotNull);
 
@@ -508,7 +505,6 @@ void main() {
         .read(credentialsProvider.notifier)
         .updateIgnoreCertificateValidation(false);
     container.read(authenticatedClientProvider);
-    await disposed;
     expect(Pdfrx.createHttpClient, isNull);
 
     await container

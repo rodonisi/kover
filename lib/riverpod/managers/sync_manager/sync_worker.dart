@@ -133,7 +133,7 @@ class IsolatedSyncWorker implements SyncWorker {
     if (_closed) return;
     _closed = true;
     for (final completer in _runningPhases.values) {
-      if (!completer.isCompleted) completer.completeError(error);
+      completer.completeError(error);
     }
     _runningPhases.clear();
     _receivePort.close();
@@ -161,7 +161,6 @@ class IsolatedSyncWorker implements SyncWorker {
     final initPort = RawReceivePort();
     final connection = Completer<(ReceivePort, SendPort)>.sync();
     initPort.handler = (Object? initialMessage) {
-      if (connection.isCompleted) return;
       switch (initialMessage) {
         case final SendPort port:
           connection.complete((
@@ -182,7 +181,7 @@ class IsolatedSyncWorker implements SyncWorker {
     };
 
     try {
-      final isolate = await Isolate.spawn(
+      await Isolate.spawn(
         _startRemoteIsolate,
         SyncWorkerArgs(
           sendPort: initPort.sendPort,
@@ -192,11 +191,9 @@ class IsolatedSyncWorker implements SyncWorker {
           customHeaders: customHeaders,
           ignoreCertificateValidation: ignoreCertificateValidation,
         ),
-        paused: true,
         onError: initPort.sendPort,
         onExit: initPort.sendPort,
       );
-      isolate.resume(isolate.pauseCapability!);
     } on Object {
       initPort.close();
       rethrow;
@@ -210,38 +207,35 @@ class IsolatedSyncWorker implements SyncWorker {
 
   static void _startRemoteIsolate(SyncWorkerArgs args) {
     BackgroundIsolateBinaryMessenger.ensureInitialized(args.rootIsolateToken);
+    final receivePort = ReceivePort();
+    _handleCommandsToIsolate(receivePort, args);
+    args.sendPort.send(receivePort.sendPort);
+  }
+
+  static void _handleCommandsToIsolate(
+    ReceivePort receivePort,
+    SyncWorkerArgs args,
+  ) {
     final engine = SyncEngine.fromCredentials(
       url: args.url,
       apiKey: args.key,
       customHeaders: args.customHeaders,
       ignoreCertificateValidation: args.ignoreCertificateValidation,
     );
-    final receivePort = ReceivePort();
-    _handleCommandsToIsolate(receivePort, engine, args.sendPort);
-    args.sendPort.send(receivePort.sendPort);
-  }
 
-  static void _handleCommandsToIsolate(
-    ReceivePort receivePort,
-    SyncEngine engine,
-    SendPort sendPort,
-  ) {
     receivePort.listen((message) async {
       if (message == 'shutdown') {
-        try {
-          await engine.close();
-        } finally {
-          receivePort.close();
-        }
+        await engine.close();
+        receivePort.close();
         return;
       }
 
       final phase = message as SyncPhase;
       try {
         await engine.runPhase(phase);
-        sendPort.send((phase, null));
+        args.sendPort.send((phase, null));
       } catch (e, stacktrace) {
-        sendPort.send((
+        args.sendPort.send((
           phase,
           RemoteError(e.toString(), stacktrace.toString()),
         ));

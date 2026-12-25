@@ -32,11 +32,15 @@ void main() {
   });
 
   test('spawn fails fast when remote isolate crashes on startup', () async {
-    final err = await IsolatedSyncWorker.spawn(
-      url: 'http://[::1',
-      key: 'test-key',
-    ).then<Object?>((_) => null, onError: (Object e) => e);
-    expect(err, isA<RemoteError>());
-    expect('$err', contains('FormatException'));
+    await expectLater(
+      IsolatedSyncWorker.spawn(url: 'http://[::1', key: 'test-key'),
+      throwsA(
+        isA<RemoteError>().having(
+          (e) => '$e',
+          'message',
+          contains('FormatException'),
+        ),
+      ),
+    );
   });
 }
