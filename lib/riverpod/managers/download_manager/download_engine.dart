@@ -1,6 +1,5 @@
 import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
-import 'package:kover/riverpod/providers/client.dart';
 import 'package:kover/riverpod/repository/download_repository.dart';
 import 'package:kover/riverpod/repository/font_repository.dart';
 import 'package:kover/sync/book_sync_operations.dart';
@@ -8,6 +7,7 @@ import 'package:kover/sync/chapter_sync_operations.dart';
 import 'package:kover/sync/series_sync_operations.dart';
 import 'package:kover/sync/volume_sync_operations.dart';
 import 'package:kover/utils/cancellation_token.dart';
+import 'package:kover/utils/http_client/chopper_client.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 
 /// Engine class responsible for downloading and storing chapters.

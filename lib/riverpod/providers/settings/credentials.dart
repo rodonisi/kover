@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:hooks_riverpod/experimental/persist.dart';
 import 'package:kover/riverpod/providers/auth.dart';
@@ -15,6 +17,7 @@ sealed class CredentialsState with _$CredentialsState {
     String? apiKey,
     @Default(false) bool ignoreCertificateValidation,
     @Default({}) Map<String, String> customHeaders,
+    @Default(false) bool seeded,
   }) = _CredentialsState;
 
   factory CredentialsState.fromJson(Map<String, Object?> json) =>
@@ -28,13 +31,52 @@ class Credentials extends _$Credentials {
 
   @override
   Future<CredentialsState> build() async {
+    final storage = ref.watch(secureStorageProvider);
+    final seeded = await _isSeeded(storage);
+
     await persist(
-      ref.watch(secureStorageProvider),
+      storage,
       key: persistKey,
-      options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
+      options: seeded
+          ? const StorageOptions()
+          : const StorageOptions(
+              cacheTime: StorageCacheTime.unsafe_forever,
+            ),
     ).future;
 
     return state.value ?? const CredentialsState();
+  }
+
+  /// Mark the legacy credentials as seeded into the new auth provider.
+  ///
+  /// Persists the entry with the default cache expiration so it is cleaned up
+  /// after the migration has completed.
+  Future<void> markSeeded() async {
+    final current = await future;
+    if (current.seeded) return;
+
+    final storage = ref.read(secureStorageProvider);
+    final seeded = current.copyWith(seeded: true);
+    await storage.write(
+      persistKey,
+      jsonEncode(seeded.toJson()),
+      const StorageOptions(),
+    );
+
+    ref.invalidateSelf();
+    await future;
+  }
+
+  Future<bool> _isSeeded(Storage<String, String> storage) async {
+    final entry = await storage.read(persistKey);
+    if (entry == null) return false;
+
+    try {
+      final decoded = jsonDecode(entry.data);
+      return decoded is Map && decoded['seeded'] == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> updateCredentials({

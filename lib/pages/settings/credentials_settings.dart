@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/generated/l10n/app_localizations.dart';
+import 'package:kover/models/auth_exceptions.dart';
+import 'package:kover/models/credential_model.dart';
+import 'package:kover/models/user_model.dart';
 import 'package:kover/pages/settings/custom_headers_sheet.dart';
-import 'package:kover/riverpod/providers/auth.dart';
 import 'package:kover/riverpod/providers/server_settings.dart';
-import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/user_auth.dart';
 import 'package:kover/utils/app_colors.dart';
 import 'package:kover/utils/constants/kavita_version.dart';
 import 'package:kover/utils/constants/kover_icons.dart';
@@ -15,22 +17,24 @@ import 'package:kover/widgets/settings/bottom_sheet_option.dart';
 import 'package:kover/widgets/util/async_value.dart';
 
 class CredentialsSettings extends ConsumerWidget {
-  const CredentialsSettings({super.key});
+  const new({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(credentialsProvider);
-    final loginStatus = ref.watch(loginStatusProvider);
-
     return Card(
       margin: .zero,
       child: Padding(
         padding: LayoutConstants.mediumEdgeInsets,
         child: Async(
-          asyncValue: settings,
-          data: (data) => _CredentialsForm(
-            data: data,
-            loginStatus: loginStatus,
+          asyncValue: ref.watch(userCredentialsProvider),
+          data: (credentials) => Async(
+            asyncValue: ref.watch(selectedUserProvider),
+            data: (selectedUserId) => _CredentialsForm(
+              key: ValueKey(selectedUserId),
+              credential: selectedUserId == null
+                  ? null
+                  : credentials.credentials[selectedUserId],
+            ),
           ),
         ),
       ),
@@ -39,17 +43,46 @@ class CredentialsSettings extends ConsumerWidget {
 }
 
 class _CredentialsForm extends HookConsumerWidget {
-  final CredentialsState data;
-  final LoginStatus loginStatus;
+  final CredentialModel? credential;
 
-  const _CredentialsForm({required this.data, required this.loginStatus});
+  const new({super.key, required this.credential});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final obscureKey = useState(true);
-    final urlController = useTextEditingController(text: data.url ?? '');
-    final apiKeyController = useTextEditingController(text: data.apiKey ?? '');
+    final urlController = useTextEditingController(text: credential?.url ?? '');
+    final apiKeyController = useTextEditingController(
+      text: credential?.apiKey ?? '',
+    );
+    final ignoreCertificateValidation = useState(
+      credential?.ignoreCertificateValidation ?? false,
+    );
+    final customHeaders = useState(
+      Map<String, String>.from(credential?.customHeaders ?? const {}),
+    );
+    final saving = useState(false);
+    final authError = useState<Object?>(null);
+
+    Future<void> save() async {
+      saving.value = true;
+      authError.value = null;
+      try {
+        final credential = CredentialModel(
+          url: urlController.text,
+          apiKey: apiKeyController.text,
+          customHeaders: customHeaders.value,
+          ignoreCertificateValidation: ignoreCertificateValidation.value,
+        );
+        await ref
+            .read(userCredentialsProvider.notifier)
+            .authenticate(credential);
+      } catch (error) {
+        if (context.mounted) authError.value = error;
+      } finally {
+        if (context.mounted) saving.value = false;
+      }
+    }
 
     return Column(
       mainAxisSize: .min,
@@ -61,7 +94,7 @@ class _CredentialsForm extends HookConsumerWidget {
           style: Theme.of(context).textTheme.headlineSmall,
         ),
         TextField(
-          enabled: loginStatus != .loading,
+          enabled: !saving.value,
           controller: urlController,
           decoration: InputDecoration(
             labelText: l.baseUrl,
@@ -69,12 +102,12 @@ class _CredentialsForm extends HookConsumerWidget {
         ),
         TextField(
           obscureText: obscureKey.value,
-          enabled: loginStatus != .loading,
+          enabled: !saving.value,
           controller: apiKeyController,
           decoration: InputDecoration(
             labelText: l.apiKey,
             suffixIcon: Padding(
-              padding: const EdgeInsetsGeometry.symmetric(
+              padding: const .symmetric(
                 horizontal: LayoutConstants.smallPadding,
               ),
               child: IconButton(
@@ -91,35 +124,29 @@ class _CredentialsForm extends HookConsumerWidget {
         BottomSheetOption(
           title: l.manageHeaders,
           leadingIcon: KoverIcons.header,
-          bottomSheetBuilder: ((context) => const CustomHeadersSheet()),
+          bottomSheetBuilder: (context) => CustomHeadersSheet(
+            initialHeaders: customHeaders.value,
+            onChanged: (headers) {
+              customHeaders.value = headers;
+            },
+          ),
         ),
         BooleanOption(
           title: l.ignoreCertificateValidation,
           description: l.ignoreCertificateValidationDescription,
           icon: KoverIcons.ignoreCertificateValidation,
-          value: data.ignoreCertificateValidation,
-          onChanged: loginStatus == .loading
+          value: ignoreCertificateValidation.value,
+          onChanged: saving.value
               ? null
-              : (value) => ref
-                    .read(credentialsProvider.notifier)
-                    .updateIgnoreCertificateValidation(value),
+              : (value) => ignoreCertificateValidation.value = value,
         ),
         Row(
           crossAxisAlignment: .center,
           mainAxisAlignment: .spaceBetween,
           children: [
-            _User(loginStatus: loginStatus),
+            _User(saving: saving.value, error: authError.value),
             FilledButton.icon(
-              onPressed: loginStatus == .loading
-                  ? null
-                  : () async {
-                      await ref
-                          .read(credentialsProvider.notifier)
-                          .updateCredentials(
-                            url: urlController.text,
-                            apiKey: apiKeyController.text,
-                          );
-                    },
+              onPressed: saving.value ? null : save,
               label: Text(l.save),
               icon: const Icon(KoverIcons.save),
             ),
@@ -131,92 +158,99 @@ class _CredentialsForm extends HookConsumerWidget {
 }
 
 class _User extends ConsumerWidget {
-  final LoginStatus loginStatus;
+  final bool saving;
+  final Object? error;
 
-  const _User({required this.loginStatus});
+  const new({required this.saving, required this.error});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    return switch (loginStatus) {
-      LoginStatus.noCredentials => const SizedBox.shrink(),
-      LoginStatus.loading => const SizedBox.square(
-        dimension: LayoutConstants.mediumIcon,
-        child: CircularProgressIndicator(strokeWidth: 2),
+    if (saving) return const _LoadingIndicator();
+
+    final error = this.error;
+    if (error != null) {
+      return switch (error) {
+        InvalidCredentialsException() => _StatusRow(
+          icon: KoverIcons.error,
+          label: l.invalidCredentials,
+        ),
+        _ when isCertificateValidationError(error) => _StatusRow(
+          icon: KoverIcons.invalidCertificate,
+          label: l.invalidCertificate,
+        ),
+        _ => _StatusRow(
+          icon: KoverIcons.alert,
+          label: l.connectionError,
+        ),
+      };
+    }
+
+    final credential = ref.watch(activeCredentialProvider);
+    if (credential == null) return const SizedBox.shrink();
+
+    final user = ref.watch(activeUserProvider);
+    return user.when(
+      loading: () => const _LoadingIndicator(),
+      error: (error, stackTrace) => _StatusRow(
+        icon: KoverIcons.alert,
+        label: l.connectionError,
       ),
-      LoginStatus.certificateError => Row(
-        spacing: LayoutConstants.smallPadding,
-        children: [
-          Icon(
-            KoverIcons.invalidCertificate,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          Text(
-            l.invalidCertificate,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            ),
-          ),
-        ],
-      ),
-      LoginStatus.invalidCredentials => Row(
-        spacing: LayoutConstants.smallPadding,
-        children: [
-          Icon(
-            KoverIcons.error,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          Text(
-            l.invalidCredentials,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            ),
-          ),
-        ],
-      ),
-      LoginStatus.error => Row(
-        spacing: LayoutConstants.smallPadding,
-        children: [
-          Icon(
-            KoverIcons.alert,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          Text(
-            l.connectionError,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.error,
-            ),
-          ),
-        ],
-      ),
-      LoginStatus.loggedIn => const _LoggedInUser(),
-    };
+      data: (user) =>
+          user == null ? const _LoadingIndicator() : _LoggedInUser(user: user),
+    );
+  }
+}
+
+class _LoadingIndicator extends StatelessWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox.square(
+      dimension: LayoutConstants.mediumIcon,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    );
+  }
+}
+
+class _StatusRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const new({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.error;
+    return Row(
+      spacing: LayoutConstants.smallPadding,
+      children: [
+        Icon(icon, color: color),
+        Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: color),
+        ),
+      ],
+    );
   }
 }
 
 class _LoggedInUser extends ConsumerWidget {
-  const _LoggedInUser();
+  final UserModel user;
+
+  const new({required this.user});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final user = ref
-        .watch(currentUserProvider)
-        .whenOrNull(
-          data: (user) => user,
-        );
     final version = ref
         .watch(serverVersionProvider)
         .whenOrNull(
           data: (version) => version,
         );
-
-    if (user == null) {
-      return const SizedBox.square(
-        dimension: LayoutConstants.mediumIcon,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
-    }
 
     final name = user.username;
     final initials = name.isNotEmpty ? name[0].toUpperCase() : '?';
@@ -245,7 +279,7 @@ class _LoggedInUser extends ConsumerWidget {
 class _ServerVersionBadge extends StatelessWidget {
   final String version;
 
-  const _ServerVersionBadge({required this.version});
+  const new({required this.version});
 
   @override
   Widget build(BuildContext context) {
@@ -261,7 +295,7 @@ class _ServerVersionBadge extends StatelessWidget {
         : theme.colorScheme.onPrimaryContainer;
 
     final badge = Container(
-      padding: const EdgeInsets.symmetric(
+      padding: const .symmetric(
         horizontal: LayoutConstants.smallPadding,
         vertical: LayoutConstants.smallerPadding,
       ),
@@ -272,7 +306,7 @@ class _ServerVersionBadge extends StatelessWidget {
         ),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: .min,
         spacing: LayoutConstants.smallerPadding,
         children: [
           if (unsupported)

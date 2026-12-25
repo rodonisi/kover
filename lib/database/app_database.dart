@@ -16,6 +16,7 @@ import 'package:kover/database/dao/series_dao.dart';
 import 'package:kover/database/dao/series_metadata_dao.dart';
 import 'package:kover/database/dao/server_fonts_dao.dart';
 import 'package:kover/database/dao/user_settings_dao.dart';
+import 'package:kover/database/dao/users_dao.dart';
 import 'package:kover/database/dao/smart_filters_dao.dart';
 import 'package:kover/database/dao/storage_dao.dart';
 import 'package:kover/database/dao/volumes_dao.dart';
@@ -129,6 +130,7 @@ part 'app_database.g.dart';
   ],
   daos: [
     StorageDao,
+    UsersDao,
     LibrariesDao,
     SeriesDao,
     SeriesMetadataDao,

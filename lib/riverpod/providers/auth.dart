@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:hooks_riverpod/experimental/persist.dart';
 import 'package:kover/api/openapi.swagger.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/user_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
 import 'package:kover/riverpod/providers/settings/credentials.dart';
@@ -13,28 +14,10 @@ import 'package:kover/utils/logging.dart';
 import 'package:riverpod_annotation/experimental/json_persist.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+export 'package:kover/models/auth_exceptions.dart';
+
 part 'auth.freezed.dart';
 part 'auth.g.dart';
-
-class NoCredentialsException implements Exception {}
-
-class InvalidCredentialsException implements Exception {}
-
-class CertificateValidationException(final Object cause) implements Exception {
-  @override
-  String toString() => 'Certificate validation failed: $cause';
-}
-
-bool isCertificateValidationError(Object? error) {
-  if (error is CertificateValidationException || error is HandshakeException) {
-    return true;
-  }
-
-  final message = error.toString().toLowerCase();
-  return message.contains('certificate verify failed') ||
-      message.contains('certificate validation failed') ||
-      message.contains('cert_path_validator_exception');
-}
 
 Duration? _retry(int retryCount, Object error) {
   // Never retry missing or invalid credentials

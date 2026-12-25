@@ -6,28 +6,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'client.g.dart';
 
-ChopperClient getChopperClient(
-  Uri uri,
-  String apiKey, {
-  Map<String, String> customHeaders = const {},
-  bool ignoreCertificateValidation = false,
-}) {
-  return ChopperClient(
-    baseUrl: uri,
-    client: createHttpClient(
-      ignoreCertificateValidation: ignoreCertificateValidation,
-    ),
-    interceptors: [
-      HeadersInterceptor({
-        'x-api-key': apiKey,
-        "Content-Type": "application/json",
-        ...customHeaders,
-      }),
-    ],
-    converter: $JsonSerializableConverter(),
-  );
-}
-
 @Riverpod(keepAlive: true)
 ChopperClient authenticatedClient(Ref ref) {
   final settings = ref.watch(credentialsProvider).value;

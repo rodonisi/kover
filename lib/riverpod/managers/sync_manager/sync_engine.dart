@@ -1,7 +1,6 @@
 import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
-import 'package:kover/riverpod/providers/client.dart';
 import 'package:kover/riverpod/repository/annotation_repository.dart';
 import 'package:kover/riverpod/repository/book_repository.dart';
 import 'package:kover/riverpod/repository/bookmark_repository.dart';
@@ -30,6 +29,7 @@ import 'package:kover/sync/server_settings_sync_operations.dart';
 import 'package:kover/sync/smart_filters_sync_operations.dart';
 import 'package:kover/sync/volume_sync_operations.dart';
 import 'package:kover/sync/want_to_read_sync_operations.dart';
+import 'package:kover/utils/http_client/chopper_client.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:pool/pool.dart';
 

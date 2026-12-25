@@ -1,94 +1,107 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/generated/l10n/app_localizations.dart';
-import 'package:kover/riverpod/providers/settings/credentials.dart';
 import 'package:kover/utils/constants/kover_icons.dart';
 import 'package:kover/utils/constants/layout_constants.dart';
-import 'package:kover/widgets/util/async_value.dart';
 import 'package:kover/widgets/util/sliver_bottom_padding.dart';
 
-class CustomHeadersSheet extends ConsumerWidget {
-  const CustomHeadersSheet({super.key});
+class CustomHeadersSheet extends HookWidget {
+  final Map<String, String> initialHeaders;
+  final ValueChanged<Map<String, String>> onChanged;
+
+  const new({
+    super.key,
+    required this.initialHeaders,
+    required this.onChanged,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final headers = ref.watch(
-      credentialsProvider.select(
-        (state) => state.whenData((value) => value.customHeaders),
-      ),
-    );
+    final headers = useState(Map<String, String>.from(initialHeaders));
 
-    return Async(
-      asyncValue: headers,
-      data: (data) {
-        return CustomScrollView(
-          slivers: [
-            const SliverToBoxAdapter(
-              child: _AddHeaderForm(),
-            ),
-            const SliverToBoxAdapter(
-              child: SizedBox(height: LayoutConstants.largePadding),
-            ),
+    void setHeaders(Map<String, String> value) {
+      headers.value = value;
+      onChanged(value);
+    }
 
-            if (data.isNotEmpty) ...[
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: LayoutConstants.mediumPadding,
-                  vertical: LayoutConstants.smallPadding,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: Row(
-                    mainAxisAlignment: .spaceBetween,
-                    children: [
-                      Text(
-                        l.savedHeaders,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      TextButton.icon(
-                        label: Text(l.clearAll),
-                        icon: const Icon(KoverIcons.trash),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Theme.of(context).colorScheme.error,
-                        ),
-                        onPressed: () async {
-                          await ref
-                              .read(credentialsProvider.notifier)
-                              .removeAllHeaders();
-                        },
-                      ),
-                    ],
+    void addHeader(String key, String value) {
+      final trimmedKey = key.trim();
+      final trimmedValue = value.trim();
+      if (trimmedKey.isEmpty || trimmedValue.isEmpty) return;
+
+      setHeaders({...headers.value, trimmedKey: trimmedValue});
+    }
+
+    void removeHeader(String key) {
+      final updated = Map<String, String>.from(headers.value)..remove(key);
+      setHeaders(updated);
+    }
+
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: _AddHeaderForm(onAdd: addHeader),
+        ),
+        const SliverToBoxAdapter(
+          child: SizedBox(height: LayoutConstants.largePadding),
+        ),
+        if (headers.value.isNotEmpty) ...[
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: LayoutConstants.mediumPadding,
+              vertical: LayoutConstants.smallPadding,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: Row(
+                mainAxisAlignment: .spaceBetween,
+                children: [
+                  Text(
+                    l.savedHeaders,
+                    style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                ),
+                  TextButton.icon(
+                    label: Text(l.clearAll),
+                    icon: const Icon(KoverIcons.trash),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    onPressed: () => setHeaders({}),
+                  ),
+                ],
               ),
-              SliverList.separated(
-                itemCount: data.length,
-                itemBuilder: (context, index) {
-                  final entry = data.entries.elementAt(index);
-                  return _HeaderListEntry(entry: entry);
-                },
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: LayoutConstants.mediumPadding),
-              ),
-            ],
-            const SliverBottomPadding(),
-          ],
-        );
-      },
+            ),
+          ),
+          SliverList.separated(
+            itemCount: headers.value.length,
+            itemBuilder: (context, index) {
+              final entry = headers.value.entries.elementAt(index);
+              return _HeaderListEntry(
+                entry: entry,
+                onRemove: () => removeHeader(entry.key),
+              );
+            },
+            separatorBuilder: (context, index) =>
+                const SizedBox(height: LayoutConstants.mediumPadding),
+          ),
+        ],
+        const SliverBottomPadding(),
+      ],
     );
   }
 }
 
-class _HeaderListEntry extends ConsumerWidget {
-  const _HeaderListEntry({
+class _HeaderListEntry extends StatelessWidget {
+  final MapEntry<String, String> entry;
+  final VoidCallback onRemove;
+
+  const new({
     required this.entry,
+    required this.onRemove,
   });
 
-  final MapEntry<String, String> entry;
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Card.filled(
       margin: const EdgeInsets.symmetric(
         horizontal: LayoutConstants.mediumPadding,
@@ -101,22 +114,20 @@ class _HeaderListEntry extends ConsumerWidget {
             KoverIcons.trash,
             color: Theme.of(context).colorScheme.error,
           ),
-          onPressed: () async {
-            await ref
-                .read(credentialsProvider.notifier)
-                .removeHeader(entry.key);
-          },
+          onPressed: onRemove,
         ),
       ),
     );
   }
 }
 
-class _AddHeaderForm extends HookConsumerWidget {
-  const _AddHeaderForm();
+class _AddHeaderForm extends HookWidget {
+  final void Function(String key, String value) onAdd;
+
+  const new({required this.onAdd});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final keyController = useTextEditingController();
     final valueController = useTextEditingController();
@@ -152,13 +163,8 @@ class _AddHeaderForm extends HookConsumerWidget {
                   label: Text(l.addHeader),
                   icon: const Icon(KoverIcons.add),
                   onPressed: canAdd
-                      ? () async {
-                          await ref
-                              .read(credentialsProvider.notifier)
-                              .addHeader(
-                                keyController.text,
-                                valueController.text,
-                              );
+                      ? () {
+                          onAdd(keyController.text, valueController.text);
                           keyController.clear();
                           valueController.clear();
                         }
