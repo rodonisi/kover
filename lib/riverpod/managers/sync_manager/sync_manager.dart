@@ -66,8 +66,8 @@ sealed class SyncPhase with _$SyncPhase {
       RecentlyUpdated() ||
       WantToRead() ||
       Collections() ||
-      ReadingLists() ||
       EnsureDetailsAndProgress() => {const .allSeries()},
+      ReadingLists() => {const .allSeries(), const .seriesDetails()},
       Tocs() ||
       Progress() ||
       Bookmarks() ||

@@ -44,12 +44,10 @@ part 'series_dao.g.dart';
     Bookmarks,
   ],
 )
-class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
-  SeriesDao(super.attachedDatabase, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now;
-
-  final DateTime Function() _clock;
-
+class SeriesDao(
+  super.attachedDatabase, {
+  final DateTime Function() _clock = DateTime.now,
+}) extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
   Expression<bool> get _hasUnreadProgress =>
       hasUnreadProgress(readingProgress.pagesRead.sum(), series.pages);
 
@@ -173,6 +171,13 @@ class SeriesDao extends DatabaseAccessor<AppDatabase> with _$SeriesDaoMixin {
   /// Match series title or metadata columns across all tokens in [query].
   Expression<bool> matchesSeriesQuery(String query) =>
       matchesAllTokens(query, matchesSeriesToken);
+
+  /// Get the IDs of all series stored locally.
+  Future<Set<int>> getExistingSeriesIds() async {
+    final query = selectOnly(series)..addColumns([series.id]);
+    final ids = await query.map((row) => row.read(series.id)!).get();
+    return ids.toSet();
+  }
 
   /// Get series by [seriesId]
   Future<SeriesData> getSeries(int seriesId) async {

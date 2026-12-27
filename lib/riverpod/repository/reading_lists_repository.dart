@@ -114,12 +114,15 @@ class const ReadingListsRepository({
     final readingLists = await _client.getReadingLists();
 
     await _db.readingListsDao.upsertReadingListsBatch(readingLists);
+    final existingChapterIds = await _db.chaptersDao.getExistingChapterIds();
 
     await chunkedFetch(
       items: readingLists,
       fetchCallback: (list) => _client.getReadingListChapters(list.id.value),
       upsertCallback: (batch) async {
-        final flat = batch.expand((e) => e);
+        final flat = batch
+            .expand((e) => e)
+            .where((link) => existingChapterIds.contains(link.chapterId.value));
         await _db.readingListsDao.upsertReadingListChaptersBatch(flat);
       },
     );

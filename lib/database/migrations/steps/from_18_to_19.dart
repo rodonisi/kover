@@ -3,19 +3,11 @@ import 'package:kover/database/app_database.dart';
 import 'package:kover/database/app_database.steps.dart';
 import 'package:kover/utils/logging.dart';
 
-/// Adds `ON DELETE CASCADE` to the remaining foreign keys (chapter/volume,
-/// progress, bookmark and metadata link rows) and removes rows that already
-/// violate a foreign key.
-///
-/// The local database is a cache of the server state, so dangling rows can be
-/// dropped safely: the next sync recreates them from the server.
 Future<void> migrateFrom18To19(
   AppDatabase db,
   Migrator m,
   Schema19 schema,
 ) async {
-  // `alterTable` runs the sqlite table rebuild and toggles foreign keys itself,
-  // so these calls must not be wrapped in an enclosing transaction.
   await m.alterTable(TableMigration(schema.chapters));
   await m.alterTable(TableMigration(schema.readingProgress));
   await m.alterTable(TableMigration(schema.bookmarks));
@@ -27,11 +19,14 @@ Future<void> migrateFrom18To19(
   await m.alterTable(TableMigration(schema.chapterTags));
 
   await _deleteForeignKeyViolations(db);
+
+  await db
+      .update(db.series)
+      .write(
+        const SeriesCompanion(lastSynced: Value(null)),
+      );
 }
 
-/// Deletes all rows reported by `PRAGMA foreign_key_check`.
-///
-/// Runs in passes because deleting a row can orphan rows that referenced it.
 Future<void> _deleteForeignKeyViolations(AppDatabase db) async {
   const maxPasses = 5;
   const chunkSize = 500;

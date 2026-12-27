@@ -90,13 +90,16 @@ class const CollectionsRepository({
     final collections = await _client.getCollections();
 
     await _db.collectionsDao.upsertCollectionsBatch(collections);
+    final existingSeriesIds = await _db.seriesDao.getExistingSeriesIds();
 
     await chunkedFetch(
       items: collections,
       fetchCallback: (collection) =>
           _client.getCollectionSeries(collection.id.value),
       upsertCallback: (batch) async {
-        final flat = batch.expand((e) => e);
+        final flat = batch
+            .expand((e) => e)
+            .where((link) => existingSeriesIds.contains(link.seriesId.value));
         return await _db.collectionsDao.upsertCollectionSeriesBatch(flat);
       },
     );
