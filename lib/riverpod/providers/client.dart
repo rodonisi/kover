@@ -1,6 +1,7 @@
 import 'package:chopper/chopper.dart';
 import 'package:kover/api/openapi.swagger.dart';
-import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/models/auth_exceptions.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/utils/http_client/http_client.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -8,35 +9,39 @@ part 'client.g.dart';
 
 @Riverpod(keepAlive: true)
 ChopperClient authenticatedClient(Ref ref) {
-  final settings = ref.watch(credentialsProvider).value;
-  final key = ref.watch(apiKeyProvider);
-
-  if (settings?.url == null || settings?.apiKey == null) {
-    throw Exception('Credentials not set in settings');
+  final credential = ref.watch(activeCredentialProvider);
+  if (credential == null || credential.apiKey.isEmpty) {
+    throw NoCredentialsException();
   }
 
-  final uri = Uri.tryParse(settings!.url!);
-  if (uri == null) {
-    throw Exception('Invalid URL in settings');
+  final uri = Uri.tryParse(credential.url);
+  if (uri == null ||
+      !uri.hasScheme ||
+      uri.host.isEmpty ||
+      (uri.scheme != 'http' && uri.scheme != 'https')) {
+    throw const FormatException('Invalid server URL');
   }
 
   final httpClient = createHttpClient(
-    ignoreCertificateValidation: settings.ignoreCertificateValidation,
+    ignoreCertificateValidation: credential.ignoreCertificateValidation,
   );
-  if (httpClient != null) ref.onDispose(httpClient.close);
 
   final client = ChopperClient(
     baseUrl: uri,
     client: httpClient,
     interceptors: [
       HeadersInterceptor({
-        'x-api-key': key!,
+        'x-api-key': credential.apiKey,
         "Content-Type": "application/json",
-        ...settings.customHeaders,
+        ...credential.customHeaders,
       }),
     ],
     converter: $JsonSerializableConverter(),
   );
+  ref.onDispose(() {
+    client.dispose();
+    httpClient?.close();
+  });
 
   return client;
 }

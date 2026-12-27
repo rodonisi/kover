@@ -27,6 +27,7 @@ void main() {
     return BookSyncOperations(
       client: Openapi.create(client: chopper),
       apiKey: 'secret',
+      serverInstanceId: 1,
     );
   }
 
@@ -143,6 +144,26 @@ void main() {
       expect(streamError(), isA<TimeoutException>());
       expect(streamAborted, isTrue);
     });
+  });
+
+  test('cancels pending epub page fetch promptly', () async {
+    final token = CancellationToken();
+    final pending = Completer<http.StreamedResponse>();
+    final ops = buildOps((_) => pending.future);
+
+    final future = ops.getPageContent(
+      chapterId: 5,
+      page: 0,
+      cancellationToken: token,
+    );
+    await pumpEventQueue();
+    token.cancel();
+
+    await expectLater(
+      future.timeout(const Duration(seconds: 1)),
+      throwsA(isA<CancellationException>()),
+    );
+    pending.complete(http.StreamedResponse(const Stream.empty(), 200));
   });
 
   test('allows slow online pdf responses past one minute', () {

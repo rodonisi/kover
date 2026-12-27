@@ -121,7 +121,7 @@ class WebStorageAdapter() implements StorageAdapter {
   Future<void> clear() => _write((store) => store.clear());
 
   @override
-  Future<int> totalSizeBytes() async => 0;
+  Future<int> totalSizeBytes({String? prefix}) async => 0;
 
   Future<JSUint8Array?> _getJsBytes(String key) async {
     try {

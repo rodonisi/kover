@@ -6,7 +6,10 @@ import 'package:kover/mapping/dto/dashboard_dto_mappings.dart';
 import 'package:kover/models/enums/dashboard_stream_type.dart';
 
 void main() {
-  DashboardStreamDto dto({int? smartFilterId, enums.DashboardStreamType? type}) {
+  DashboardStreamDto dto({
+    int? smartFilterId,
+    enums.DashboardStreamType? type,
+  }) {
     return DashboardStreamDto(
       id: 4,
       order: 0,
@@ -18,17 +21,27 @@ void main() {
 
   group('DashboardStreamDtoMappings', () {
     test('drops the smart filter id sentinel', () {
-      expect(dto(smartFilterId: 0).toDashboardCompanion().smartFilterId.present, isFalse);
-      expect(dto().toDashboardCompanion().smartFilterId.present, isFalse);
+      expect(
+        dto(smartFilterId: 0)
+            .toDashboardCompanion(userId: 1)
+            .smartFilterId
+            .present,
+        isFalse,
+      );
+      expect(
+        dto().toDashboardCompanion(userId: 1).smartFilterId.present,
+        isFalse,
+      );
     });
 
-    test('keeps a real smart filter id', () {
+    test('resolves a real remote smart filter id to its local id', () {
       final companion = dto(
         smartFilterId: 7,
         type: enums.DashboardStreamType.smartfilter,
-      ).toDashboardCompanion();
+      ).toDashboardCompanion(userId: 1, smartFilterIds: const {7: 11});
 
-      expect(companion.smartFilterId, const Value(7));
+      expect(companion.smartFilterId, const Value(11));
+      expect(companion.userId, const Value(1));
       expect(companion.type.value, DashboardSectionType.smartFilter);
     });
   });

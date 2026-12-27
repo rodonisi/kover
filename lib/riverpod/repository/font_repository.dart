@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/font_face.dart';
 import 'package:kover/riverpod/providers/client.dart';
-import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/sync/book_sync_operations.dart';
 import 'package:kover/utils/cancellation_token.dart';
@@ -16,11 +17,14 @@ part 'font_repository.g.dart';
 
 @Riverpod(keepAlive: true)
 FontRepository fontRepository(Ref ref) {
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  if (serverInstanceId == null) throw NoCredentialsException();
   return FontRepository(
     storage: ref.watch(storageAdapterProvider),
     client: BookSyncOperations(
       client: ref.watch(restClientProvider),
       apiKey: ref.watch(apiKeyProvider)!,
+      serverInstanceId: serverInstanceId,
     ),
   );
 }

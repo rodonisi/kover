@@ -29,8 +29,9 @@ void main() {
   group('EpubFontDtoMappings', () {
     test('maps every server font field', () {
       final source = dto();
-      final companion = source.toServerFontsCompanion()!;
+      final companion = source.toServerFontsCompanion(serverInstanceId: 1)!;
 
+      expect(companion.serverInstanceId, const Value(1));
       expect(companion.id, Value(source.id));
       expect(companion.family, Value(source.family));
       expect(companion.name, Value(source.name));
@@ -44,22 +45,29 @@ void main() {
       final companion = dto(
         family: null,
         name: 'Legacy Font',
-      ).toServerFontsCompanion()!;
+      ).toServerFontsCompanion(serverInstanceId: 1)!;
 
       expect(companion.family, const Value('Legacy Font'));
       expect(companion.name, const Value('Legacy Font'));
     });
 
     test('returns null when family and name are both null', () {
-      expect(dto(family: null, name: null).toServerFontsCompanion(), isNull);
+      expect(
+        dto(
+          family: null,
+          name: null,
+        ).toServerFontsCompanion(serverInstanceId: 1),
+        isNull,
+      );
     });
 
     test('returns null when id is null', () {
-      expect(dto(id: null).toServerFontsCompanion(), isNull);
+      expect(dto(id: null).toServerFontsCompanion(serverInstanceId: 1), isNull);
     });
 
     test('maps a null provider to unknown', () {
-      final companion = dto(provider: null).toServerFontsCompanion()!;
+      final companion = dto(provider: null)
+          .toServerFontsCompanion(serverInstanceId: 1)!;
 
       expect(companion.provider.value, FontProvider.unknown);
     });
@@ -70,7 +78,7 @@ void main() {
         fileName: null,
         style: null,
         weight: null,
-      ).toServerFontsCompanion()!;
+      ).toServerFontsCompanion(serverInstanceId: 1)!;
 
       expect(companion.name.present, isFalse);
       expect(companion.fileName.present, isFalse);

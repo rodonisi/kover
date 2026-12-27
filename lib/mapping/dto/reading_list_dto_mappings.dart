@@ -4,9 +4,12 @@ import 'package:kover/database/app_database.dart';
 import 'package:kover/utils/extensions/date_time.dart';
 
 extension ReadingListDtoMappings on ReadingListDto {
-  ReadingListsCompanion toReadingListCompanion() {
+  ReadingListsCompanion toReadingListCompanion({
+    required int serverInstanceId,
+  }) {
     return ReadingListsCompanion.insert(
-      id: Value(id!),
+      serverInstanceId: serverInstanceId,
+      id: id!,
       title: title!,
       summary: Value.absentIfNull(summary),
       owner: ownerUserName!,

@@ -7,6 +7,8 @@ import 'package:kover/database/tables/download.dart';
 import 'package:kover/database/tables/libraries.dart';
 import 'package:kover/database/tables/progress.dart';
 import 'package:kover/database/tables/series.dart';
+import 'package:kover/database/tables/user_chapters.dart';
+import 'package:kover/database/tables/user_series.dart';
 import 'package:kover/database/tables/volume_covers.dart';
 import 'package:kover/database/tables/volumes.dart';
 import 'package:kover/mapping/enums/sort_direction.dart';
@@ -25,43 +27,85 @@ part 'volumes_dao.g.dart';
     Series,
     Libraries,
     DownloadedPages,
+    UserSeries,
+    UserChapters,
   ],
 )
 class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
   VolumesDao(super.attachedDatabase);
 
   /// Whether volume has at least one page stored locally.
-  Expression<bool> get _hasDownloads => volumes.id.isInQuery(
+  Expression<bool> _hasDownloads(int serverInstanceId) => volumes.id.isInQuery(
     selectOnly(chapters)
       ..addColumns([chapters.volumeId])
       ..join([
         innerJoin(
           downloadedPages,
-          downloadedPages.chapterId.equalsExp(chapters.id),
+          downloadedPages.serverInstanceId.equalsExp(
+                chapters.serverInstanceId,
+              ) &
+              downloadedPages.chapterId.equalsExp(chapters.id),
         ),
-      ]),
+      ])
+      ..where(
+        chapters.serverInstanceId.equals(serverInstanceId) &
+            downloadedPages.serverInstanceId.equals(serverInstanceId),
+      ),
   );
 
   /// Get a [SingleOrNullSelectable] for volume [volumeId] with its chapters
-  SingleOrNullSelectable<VolumeWithRelations> volume(int volumeId) {
-    return managers.volumes
-        .withReferences(
-          (prefetch) => prefetch(chaptersRefs: true),
-        )
-        .filter((f) => f.id(volumeId))
-        .map((result) {
-          final (vol, refs) = result;
-          final chapters = refs.chaptersRefs.prefetchedData ?? [];
+  Selectable<VolumeWithRelations> volume(
+    int volumeId, {
+    required int serverInstanceId,
+    required int userId,
+  }) {
+    final query =
+        select(volumes).join([
+          innerJoin(
+            series,
+            series.serverInstanceId.equalsExp(volumes.serverInstanceId) &
+                series.id.equalsExp(volumes.seriesId),
+          ),
+        ])..where(
+          volumes.serverInstanceId.equals(serverInstanceId) &
+              volumes.id.equals(volumeId) &
+              series.id.isInQuery(
+                db.seriesDao.visibleSeriesIds(
+                  serverInstanceId: serverInstanceId,
+                  userId: userId,
+                ),
+              ),
+        );
 
-          chapters.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+    return query.map((row) => row.readTable(volumes)).asyncMap((volume) async {
+      final chapterList =
+          await (select(chapters)
+                ..where(
+                  (t) =>
+                      t.serverInstanceId.equals(serverInstanceId) &
+                      t.volumeId.equals(volumeId) &
+                      t.id.isInQuery(
+                        db.chaptersDao.visibleChapterIds(
+                          serverInstanceId: serverInstanceId,
+                          userId: userId,
+                        ),
+                      ),
+                )
+                ..orderBy([(t) => OrderingTerm.asc(t.sortOrder)]))
+              .get();
 
-          return VolumeWithRelations(volume: vol, chapters: chapters);
-        });
+      return VolumeWithRelations(
+        volume: volume,
+        chapters: chapterList,
+      );
+    });
   }
 
   /// Search volumes by [query]. Optionally filter by [seriesId]
   Future<List<Volume>> searchVolumes(
     String query, {
+    required int serverInstanceId,
+    required int userId,
     int? seriesId,
   }) async {
     if (query.trim().isEmpty) return [];
@@ -69,15 +113,34 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
     final matchesSearch = matchesTokensWithParent(
       query,
       volumes.name.contains,
-      db.seriesDao.matchesSeriesToken,
+      (token) => db.seriesDao.matchesSeriesToken(
+        token,
+        serverInstanceId: serverInstanceId,
+      ),
     );
 
     final q =
         select(volumes).join([
-          innerJoin(series, series.id.equalsExp(volumes.seriesId)),
-          innerJoin(libraries, libraries.id.equalsExp(series.libraryId)),
+          innerJoin(
+            series,
+            series.serverInstanceId.equalsExp(volumes.serverInstanceId) &
+                series.id.equalsExp(volumes.seriesId),
+          ),
+          innerJoin(
+            libraries,
+            libraries.serverInstanceId.equalsExp(series.serverInstanceId) &
+                libraries.id.equalsExp(series.libraryId),
+          ),
         ])..where(
-          libraries.includeInSearch.equals(true) & matchesSearch,
+          volumes.serverInstanceId.equals(serverInstanceId) &
+              series.id.isInQuery(
+                db.seriesDao.visibleSeriesIds(
+                  serverInstanceId: serverInstanceId,
+                  userId: userId,
+                ),
+              ) &
+              libraries.includeInSearch.equals(true) &
+              matchesSearch,
         );
 
     if (seriesId != null) {
@@ -102,12 +165,20 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
   }
 
   /// Watch pages read for volume [volumeId]
-  Stream<int?> watchPagesRead({required int volumeId}) {
+  Stream<int?> watchPagesRead({
+    required int serverInstanceId,
+    required int userId,
+    required int volumeId,
+  }) {
     final pagesReadSum = readingProgress.pagesRead.sum();
 
     final query = selectOnly(readingProgress)
       ..addColumns([pagesReadSum])
-      ..where(readingProgress.volumeId.equals(volumeId))
+      ..where(
+        readingProgress.serverInstanceId.equals(serverInstanceId) &
+            readingProgress.userId.equals(userId) &
+            readingProgress.volumeId.equals(volumeId),
+      )
       ..groupBy([readingProgress.volumeId]);
 
     return query.watchSingleOrNull().map((row) => row?.read(pagesReadSum));
@@ -118,6 +189,8 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
   /// excluding volumes without any downloaded page when [downloadedOnly] is
   /// true.
   MultiSelectable<Volume> watchVolumes({
+    required int serverInstanceId,
+    required int userId,
     required int seriesId,
     bool hideRead = false,
     bool downloadedOnly = false,
@@ -130,15 +203,41 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
     final progress = progressRatio(pagesReadSum, totalPages);
 
     final q = select(volumes).join([
-      leftOuterJoin(chapters, chapters.volumeId.equalsExp(volumes.id)),
+      innerJoin(
+        series,
+        series.serverInstanceId.equalsExp(volumes.serverInstanceId) &
+            series.id.equalsExp(volumes.seriesId),
+      ),
+      leftOuterJoin(
+        chapters,
+        chapters.serverInstanceId.equalsExp(volumes.serverInstanceId) &
+            chapters.volumeId.equalsExp(volumes.id) &
+            chapters.id.isInQuery(
+              db.chaptersDao.visibleChapterIds(
+                serverInstanceId: serverInstanceId,
+                userId: userId,
+              ),
+            ),
+      ),
       leftOuterJoin(
         readingProgress,
-        readingProgress.chapterId.equalsExp(chapters.id),
+        readingProgress.serverInstanceId.equalsExp(
+              chapters.serverInstanceId,
+            ) &
+            readingProgress.chapterId.equalsExp(chapters.id) &
+            readingProgress.userId.equals(userId),
       ),
     ]);
 
     q.where(
-      volumes.seriesId.equals(seriesId) &
+      volumes.serverInstanceId.equals(serverInstanceId) &
+          volumes.seriesId.equals(seriesId) &
+          series.id.isInQuery(
+            db.seriesDao.visibleSeriesIds(
+              serverInstanceId: serverInstanceId,
+              userId: userId,
+            ),
+          ) &
           volumes.minNumber.isBiggerThanValue(
             DataConstants.singleVolumeChapterMinNumber,
           ) &
@@ -152,7 +251,7 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
     }
 
     if (downloadedOnly) {
-      q.where(_hasDownloads);
+      q.where(_hasDownloads(serverInstanceId));
     }
 
     q
@@ -178,15 +277,28 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
   }
 
   /// Get [SingleOrNullSelectable] cover for volume [volumeId]. If no cover is present, returns null.
-  SingleOrNullSelectable<VolumeCover?> volumeCover({required int volumeId}) {
-    return managers.volumeCovers.filter((f) => f.volumeId.id(volumeId));
+  Selectable<VolumeCover> volumeCover({
+    required int serverInstanceId,
+    required int volumeId,
+  }) {
+    return select(volumeCovers)..where(
+      (f) =>
+          f.serverInstanceId.equals(serverInstanceId) &
+          f.volumeId.equals(volumeId),
+    );
   }
 
   /// Get all volume ids missing a cover
-  Future<List<int>> getMissingCovers() async {
+  Future<List<int>> getMissingCovers({required int serverInstanceId}) async {
     final query = select(volumes).join([
-      leftOuterJoin(volumeCovers, volumeCovers.volumeId.equalsExp(volumes.id)),
-    ]);
+      leftOuterJoin(
+        volumeCovers,
+        volumeCovers.serverInstanceId.equalsExp(
+              volumes.serverInstanceId,
+            ) &
+            volumeCovers.volumeId.equalsExp(volumes.id),
+      ),
+    ])..where(volumes.serverInstanceId.equals(serverInstanceId));
 
     query.where(volumeCovers.volumeId.isNull());
 
@@ -194,18 +306,31 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
   }
 
   /// Upsert a volume cover
-  Future<void> upsertVolumeCover(VolumeCoversCompanion cover) async {
-    await into(volumeCovers).insertOnConflictUpdate(cover);
+  Future<void> upsertVolumeCover(
+    VolumeCoversCompanion cover, {
+    required int serverInstanceId,
+  }) async {
+    await into(volumeCovers).insertOnConflictUpdate(
+      cover.copyWith(serverInstanceId: Value(serverInstanceId)),
+    );
   }
 
   /// Upsert multiple volume covers in a single batch to avoid per-insert
   /// [notifyUpdates] cascades that can block the main thread.
   Future<void> upsertVolumeCoversBatch(
-    Iterable<VolumeCoversCompanion> covers,
-  ) async {
-    if (covers.isEmpty) return;
+    Iterable<VolumeCoversCompanion> covers, {
+    required int serverInstanceId,
+  }) async {
+    final scoped = covers
+        .map(
+          (cover) => cover.copyWith(
+            serverInstanceId: Value(serverInstanceId),
+          ),
+        )
+        .toList();
+    if (scoped.isEmpty) return;
 
-    await batch((b) => b.insertAllOnConflictUpdate(volumeCovers, covers));
+    await batch((b) => b.insertAllOnConflictUpdate(volumeCovers, scoped));
   }
 }
 

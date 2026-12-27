@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/series_metadata_dao.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/models/enums/sort_direction.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/models/series_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/models/enums/order_by_option.dart';
@@ -25,7 +27,16 @@ SeriesRepository seriesRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
   final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
-  final client = SeriesSyncOperations(client: restClient);
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  final userId = ref.watch(activeLocalUserIdProvider);
+  if (serverInstanceId == null || userId == null) {
+    throw NoCredentialsException();
+  }
+  final client = SeriesSyncOperations(
+    client: restClient,
+    serverInstanceId: serverInstanceId,
+    userId: userId,
+  );
   final volumeClient = VolumeSyncOperations(client: restClient);
   final chapterClient = ChapterSyncOperations(client: restClient);
   return SeriesRepository(
@@ -34,6 +45,8 @@ SeriesRepository seriesRepository(Ref ref) {
     client: client,
     volumeClient: volumeClient,
     chapterClient: chapterClient,
+    serverInstanceId: serverInstanceId,
+    userId: userId,
   );
 }
 
@@ -43,19 +56,41 @@ class const SeriesRepository({
   required final SeriesSyncOperations _client,
   required final VolumeSyncOperations _volumeClient,
   required final ChapterSyncOperations _chapterClient,
+  required final int _serverInstanceId,
+  required final int _userId,
 }) {
   /// Get series by [seriesId]
   Future<SeriesModel> getSeries({required int seriesId}) async {
-    final series = await _db.seriesDao.getSeries(seriesId);
+    final series = await _db.seriesDao.getSeries(
+      seriesId,
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
     return SeriesModel.fromDatabaseModel(series);
   }
 
   /// Watch series [seriesId]
   Stream<SeriesModel> watchSeries(int seriesId) {
-    return _db.seriesDao
-        .watchSeries(seriesId)
-        .whereNotNull()
-        .map(SeriesModel.fromDatabaseModel);
+    final seriesStream = _db.seriesDao
+        .watchSeries(
+          seriesId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        )
+        .whereNotNull();
+    final metadataStream = _db.seriesDao.watchUserSeries(
+      seriesId,
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
+    return Rx.combineLatest2(
+      seriesStream,
+      metadataStream,
+      (series, metadata) => SeriesModel.fromDatabaseModel(
+        series,
+        lastSynced: metadata?.lastSynced,
+      ),
+    );
   }
 
   /// Search series by [query].
@@ -66,6 +101,8 @@ class const SeriesRepository({
 
     final result = await _db.seriesDao.searchSeries(
       query,
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
     );
 
     return result.map(SeriesModel.fromDatabaseModel).toList();
@@ -88,6 +125,8 @@ class const SeriesRepository({
 
     final result = await _db.seriesDao.filterSeries(
       query,
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
       libraryId: libraryId,
       collectionId: collectionId,
       orderBy: orderBy,
@@ -101,7 +140,13 @@ class const SeriesRepository({
   }
 
   Future<List<int>> allChapterIds({required int seriesId}) async {
-    final chapters = await _db.seriesDao.allChapters(seriesId: seriesId).get();
+    final chapters = await _db.seriesDao
+        .allChapters(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+          seriesId: seriesId,
+        )
+        .get();
 
     return chapters.map((c) => c.id).toList();
   }
@@ -109,7 +154,11 @@ class const SeriesRepository({
   /// Watch the ids of all chapters belonging to series [seriesId].
   Stream<List<int>> watchChapterIds({required int seriesId}) {
     return _db.seriesDao
-        .allChapters(seriesId: seriesId)
+        .allChapters(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+          seriesId: seriesId,
+        )
         .watch()
         .map((chapters) => chapters.map((c) => c.id).toList());
   }
@@ -122,12 +171,20 @@ class const SeriesRepository({
 
   /// Ids of locally known chapters in [seriesId] that are not fully read.
   Future<List<int>> unreadChapterIds({required int seriesId}) {
-    return _db.readerDao.unreadChapterIds(seriesId: seriesId);
+    return _db.readerDao.unreadChapterIds(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+      seriesId: seriesId,
+    );
   }
 
   Stream<SeriesModel> watchSeriesForChapter(int chapterId) {
     return _db.seriesDao
-        .watchSeriesForChapter(chapterId)
+        .watchSeriesForChapter(
+          chapterId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        )
         .whereNotNull()
         .map(SeriesModel.fromDatabaseModel);
   }
@@ -135,19 +192,32 @@ class const SeriesRepository({
   /// Watch [SeriesMetadataModel] for series [seriesId]
   Stream<SeriesMetadataModel> watchSeriesMetadata(int seriesId) {
     return _db.seriesMetadataDao
-        .watchSeriesMetadata(seriesId)
+        .watchSeriesMetadata(
+          seriesId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        )
         .map(SeriesMetadataModel.fromDatabaseModel);
   }
 
   /// Watch total number of pages read for series [seriesId]
   Stream<int> watchPagesRead({required int seriesId}) {
-    return _db.seriesDao.watchPagesRead(seriesId: seriesId).map((n) => n ?? 0);
+    return _db.seriesDao
+        .watchPagesRead(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+          seriesId: seriesId,
+        )
+        .map((n) => n ?? 0);
   }
 
   /// Watch series cover for series [seriesId]
   Stream<ImageModel?> watchSeriesCover(int seriesId) {
     return _db.seriesDao
-        .seriesCover(seriesId: seriesId)
+        .seriesCover(
+          serverInstanceId: _serverInstanceId,
+          seriesId: seriesId,
+        )
         .watchSingleOrNull()
         .distinct()
         .asyncMap((
@@ -182,7 +252,11 @@ class const SeriesRepository({
   /// Watch [SeriesDetailModel] for series [seriesId]
   Stream<SeriesDetailModel> watchSeriesDetails(int seriesId) {
     return _db.seriesDao
-        .watchSeriesDetail(seriesId)
+        .watchSeriesDetail(
+          seriesId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        )
         .map(SeriesDetailModel.fromDatabaseModel);
   }
 
@@ -198,6 +272,8 @@ class const SeriesRepository({
   }) {
     return _db.seriesDao
         .allSeries(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
           libraryId: libraryId,
           collectionId: collectionId,
           orderBy: orderBy,
@@ -222,6 +298,8 @@ class const SeriesRepository({
   }) {
     return _db.seriesDao
         .watchOnDeck(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
           query: query,
           orderBy: orderBy,
           direction: direction,
@@ -242,6 +320,8 @@ class const SeriesRepository({
   }) {
     return _db.seriesDao
         .watchRecentlyAdded(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
           query: query,
           orderBy: orderBy,
           direction: direction,
@@ -263,6 +343,8 @@ class const SeriesRepository({
   }) {
     return _db.seriesDao
         .watchRecentlyUpdated(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
           query: query,
           orderBy: orderBy,
           direction: direction,
@@ -277,14 +359,31 @@ class const SeriesRepository({
   /// Refresh all series and align the local library to the remote.
   /// Note: this deletes all series not present on the server anymore.
   Future<void> refreshAllSeries() async {
-    final series = await _client.getAllSeries();
-    await _db.seriesDao.reconcileSeriesBatch(series);
+    final synced = await _client.getAllSeries();
+    await _db.seriesDao.reconcileSeriesBatch(
+      synced.map((entry) => entry.series),
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+      remoteLastReadBySeriesId: Map.fromEntries(
+        synced
+            .where((entry) => entry.remoteLastRead != null)
+            .map(
+              (entry) => MapEntry(
+                entry.series.id.value,
+                entry.remoteLastRead!,
+              ),
+            ),
+      ),
+    );
   }
 
   /// Fetch details for all series that have never been synced or that have new
   /// remote progress or chapters since their last sync.
   Future<void> refreshOutdatedDetails() async {
-    final ids = await _db.seriesDao.getOutdatedDetailsSeriesIds();
+    final ids = await _db.seriesDao.getOutdatedDetailsSeriesIds(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
 
     await chunkedFetch(
       items: ids,
@@ -304,14 +403,21 @@ class const SeriesRepository({
         }
       },
       upsertCallback: (batch) async {
-        await _db.seriesDao.upsertDetailsBatch(batch.whereType());
+        await _db.seriesDao.upsertDetailsBatch(
+          batch.whereType(),
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        );
       },
     );
   }
 
   /// Fetch missing metadata for all series
   Future<void> fetchMissingMetadata() async {
-    final series = await _db.seriesMetadataDao.getMissingSeriesIds();
+    final series = await _db.seriesMetadataDao.getMissingSeriesIds(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
 
     await chunkedFetch(
       items: series,
@@ -332,7 +438,10 @@ class const SeriesRepository({
       },
       upsertCallback: (batch) async {
         final metadata = batch.whereType<SeriesMetadataCompanions>().toList();
-        await _db.seriesMetadataDao.upsertMetadataBatch(metadata);
+        await _db.seriesMetadataDao.upsertMetadataBatch(
+          metadata,
+          serverInstanceId: _serverInstanceId,
+        );
       },
     );
   }
@@ -341,6 +450,8 @@ class const SeriesRepository({
     final metadata = await _client.getSeriesMetadata(seriesId);
     final details = await _client.getSeriesDetail(seriesId);
     await _db.seriesMetadataDao.upsertMetadataAndDetails(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
       metadata: metadata,
       details: details,
     );
@@ -349,17 +460,25 @@ class const SeriesRepository({
   /// Mark series [seriesId] as removed from on deck. The resulting entry will
   /// be dirty.
   Future<void> removeFromOnDeck({required int seriesId}) async {
-    await _db.seriesDao.upsertOnDeckRemovalBatch([
-      OnDeckRemovalCompanion.insert(
-        seriesId: Value(seriesId),
-        dirty: const Value(true),
-      ),
-    ]);
+    await _db.seriesDao.upsertOnDeckRemovalBatch(
+      [
+        OnDeckRemovalCompanion(
+          seriesId: Value(seriesId),
+          dirty: const Value(true),
+        ),
+      ],
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
 
     try {
       final success = await _client.removeFromOnDeck(seriesId: seriesId);
       if (success) {
-        await _db.seriesDao.clearDirtyOnDeckRemovalForSeries({seriesId});
+        await _db.seriesDao.clearDirtyOnDeckRemovalForSeries(
+          {seriesId},
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        );
       }
     } catch (e) {
       log.info(
@@ -380,25 +499,35 @@ class const SeriesRepository({
   /// progress is newer than the entry.
   Future<void> syncOnDeck() async {
     final remoteSeries = await _client.getOnDeck();
-    final localOnDeck = await _db.seriesDao.getOnDeck();
+    final localOnDeck = await _db.seriesDao.getOnDeck(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
     final localOnDeckIds = localOnDeck.map((s) => s.id).toSet();
-    final remoteOnDeckIds = remoteSeries.map((s) => s.id.value).toSet();
+    final remoteOnDeckIds = remoteSeries.map((s) => s.series.id.value).toSet();
 
     final delta = localOnDeckIds
         .difference(remoteOnDeckIds)
-        .map((id) => OnDeckRemovalCompanion.insert(seriesId: Value(id)));
+        .map((id) => OnDeckRemovalCompanion(seriesId: Value(id)));
 
-    await _db.seriesDao.upsertOnDeckRemovalBatch(delta);
+    await _db.seriesDao.upsertOnDeckRemovalBatch(
+      delta,
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
 
-    final dirtyRemovals = await _db.seriesDao.getDirtyOnDeckRemovalSeriesIds();
+    final dirtyRemovals = await _db.seriesDao.getDirtyOnDeckRemovalSeriesIds(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
     final outdatedRemovals = dirtyRemovals.where((entry) {
       final series = remoteSeries
           .where(
-            (s) => s.id.value == entry.seriesId,
+            (s) => s.series.id.value == entry.seriesId,
           )
           .firstOrNull;
 
-      final remoteLastRead = series?.remoteLastRead.value;
+      final remoteLastRead = series?.remoteLastRead;
 
       return remoteLastRead != null && remoteLastRead.isAfter(entry.created);
     });
@@ -406,6 +535,8 @@ class const SeriesRepository({
     if (outdatedRemovals.isNotEmpty) {
       await _db.seriesDao.clearOnDeckRemovalForSeriesBatch(
         outdatedRemovals.map((e) => e.seriesId).toSet(),
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
         cleanOnly: false,
       );
       log.info(
@@ -448,7 +579,11 @@ class const SeriesRepository({
 
         if (removed.isEmpty) return;
 
-        await _db.seriesDao.clearDirtyOnDeckRemovalForSeries(removed);
+        await _db.seriesDao.clearDirtyOnDeckRemovalForSeries(
+          removed,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        );
         log.info(
           'pushed on deck removals',
           attributes: {
@@ -462,24 +597,56 @@ class const SeriesRepository({
 
   /// Refresh recently added series.
   Future<void> refreshRecentlyAdded() async {
-    final series = await _client.getRecentlyAdded();
-    await _db.seriesDao.upsertRecentlyAdded(series);
+    final synced = await _client.getRecentlyAdded();
+    await _db.seriesDao.upsertRecentlyAdded(
+      synced.map((entry) => entry.series),
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+      remoteLastReadBySeriesId: Map.fromEntries(
+        synced
+            .where((entry) => entry.remoteLastRead != null)
+            .map(
+              (entry) => MapEntry(
+                entry.series.id.value,
+                entry.remoteLastRead!,
+              ),
+            ),
+      ),
+    );
   }
 
   /// Refresh recently updated series.
   Future<void> refreshRecentlyUpdated() async {
-    final series = await _client.getRecentlyUpdated();
-    await _db.seriesDao.upsertRecentlyUpdated(series);
+    final synced = await _client.getRecentlyUpdated();
+    await _db.seriesDao.upsertRecentlyUpdated(
+      synced.map((entry) => entry.series),
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+      remoteLastReadBySeriesId: Map.fromEntries(
+        synced
+            .where((entry) => entry.remoteLastRead != null)
+            .map(
+              (entry) => MapEntry(
+                entry.series.id.value,
+                entry.remoteLastRead!,
+              ),
+            ),
+      ),
+    );
   }
 
   /// Fetch all missing series covers
   Future<void> fetchMissingCovers() async {
-    final missingIds = await _db.seriesDao.getMissingCovers();
+    final missingIds = await _db.seriesDao.getMissingCovers(
+      serverInstanceId: _serverInstanceId,
+    );
     await chunkedFetch(
       items: missingIds,
       fetchCallback: _fetchAndStoreSeriesCover,
-      upsertCallback: (batch) =>
-          _db.seriesDao.upsertSeriesCoversBatch(batch.whereType()),
+      upsertCallback: (batch) => _db.seriesDao.upsertSeriesCoversBatch(
+        batch.whereType(),
+        serverInstanceId: _serverInstanceId,
+      ),
     );
   }
 
@@ -487,15 +654,20 @@ class const SeriesRepository({
   Future<void> refreshCovers({required int seriesId}) async {
     final seriesCover = await _fetchAndStoreSeriesCover(seriesId);
     if (seriesCover != null) {
-      await _db.seriesDao.upsertSeriesCover(seriesCover);
+      await _db.seriesDao.upsertSeriesCover(
+        seriesCover,
+        serverInstanceId: _serverInstanceId,
+      );
     }
     final details = await _client.getSeriesDetail(seriesId);
     final volumeIds = details.volumes.map((v) => v.volume.id.value).toList();
     await chunkedFetch(
       items: volumeIds,
       fetchCallback: _fetchAndStoreVolumeCover,
-      upsertCallback: (covers) =>
-          _db.volumesDao.upsertVolumeCoversBatch(covers.whereType()),
+      upsertCallback: (covers) => _db.volumesDao.upsertVolumeCoversBatch(
+        covers.whereType(),
+        serverInstanceId: _serverInstanceId,
+      ),
     );
     final chapters = details.volumes.expand((v) => v.chapters).toList();
     chapters.addAll(details.chapters);
@@ -504,8 +676,10 @@ class const SeriesRepository({
     await chunkedFetch(
       items: chapterIds,
       fetchCallback: _fetchAndStoreChapterCover,
-      upsertCallback: (covers) =>
-          _db.chaptersDao.upsertChapterCoversBatch(covers.whereType()),
+      upsertCallback: (covers) => _db.chaptersDao.upsertChapterCoversBatch(
+        covers.whereType(),
+        serverInstanceId: _serverInstanceId,
+      ),
     );
   }
 
@@ -515,7 +689,8 @@ class const SeriesRepository({
     final path = StorageAdapter.coverKey(.series, seriesId);
     await _storage.writeBytes(path, bytes);
     return SeriesCoversCompanion.insert(
-      seriesId: Value(seriesId),
+      serverInstanceId: _serverInstanceId,
+      seriesId: seriesId,
       path: path,
       lastModified: DateTime.timestamp(),
     );
@@ -527,7 +702,8 @@ class const SeriesRepository({
     final path = StorageAdapter.coverKey(.volumes, volumeId);
     await _storage.writeBytes(path, bytes);
     return VolumeCoversCompanion.insert(
-      volumeId: Value(volumeId),
+      serverInstanceId: _serverInstanceId,
+      volumeId: volumeId,
       path: path,
       lastModified: DateTime.timestamp(),
     );
@@ -541,7 +717,8 @@ class const SeriesRepository({
     final path = StorageAdapter.coverKey(.chapters, chapterId);
     await _storage.writeBytes(path, bytes);
     return ChapterCoversCompanion.insert(
-      chapterId: Value(chapterId),
+      serverInstanceId: _serverInstanceId,
+      chapterId: chapterId,
       path: path,
       lastModified: DateTime.timestamp(),
     );

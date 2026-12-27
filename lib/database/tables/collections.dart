@@ -1,6 +1,12 @@
 import 'package:drift/drift.dart';
+import 'package:kover/database/tables/servers.dart';
 
 class Collections extends Table {
+  IntColumn get serverInstanceId => integer().references(
+    Servers,
+    #id,
+    onDelete: .cascade,
+  )();
   IntColumn get id => integer()();
   TextColumn get title => text()();
   TextColumn get summary => text().nullable()();
@@ -12,5 +18,5 @@ class Collections extends Table {
       dateTime().withDefault(currentDateAndTime)();
 
   @override
-  Set<Column<Object>>? get primaryKey => {id};
+  Set<Column<Object>>? get primaryKey => {serverInstanceId, id};
 }

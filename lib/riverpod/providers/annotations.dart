@@ -2,7 +2,8 @@ import 'package:flutter_quill/flutter_quill.dart' as quill;
 import 'package:kover/models/annotation_draft.dart';
 import 'package:kover/models/annotation_model.dart';
 import 'package:kover/models/highlight_slot_model.dart';
-import 'package:kover/riverpod/providers/auth.dart';
+import 'package:kover/models/auth_exceptions.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/repository/annotation_repository.dart';
 import 'package:kover/riverpod/repository/chapters_repository.dart';
 import 'package:kover/riverpod/repository/series_repository.dart';
@@ -54,9 +55,9 @@ class AnnotationActions extends _$AnnotationActions {
     final annotations = ref.read(annotationRepositoryProvider);
     final chapters = ref.read(chaptersRepositoryProvider);
     final seriesRepository = ref.read(seriesRepositoryProvider);
-    final userFuture = ref.read(currentUserProvider.future);
+    final account = ref.read(activeAccountProvider);
+    if (account == null) throw NoCredentialsException();
 
-    final user = await userFuture;
     final chapter = await chapters.getChapter(chapterId: chapterId);
     final series = await seriesRepository.getSeries(
       seriesId: chapter.seriesId,
@@ -70,8 +71,8 @@ class AnnotationActions extends _$AnnotationActions {
       volumeId: chapter.volumeId,
       chapterId: chapter.id,
       libraryId: series.libraryId,
-      ownerUserId: user.id,
-      ownerUsername: user.username,
+      ownerUserId: account.remoteUserId,
+      ownerUsername: account.username,
       xPath: draft.xPath,
       endingXPath: draft.endingXPath,
       selectedText: draft.selectedText,
@@ -94,13 +95,14 @@ class AnnotationActions extends _$AnnotationActions {
     required int selectedSlotIndex,
   }) async {
     final annotations = ref.read(annotationRepositoryProvider);
-    final user = await ref.read(currentUserProvider.future);
+    final account = ref.read(activeAccountProvider);
+    if (account == null) throw NoCredentialsException();
     final encoded = comment == null
         ? AnnotationComment.empty
         : AnnotationComment.fromDocument(comment);
     await annotations.updateAnnotation(
       id: id,
-      ownerUserId: user.id,
+      ownerUserId: account.remoteUserId,
       comment: encoded.comment,
       commentHtml: encoded.commentHtml,
       containsSpoiler: containsSpoiler,
@@ -111,7 +113,11 @@ class AnnotationActions extends _$AnnotationActions {
   /// Removes the annotation locally and attempts to remove its server copy.
   Future<void> remove(int id) async {
     final annotations = ref.read(annotationRepositoryProvider);
-    final user = await ref.read(currentUserProvider.future);
-    await annotations.removeAnnotation(id, ownerUserId: user.id);
+    final account = ref.read(activeAccountProvider);
+    if (account == null) throw NoCredentialsException();
+    await annotations.removeAnnotation(
+      id,
+      ownerUserId: account.remoteUserId,
+    );
   }
 }

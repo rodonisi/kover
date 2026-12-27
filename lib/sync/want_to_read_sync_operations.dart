@@ -2,11 +2,10 @@ import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/mapping/dto/series_dto_mappings.dart';
 
-class WantToReadSyncOperations {
-  final Openapi _client;
-
-  const WantToReadSyncOperations({required this._client});
-
+class const WantToReadSyncOperations({
+  required final Openapi _client,
+  required final int _serverInstanceId,
+}) {
   /// Get the series in the want to read list
   Future<Iterable<SeriesCompanion>> getWantToReadList() async {
     final res = await _client.apiWantToReadV2Post(
@@ -31,7 +30,9 @@ class WantToReadSyncOperations {
       throw Exception('Failed to load want-to-read list: ${res.error}');
     }
     return res.body!.map(
-      (dto) => dto.toSeriesCompanion(),
+      (dto) => dto.toSeriesCompanion(
+        serverInstanceId: _serverInstanceId,
+      ),
     );
   }
 

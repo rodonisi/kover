@@ -4,9 +4,14 @@ import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/sidenav_stream_type.dart';
 
 extension SidenavStreamDtoMappings on SideNavStreamDto {
-  SidenavCompanion toSidenavCompanion() {
+  SidenavCompanion toSidenavCompanion({
+    required int serverInstanceId,
+    required int userId,
+  }) {
     return SidenavCompanion.insert(
-      id: Value(id!),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+      id: id!,
       name: Value.absentIfNull(name),
       order: order!,
       visible: visible!,

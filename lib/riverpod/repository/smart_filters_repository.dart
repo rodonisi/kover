@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/enums/order_by_option.dart';
 import 'package:kover/models/enums/sort_direction.dart';
 import 'package:kover/models/reading_list_model.dart';
 import 'package:kover/models/series_model.dart';
 import 'package:kover/models/smart_filter_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/smart_filters_sync_operations.dart';
 import 'package:kover/utils/chunked_fetch.dart';
@@ -18,19 +20,36 @@ part 'smart_filters_repository.g.dart';
 SmartFiltersRepository smartFiltersRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
   final restClient = ref.watch(restClientProvider);
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  final userId = ref.watch(activeLocalUserIdProvider);
+  if (serverInstanceId == null || userId == null) {
+    throw NoCredentialsException();
+  }
   return SmartFiltersRepository(
     db: db,
-    client: SmartFiltersSyncOperations(client: restClient),
+    client: SmartFiltersSyncOperations(
+      client: restClient,
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+    ),
+    serverInstanceId: serverInstanceId,
+    userId: userId,
   );
 }
 
 class const SmartFiltersRepository({
   required final AppDatabase _db,
   required final SmartFiltersSyncOperations _client,
+  required final int _serverInstanceId,
+  required final int _userId,
 }) {
   Stream<SmartFilterModel> watchSmartFilter(int id) {
     return _db.smartFiltersDao
-        .watchSmartFilter(id)
+        .watchSmartFilter(
+          id,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        )
         .map(SmartFilterModel.fromDatabaseModel)
         .distinct();
   }
@@ -47,6 +66,8 @@ class const SmartFiltersRepository({
     return _db.smartFiltersDao
         .watchSeriesForSmartFilter(
           smartFilterId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
           query: query,
           orderBy: orderBy,
           direction: direction,
@@ -68,6 +89,8 @@ class const SmartFiltersRepository({
     return _db.smartFiltersDao
         .watchReadingListsForSmartFilter(
           smartFilterId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
           query: query,
           orderBy: orderBy,
           direction: direction,
@@ -81,8 +104,12 @@ class const SmartFiltersRepository({
   /// Syncs all smart filters and their linked entities from the server.
   /// Smart filters and links not present on the server anymore are removed.
   Future<void> syncSmartFilters() async {
-    final smartFilters = await _client.getSmartFilters();
-    await _db.smartFiltersDao.upsertSmartFilterBatch(smartFilters);
+    final smartFilters = (await _client.getSmartFilters()).toList();
+    final localIds = await _db.smartFiltersDao.upsertSmartFilterBatch(
+      smartFilters,
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
 
     await chunkedFetch<
       SmartFiltersCompanion,
@@ -96,7 +123,7 @@ class const SmartFiltersRepository({
           log.warning(
             'failed to fetch entities for smart filter',
             attributes: {
-              'smart_filter_id': smartFilter.id.value,
+              'smart_filter_id': smartFilter.remoteId.value,
               'error_type': e.runtimeType,
             },
           );
@@ -108,9 +135,13 @@ class const SmartFiltersRepository({
             .whereType<(SmartFiltersCompanion, Iterable<int>)>();
 
         for (final (smartFilter, ids) in fetched) {
+          final smartFilterId = localIds[smartFilter.remoteId.value];
+          if (smartFilterId == null) continue;
           if (ids.isEmpty) {
             await _db.smartFiltersDao.deleteSmartFilterLinks(
-              smartFilter.id.value,
+              smartFilterId,
+              serverInstanceId: _serverInstanceId,
+              userId: _userId,
             );
             continue;
           }
@@ -120,31 +151,43 @@ class const SmartFiltersRepository({
               await _db.smartFiltersDao.upsertSmartFilterSeriesBatch(
                 ids.indexed.map(
                   (entry) => SmartFilterSeriesCompanion.insert(
-                    smartFilterId: smartFilter.id.value,
+                    serverInstanceId: _serverInstanceId,
+                    userId: _userId,
+                    smartFilterId: smartFilterId,
                     seriesId: entry.$2,
                     sortOrder: Value(entry.$1),
                   ),
                 ),
+                serverInstanceId: _serverInstanceId,
+                userId: _userId,
               );
             case .readingList:
               await _db.smartFiltersDao.upsertSmartFilterReadingListBatch(
                 ids.indexed.map(
                   (entry) => SmartFilterReadingListCompanion.insert(
-                    smartFilterId: smartFilter.id.value,
+                    serverInstanceId: _serverInstanceId,
+                    userId: _userId,
+                    smartFilterId: smartFilterId,
                     readingListId: entry.$2,
                     sortOrder: Value(entry.$1),
                   ),
                 ),
+                serverInstanceId: _serverInstanceId,
+                userId: _userId,
               );
             case .person:
               await _db.smartFiltersDao.upsertSmartFilterPersonBatch(
                 ids.indexed.map(
                   (entry) => SmartFilterPersonCompanion.insert(
-                    smartFilterId: smartFilter.id.value,
+                    serverInstanceId: _serverInstanceId,
+                    userId: _userId,
+                    smartFilterId: smartFilterId,
                     personId: entry.$2,
                     sortOrder: Value(entry.$1),
                   ),
                 ),
+                serverInstanceId: _serverInstanceId,
+                userId: _userId,
               );
             case .annotation || .unknown:
               break;

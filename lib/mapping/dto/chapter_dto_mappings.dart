@@ -10,17 +10,24 @@ import 'package:kover/utils/extensions/date_time.dart';
 
 extension ChapterDtoMappings on ChapterDto {
   static Iterable<PeopleCompanion> convertPersonDtoList(
-    Iterable<PersonDto>? l,
-  ) {
-    return (l ?? []).map((e) => e.toPeopleCompanion());
+    Iterable<PersonDto>? l, {
+    required int serverInstanceId,
+  }) {
+    return (l ?? []).map(
+      (e) => e.toPeopleCompanion(serverInstanceId: serverInstanceId),
+    );
   }
 
-  ChapterWithRelationsCompanion toChapterCompanions() {
+  ChapterWithRelationsCompanion toChapterCompanions({
+    required int serverInstanceId,
+    required int userId,
+  }) {
     final genresList = genres?.toList() ?? [];
     final tagsList = tags?.toList() ?? [];
 
     return ChapterWithRelationsCompanion(
       chapter: ChaptersCompanion(
+        serverInstanceId: Value(serverInstanceId),
         id: Value(id!),
         volumeId: Value(volumeId!),
         title: Value(title),
@@ -50,28 +57,73 @@ extension ChapterDtoMappings on ChapterDto {
         totalReads: Value.absentIfNull(totalReads),
         created: Value.absentIfNull(createdUtc?.normalizeUtc()),
         lastModified: Value.absentIfNull(lastModifiedUtc?.normalizeUtc()),
-        remoteLastRead: Value.absentIfNull(
+      ),
+      userChapter: UserChaptersCompanion.insert(
+        userId: userId,
+        serverInstanceId: serverInstanceId,
+        chapterId: id!,
+        remotePagesRead: Value(pagesRead),
+        remoteLastRead: Value(
           lastReadingProgressUtc?.normalizeUtc(),
         ),
-        remotePagesRead: Value.absentIfNull(pagesRead),
       ),
-      writers: convertPersonDtoList(writers),
-      coverArtists: convertPersonDtoList(coverArtists),
-      publishers: convertPersonDtoList(publishers),
-      characters: convertPersonDtoList(characters),
-      pencillers: convertPersonDtoList(pencillers),
-      inkers: convertPersonDtoList(inkers),
-      imprints: convertPersonDtoList(imprints),
-      colorists: convertPersonDtoList(colorists),
-      letterers: convertPersonDtoList(letterers),
-      editors: convertPersonDtoList(editors),
-      translators: convertPersonDtoList(translators),
-      teams: convertPersonDtoList(teams),
-      locations: convertPersonDtoList(locations),
+      writers: convertPersonDtoList(
+        writers,
+        serverInstanceId: serverInstanceId,
+      ),
+      coverArtists: convertPersonDtoList(
+        coverArtists,
+        serverInstanceId: serverInstanceId,
+      ),
+      publishers: convertPersonDtoList(
+        publishers,
+        serverInstanceId: serverInstanceId,
+      ),
+      characters: convertPersonDtoList(
+        characters,
+        serverInstanceId: serverInstanceId,
+      ),
+      pencillers: convertPersonDtoList(
+        pencillers,
+        serverInstanceId: serverInstanceId,
+      ),
+      inkers: convertPersonDtoList(
+        inkers,
+        serverInstanceId: serverInstanceId,
+      ),
+      imprints: convertPersonDtoList(
+        imprints,
+        serverInstanceId: serverInstanceId,
+      ),
+      colorists: convertPersonDtoList(
+        colorists,
+        serverInstanceId: serverInstanceId,
+      ),
+      letterers: convertPersonDtoList(
+        letterers,
+        serverInstanceId: serverInstanceId,
+      ),
+      editors: convertPersonDtoList(
+        editors,
+        serverInstanceId: serverInstanceId,
+      ),
+      translators: convertPersonDtoList(
+        translators,
+        serverInstanceId: serverInstanceId,
+      ),
+      teams: convertPersonDtoList(
+        teams,
+        serverInstanceId: serverInstanceId,
+      ),
+      locations: convertPersonDtoList(
+        locations,
+        serverInstanceId: serverInstanceId,
+      ),
       genres: genresList
           .map(
             (genre) => GenresCompanion.insert(
-              id: Value(genre.id!),
+              serverInstanceId: serverInstanceId,
+              id: genre.id!,
               label: genre.title!,
             ),
           )
@@ -79,7 +131,8 @@ extension ChapterDtoMappings on ChapterDto {
       tags: tagsList
           .map(
             (tag) => TagsCompanion.insert(
-              id: Value(tag.id!),
+              serverInstanceId: serverInstanceId,
+              id: tag.id!,
               label: tag.title!,
             ),
           )

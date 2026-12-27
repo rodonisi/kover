@@ -15,6 +15,8 @@ import 'package:mockito/mockito.dart';
 import 'reader_repository_test.mocks.dart';
 
 void main() {
+  const server = 1;
+  const user = 1;
   late MockAppDatabase mockDb;
   late MockReaderDao mockReaderDao;
   late MockReaderSyncOperations mockReaderClient;
@@ -32,6 +34,8 @@ void main() {
       final repo = ReaderRepository(
         db: mockDb,
         readerClient: mockReaderClient,
+        serverInstanceId: server,
+        userId: user,
       );
 
       final now = DateTime.now();
@@ -50,19 +54,30 @@ void main() {
       );
 
       when(
-        mockReaderDao.getOutdatedChapterIds(),
+        mockReaderDao.getOutdatedChapterIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
       ).thenAnswer((_) async => [1]);
       when(mockReaderClient.getProgress(1)).thenAnswer((_) async => expected);
 
       await repo.refreshOutdatedProgress();
 
-      verify(mockReaderDao.mergeProgressBatch([expected])).called(1);
+      verify(
+        mockReaderDao.mergeProgressBatch(
+          [expected],
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).called(1);
     });
 
     test('ensureSeriesProgress only fetches never-fetched chapters', () async {
       final repo = ReaderRepository(
         db: mockDb,
         readerClient: mockReaderClient,
+        serverInstanceId: server,
+        userId: user,
       );
 
       final expected = const ReadingProgressCompanion(
@@ -73,6 +88,8 @@ void main() {
 
       when(
         mockReaderDao.getOutdatedChapterIds(
+          serverInstanceId: server,
+          userId: user,
           seriesId: 1,
           onlyMissing: true,
         ),
@@ -82,15 +99,28 @@ void main() {
       await repo.ensureSeriesProgress(seriesId: 1);
 
       verify(
-        mockReaderDao.getOutdatedChapterIds(seriesId: 1, onlyMissing: true),
+        mockReaderDao.getOutdatedChapterIds(
+          serverInstanceId: server,
+          userId: user,
+          seriesId: 1,
+          onlyMissing: true,
+        ),
       ).called(1);
-      verify(mockReaderDao.mergeProgressBatch([expected])).called(1);
+      verify(
+        mockReaderDao.mergeProgressBatch(
+          [expected],
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).called(1);
     });
 
     test('refreshChapterProgress merges the server progress', () async {
       final repo = ReaderRepository(
         db: mockDb,
         readerClient: mockReaderClient,
+        serverInstanceId: server,
+        userId: user,
       );
 
       final remote = ReadingProgressCompanion(
@@ -105,13 +135,21 @@ void main() {
 
       await repo.refreshChapterProgress(chapterId: 1);
 
-      verify(mockReaderDao.mergeProgressBatch([remote])).called(1);
+      verify(
+        mockReaderDao.mergeProgressBatch(
+          [remote],
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).called(1);
     });
 
     test('refreshChapterProgress also stores unread progress', () async {
       final repo = ReaderRepository(
         db: mockDb,
         readerClient: mockReaderClient,
+        serverInstanceId: server,
+        userId: user,
       );
 
       final remote = ReadingProgressCompanion(
@@ -124,7 +162,13 @@ void main() {
 
       await repo.refreshChapterProgress(chapterId: 1);
 
-      verify(mockReaderDao.mergeProgressBatch([remote])).called(1);
+      verify(
+        mockReaderDao.mergeProgressBatch(
+          [remote],
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).called(1);
     });
   });
 }

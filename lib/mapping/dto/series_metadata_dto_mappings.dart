@@ -8,18 +8,24 @@ import 'package:kover/mapping/dto/publication_status_mappings.dart';
 
 extension SeriesMetadataDtoMappings on SeriesMetadataDto {
   static Iterable<PeopleCompanion> convertPersonDtoList(
-    Iterable<PersonDto>? l,
-  ) {
-    return (l ?? []).map((e) => e.toPeopleCompanion());
+    Iterable<PersonDto>? l, {
+    required int serverInstanceId,
+  }) {
+    return (l ?? []).map(
+      (e) => e.toPeopleCompanion(serverInstanceId: serverInstanceId),
+    );
   }
 
-  SeriesMetadataCompanions toSeriesMetadataCompanions() {
+  SeriesMetadataCompanions toSeriesMetadataCompanions({
+    required int serverInstanceId,
+  }) {
     final genresList = genres?.toList() ?? [];
     final tagsList = tags?.toList() ?? [];
 
     return SeriesMetadataCompanions(
       metadata: SeriesMetadataCompanion.insert(
-        id: Value(id!),
+        serverInstanceId: serverInstanceId,
+        id: id!,
         seriesId: seriesId!,
         summary: Value(summary),
         ageRating: ageRating?.toLocal() ?? .unknown,
@@ -30,23 +36,63 @@ extension SeriesMetadataDtoMappings on SeriesMetadataDto {
         totalCount: totalCount ?? 0,
         publicationStatus: publicationStatus?.toLocal() ?? .unknown,
       ),
-      writers: convertPersonDtoList(writers),
-      coverArtists: convertPersonDtoList(coverArtists),
-      publishers: convertPersonDtoList(publishers),
-      characters: convertPersonDtoList(characters),
-      pencillers: convertPersonDtoList(pencillers),
-      inkers: convertPersonDtoList(inkers),
-      imprints: convertPersonDtoList(imprints),
-      colorists: convertPersonDtoList(colorists),
-      letterers: convertPersonDtoList(letterers),
-      editors: convertPersonDtoList(editors),
-      translators: convertPersonDtoList(translators),
-      teams: convertPersonDtoList(teams),
-      locations: convertPersonDtoList(locations),
+      writers: convertPersonDtoList(
+        writers,
+        serverInstanceId: serverInstanceId,
+      ),
+      coverArtists: convertPersonDtoList(
+        coverArtists,
+        serverInstanceId: serverInstanceId,
+      ),
+      publishers: convertPersonDtoList(
+        publishers,
+        serverInstanceId: serverInstanceId,
+      ),
+      characters: convertPersonDtoList(
+        characters,
+        serverInstanceId: serverInstanceId,
+      ),
+      pencillers: convertPersonDtoList(
+        pencillers,
+        serverInstanceId: serverInstanceId,
+      ),
+      inkers: convertPersonDtoList(
+        inkers,
+        serverInstanceId: serverInstanceId,
+      ),
+      imprints: convertPersonDtoList(
+        imprints,
+        serverInstanceId: serverInstanceId,
+      ),
+      colorists: convertPersonDtoList(
+        colorists,
+        serverInstanceId: serverInstanceId,
+      ),
+      letterers: convertPersonDtoList(
+        letterers,
+        serverInstanceId: serverInstanceId,
+      ),
+      editors: convertPersonDtoList(
+        editors,
+        serverInstanceId: serverInstanceId,
+      ),
+      translators: convertPersonDtoList(
+        translators,
+        serverInstanceId: serverInstanceId,
+      ),
+      teams: convertPersonDtoList(
+        teams,
+        serverInstanceId: serverInstanceId,
+      ),
+      locations: convertPersonDtoList(
+        locations,
+        serverInstanceId: serverInstanceId,
+      ),
       genres: genresList
           .map(
             (genre) => GenresCompanion.insert(
-              id: Value(genre.id!),
+              serverInstanceId: serverInstanceId,
+              id: genre.id!,
               label: genre.title!,
             ),
           )
@@ -54,7 +100,8 @@ extension SeriesMetadataDtoMappings on SeriesMetadataDto {
       tags: tagsList
           .map(
             (tag) => TagsCompanion.insert(
-              id: Value(tag.id!),
+              serverInstanceId: serverInstanceId,
+              id: tag.id!,
               label: tag.title!,
             ),
           )

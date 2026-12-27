@@ -1,6 +1,8 @@
 import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/font_sync_operations.dart';
@@ -15,19 +17,32 @@ ServerFontsRepository serverFontsRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
   final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
-  final client = FontSyncOperations(client: restClient);
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  if (serverInstanceId == null) throw NoCredentialsException();
+  final client = FontSyncOperations(
+    client: restClient,
+    serverInstanceId: serverInstanceId,
+  );
 
-  return ServerFontsRepository(db: db, storage: storage, client: client);
+  return ServerFontsRepository(
+    db: db,
+    storage: storage,
+    client: client,
+    serverInstanceId: serverInstanceId,
+  );
 }
 
 class const ServerFontsRepository({
   required final AppDatabase _db,
   required final StorageAdapter _storage,
   required final FontSyncOperations _client,
+  required final int _serverInstanceId,
 }) {
   /// Watch all synced server fonts.
   Stream<List<String>> watchServerFontFamilies() {
-    return _db.serverFontsDao.watchAllFamilies();
+    return _db.serverFontsDao.watchAllFamilies(
+      serverInstanceId: _serverInstanceId,
+    );
   }
 
   /// Get all font faces with the given [family].
@@ -35,7 +50,10 @@ class const ServerFontsRepository({
     String family, {
     bool allowFetch = true,
   }) async {
-    final rows = await _db.serverFontsDao.getByFamily(family);
+    final rows = await _db.serverFontsDao.getByFamily(
+      family,
+      serverInstanceId: _serverInstanceId,
+    );
     final result = <Uint8List>[];
     for (final row in rows) {
       final local = await _storage.readBytes(row.path);
@@ -60,7 +78,9 @@ class const ServerFontsRepository({
   /// the database
   Future<void> refreshServerFonts() async {
     final fontCompanions = await _client.getServerFonts();
-    final downloadedFontsIds = (await _db.serverFontsDao.getAllIds()).toSet();
+    final downloadedFontsIds = (await _db.serverFontsDao.getAllIds(
+      serverInstanceId: _serverInstanceId,
+    )).toSet();
 
     final delta = <ServerFontsCompanion>[
       for (final font in fontCompanions)
@@ -86,11 +106,17 @@ class const ServerFontsRepository({
       },
       upsertCallback: (batch) async {
         final insert = batch.whereType<ServerFontsCompanion>();
-        await _db.serverFontsDao.upsert(insert);
+        await _db.serverFontsDao.upsert(
+          insert,
+          serverInstanceId: _serverInstanceId,
+        );
       },
     );
 
-    await _db.serverFontsDao.deleteByIds(removeDelta);
+    await _db.serverFontsDao.deleteByIds(
+      removeDelta,
+      serverInstanceId: _serverInstanceId,
+    );
     for (final id in removeDelta) {
       await _storage.delete(StorageAdapter.serverFontKey(id));
     }

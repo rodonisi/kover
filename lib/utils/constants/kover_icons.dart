@@ -150,6 +150,9 @@ sealed class KoverIcons {
 
   // Settings/account
   static const IconData settings = LucideIcons.settings;
+  static const IconData server = LucideIcons.server;
+  static const IconData userPlus = LucideIcons.userPlus;
+  static const IconData switchAccount = LucideIcons.arrowRightLeft;
   static const IconData readerSettings = LucideIcons.slidersHorizontal;
   static const IconData analytics = LucideIcons.barChart2;
   static const IconData logs = LucideIcons.logs;

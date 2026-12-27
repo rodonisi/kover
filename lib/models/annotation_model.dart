@@ -27,7 +27,7 @@ class AnnotationModel({
 }) with _$AnnotationModel {
   factory fromDatabaseModel(Annotation data) => AnnotationModel(
     id: data.id,
-    serverId: data.serverId,
+    serverId: data.remoteId,
     chapterId: data.chapterId,
     pageNumber: data.pageNumber,
     ownerUserId: data.ownerUserId,

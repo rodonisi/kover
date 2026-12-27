@@ -11,7 +11,6 @@ import 'package:kover/database/dao/download_dao.dart';
 import 'package:kover/database/dao/libraries_dao.dart';
 import 'package:kover/database/dao/reader_dao.dart';
 import 'package:kover/database/dao/reading_lists_dao.dart';
-import 'package:kover/database/dao/riverpod_dao.dart';
 import 'package:kover/database/dao/series_dao.dart';
 import 'package:kover/database/dao/series_metadata_dao.dart';
 import 'package:kover/database/dao/server_fonts_dao.dart';
@@ -59,6 +58,7 @@ import 'package:kover/database/tables/users.dart';
 import 'package:kover/database/tables/series.dart';
 import 'package:kover/database/tables/series_metadata.dart';
 import 'package:kover/database/tables/server_fonts.dart';
+import 'package:kover/database/tables/servers.dart';
 import 'package:kover/database/tables/user_settings.dart';
 import 'package:kover/database/tables/sidenav.dart';
 import 'package:kover/database/tables/smart_filters.dart';
@@ -74,6 +74,7 @@ import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/person_role.dart';
 import 'package:kover/models/enums/publication_status.dart';
 import 'package:kover/models/enums/sidenav_stream_type.dart';
+import 'package:kover/utils/constants/data_constants.dart';
 import 'package:kover/utils/logging.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -82,6 +83,7 @@ part 'app_database.g.dart';
 @DriftDatabase(
   tables: [
     RiverpodStorage,
+    Servers,
     Users,
     Libraries,
     UserLibraries,
@@ -141,7 +143,6 @@ part 'app_database.g.dart';
     BookmarkDao,
     AnnotationDao,
     DownloadDao,
-    RiverpodDao,
     UserSettingsDao,
     CollectionsDao,
     ReadingListsDao,
@@ -154,72 +155,133 @@ class AppDatabase extends _$AppDatabase {
 
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
+  /// Opens the shared application database.
+  static AppDatabase open() => AppDatabase();
+
   @override
   int get schemaVersion => 19;
 
-  /// Clear all synced content and user-owned state from the database. Does
-  /// not clear saved [Users] rows, credentials, or settings.
-  Future<void> clearDb() {
-    log.info('clearing database');
+  /// Clear all synced content and user-owned state belonging to
+  /// [serverInstanceId].
+  ///
+  /// Other servers' rows, [Servers]/[Users] identity rows and device-level
+  /// [RiverpodStorage] settings are preserved. User-only tables are cleared
+  /// for the accounts of [serverInstanceId].
+  Future<void> clearDb({required int serverInstanceId}) {
+    log.info(
+      'clearing database',
+      attributes: {'server_instance_id': serverInstanceId},
+    );
     return transaction(() async {
-      await delete(userLibraries).go();
-      await delete(userSeries).go();
-      await delete(userCollections).go();
-      await delete(userReadingLists).go();
-      await delete(libraries).go();
-      await delete(chapters).go();
-      await delete(volumes).go();
-      await delete(series).go();
-      await delete(seriesMetadata).go();
-      await delete(wantToRead).go();
-      await delete(bookmarks).go();
-      await delete(annotations).go();
-      await delete(readingProgress).go();
-      await delete(bookChaptersTable).go();
-      await delete(people).go();
-      await delete(seriesPeopleRoles).go();
-      await delete(chapterPeopleRoles).go();
-      await delete(genres).go();
-      await delete(seriesGenres).go();
-      await delete(chapterGenres).go();
-      await delete(tags).go();
-      await delete(seriesTags).go();
-      await delete(chapterTags).go();
-      await delete(collections).go();
-      await delete(collectionSeries).go();
-      await delete(readingLists).go();
-      await delete(readingListsChapters).go();
-      await delete(onDeckRemoval).go();
-      await delete(serverFonts).go();
-      await delete(smartFilters).go();
-      await delete(smartFilterSeries).go();
-      await delete(smartFilterReadingList).go();
-      await delete(smartFilterPerson).go();
-      await delete(userSettings).go();
-      await delete(sidenav).go();
-      await delete(dashboard).go();
-      await delete(highlightSlots).go();
+      final userIds =
+          await (selectOnly(users)
+                ..addColumns([users.id])
+                ..where(users.serverInstanceId.equals(serverInstanceId)))
+              .map((row) => row.read(users.id)!)
+              .get();
 
-      await clearDownloads();
-      await clearCovers();
+      Future<void> clearScoped(TableInfo<Table, dynamic> table) =>
+          (delete(table)..where(
+                (row) => (row as dynamic).serverInstanceId.equals(
+                  serverInstanceId,
+                ),
+              ))
+              .go();
+
+      await clearScoped(userLibraries);
+      await clearScoped(userSeries);
+      await clearScoped(userCollections);
+      await clearScoped(userReadingLists);
+      await clearScoped(libraries);
+      await clearScoped(userChapters);
+      await clearScoped(chapters);
+      await clearScoped(volumes);
+      await clearScoped(series);
+      await clearScoped(seriesMetadata);
+      await clearScoped(wantToRead);
+      await clearScoped(bookmarks);
+      await clearScoped(annotations);
+      await clearScoped(readingProgress);
+      await clearScoped(bookChaptersTable);
+      await clearScoped(people);
+      await clearScoped(seriesPeopleRoles);
+      await clearScoped(chapterPeopleRoles);
+      await clearScoped(genres);
+      await clearScoped(seriesGenres);
+      await clearScoped(chapterGenres);
+      await clearScoped(tags);
+      await clearScoped(seriesTags);
+      await clearScoped(chapterTags);
+      await clearScoped(collections);
+      await clearScoped(collectionSeries);
+      await clearScoped(readingLists);
+      await clearScoped(readingListsChapters);
+      await clearScoped(onDeckRemoval);
+      await clearScoped(serverFonts);
+      await clearScoped(smartFilters);
+      await clearScoped(smartFilterSeries);
+      await clearScoped(smartFilterReadingList);
+      await clearScoped(smartFilterPerson);
+      await clearScoped(sidenav);
+
+      if (userIds.isNotEmpty) {
+        await (delete(userSettings)..where(
+              (row) => row.userId.isIn(userIds),
+            ))
+            .go();
+        await (delete(
+          dashboard,
+        )..where((row) => row.userId.isIn(userIds))).go();
+        await (delete(highlightSlots)..where(
+              (row) => row.userId.isIn(userIds),
+            ))
+            .go();
+      }
+
+      await clearDownloads(serverInstanceId: serverInstanceId);
+      await clearCovers(serverInstanceId: serverInstanceId);
     });
   }
 
-  Future<void> clearDownloads() {
-    log.info('clearing downloads from database');
+  Future<void> clearDownloads({required int serverInstanceId}) {
+    log.info(
+      'clearing downloads from database',
+      attributes: {'server_instance_id': serverInstanceId},
+    );
     return transaction(() async {
-      await delete(downloadedPages).go();
+      await (delete(downloadedPages)..where(
+            (row) => row.serverInstanceId.equals(serverInstanceId),
+          ))
+          .go();
     });
   }
 
-  Future<void> clearCovers() {
-    log.info('clearing covers from database');
+  Future<void> clearCovers({required int serverInstanceId}) {
+    log.info(
+      'clearing covers from database',
+      attributes: {'server_instance_id': serverInstanceId},
+    );
     return transaction(() async {
-      await delete(chapterCovers).go();
-      await delete(volumeCovers).go();
-      await delete(seriesCovers).go();
-      await delete(collectionCovers).go();
-      await delete(readingListCovers).go();
+      await (delete(chapterCovers)..where(
+            (row) => row.serverInstanceId.equals(serverInstanceId),
+          ))
+          .go();
+      await (delete(volumeCovers)..where(
+            (row) => row.serverInstanceId.equals(serverInstanceId),
+          ))
+          .go();
+      await (delete(seriesCovers)..where(
+            (row) => row.serverInstanceId.equals(serverInstanceId),
+          ))
+          .go();
+      await (delete(collectionCovers)..where(
+            (row) => row.serverInstanceId.equals(serverInstanceId),
+          ))
+          .go();
+      await (delete(readingListCovers)..where(
+            (row) => row.serverInstanceId.equals(serverInstanceId),
+          ))
+          .go();
     });
   }
 

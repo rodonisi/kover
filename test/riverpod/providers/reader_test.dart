@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/models/chapter_model.dart';
@@ -6,6 +8,7 @@ import 'package:kover/models/progress_model.dart';
 import 'package:kover/models/series_model.dart';
 import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
 import 'package:kover/riverpod/providers/reader/reader.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/settings/download_settings.dart';
 import 'package:kover/riverpod/repository/reader_repository.dart';
 import 'package:mockito/mockito.dart';
@@ -39,9 +42,22 @@ class _FakeReaderRepository extends Mock implements ReaderRepository {
 }
 
 class _FakeDownloadManager extends DownloadManager {
+  final enqueuedChapters = <int>[];
+  final enqueuedSeries = <int>[];
+
   @override
   Future<DownloadManagerState> build() async {
     return const DownloadManagerState();
+  }
+
+  @override
+  Future<void> enqueue(int chapterId) async {
+    enqueuedChapters.add(chapterId);
+  }
+
+  @override
+  Future<void> enqueueSeries(int seriesId, {bool unreadOnly = false}) async {
+    enqueuedSeries.add(seriesId);
   }
 }
 
@@ -72,6 +88,8 @@ void main() {
         readerRepositoryProvider.overrideWithValue(repository),
         downloadManagerProvider.overrideWith(_FakeDownloadManager.new),
         downloadSettingsProvider.overrideWith(_FakeDownloadSettings.new),
+        activeLocalUserIdProvider.overrideWithValue(1),
+        activeServerInstanceIdProvider.overrideWithValue(1),
       ],
     );
     addTearDown(container.dispose);
@@ -96,5 +114,57 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 150));
 
     expect(repository.saves.last.pageNum, 1);
+  });
+
+  test('does not enqueue old reader chapter after account switch', () async {
+    final seriesCompleter = Completer<SeriesModel>();
+    var accountId = 1;
+    final manager = _FakeDownloadManager();
+    final container = ProviderContainer.test(
+      overrides: [
+        activeLocalUserIdProvider.overrideWith((ref) => accountId),
+        activeServerInstanceIdProvider.overrideWithValue(1),
+        readerSeriesProvider(
+          seriesId: 1,
+        ).overrideWith((ref) => seriesCompleter.future),
+        readerChapterProvider(
+          seriesId: 1,
+          chapterId: 2,
+        ).overrideWith((ref) async => _chapter),
+        readerProgressProvider(
+          seriesId: 1,
+          chapterId: 2,
+        ).overrideWith((ref) async => null),
+        downloadManagerProvider.overrideWith(() => manager),
+        downloadSettingsProvider.overrideWithBuild(
+          (_, _) => const DownloadSettingsState(
+            autoDownloadOnOpen: AutoDownloadMode.chapter,
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final provider = readerProvider(
+      seriesId: 1,
+      chapterId: 2,
+      readingListId: null,
+    );
+    final subscription = container.listen(provider, (_, _) {});
+    addTearDown(subscription.close);
+    final future = container.read(provider.future);
+    await pumpEventQueue();
+
+    accountId = 2;
+    container.invalidate(activeLocalUserIdProvider);
+    expect(container.read(activeLocalUserIdProvider), 2);
+    await pumpEventQueue();
+
+    seriesCompleter.complete(_series);
+    await future;
+    await pumpEventQueue();
+
+    expect(manager.enqueuedChapters, isEmpty);
+    expect(manager.enqueuedSeries, isEmpty);
   });
 }

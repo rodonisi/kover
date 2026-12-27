@@ -5,6 +5,9 @@ import 'package:kover/database/tables/on_deck_removal.dart';
 import 'package:kover/database/tables/progress.dart';
 import 'package:kover/database/tables/reading_lists.dart';
 import 'package:kover/database/tables/series.dart';
+import 'package:kover/database/tables/user_chapters.dart';
+import 'package:kover/database/tables/user_reading_lists.dart';
+import 'package:kover/database/tables/user_series.dart';
 import 'package:kover/database/tables/volumes.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -16,8 +19,12 @@ part 'reader_dao.g.dart';
     Volumes,
     Chapters,
     ReadingProgress,
+    ReadingLists,
     ReadingListsChapters,
     OnDeckRemoval,
+    UserChapters,
+    UserSeries,
+    UserReadingLists,
   ],
 )
 class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
@@ -42,35 +49,69 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
     ),
   ]);
 
-  Expression<double> _sortOrderOf(int chapterId) => subqueryExpression<double>(
-    selectOnly(chapters)
-      ..addColumns([chapters.sortOrder])
-      ..where(chapters.id.equals(chapterId)),
-  );
+  Expression<double> _sortOrderOf(int chapterId, int serverInstanceId) =>
+      subqueryExpression<double>(
+        selectOnly(chapters)
+          ..addColumns([chapters.sortOrder])
+          ..where(
+            chapters.serverInstanceId.equals(serverInstanceId) &
+                chapters.id.equals(chapterId),
+          ),
+      );
 
-  Expression<double> _volumeSortKeyOf(int chapterId) =>
+  Expression<double> _volumeSortKeyOf(int chapterId, int serverInstanceId) =>
       subqueryExpression<double>(
         selectOnly(chapters).join([
-            leftOuterJoin(volumes, volumes.id.equalsExp(chapters.volumeId)),
+            leftOuterJoin(
+              volumes,
+              volumes.serverInstanceId.equalsExp(chapters.serverInstanceId) &
+                  volumes.id.equalsExp(chapters.volumeId),
+            ),
           ])
           ..addColumns([_volumeSortKey])
-          ..where(chapters.id.equals(chapterId)),
+          ..where(
+            chapters.serverInstanceId.equals(serverInstanceId) &
+                chapters.id.equals(chapterId),
+          ),
       );
 
   JoinedSelectStatement<HasResultSet, dynamic> _chaptersWithProgressQuery({
+    required int serverInstanceId,
+    required int userId,
     required int seriesId,
     int? volumeId,
   }) {
-    final query = select(chapters).join([
-      leftOuterJoin(
-        readingProgress,
-        readingProgress.chapterId.equalsExp(chapters.id),
-      ),
-      leftOuterJoin(
-        volumes,
-        volumes.id.equalsExp(chapters.volumeId),
-      ),
-    ])..where(chapters.seriesId.equals(seriesId));
+    final query =
+        select(chapters).join([
+          innerJoin(
+            userChapters,
+            userChapters.serverInstanceId.equalsExp(chapters.serverInstanceId) &
+                userChapters.chapterId.equalsExp(chapters.id),
+          ),
+          leftOuterJoin(
+            readingProgress,
+            readingProgress.serverInstanceId.equalsExp(
+                  chapters.serverInstanceId,
+                ) &
+                readingProgress.chapterId.equalsExp(chapters.id) &
+                readingProgress.userId.equals(userId),
+          ),
+          leftOuterJoin(
+            volumes,
+            volumes.serverInstanceId.equalsExp(chapters.serverInstanceId) &
+                volumes.id.equalsExp(chapters.volumeId),
+          ),
+        ])..where(
+          chapters.serverInstanceId.equals(serverInstanceId) &
+              chapters.seriesId.equals(seriesId) &
+              userChapters.userId.equals(userId) &
+              chapters.id.isInQuery(
+                db.chaptersDao.visibleChapterIds(
+                  serverInstanceId: serverInstanceId,
+                  userId: userId,
+                ),
+              ),
+        );
 
     if (volumeId == null) return query;
 
@@ -79,10 +120,17 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
 
   /// Base continue point query
   JoinedSelectStatement<HasResultSet, dynamic> _continuePointQuery({
+    required int serverInstanceId,
+    required int userId,
     required int seriesId,
     int? volumeId,
   }) {
-    return _chaptersWithProgressQuery(seriesId: seriesId, volumeId: volumeId)
+    return _chaptersWithProgressQuery(
+        serverInstanceId: serverInstanceId,
+        userId: userId,
+        seriesId: seriesId,
+        volumeId: volumeId,
+      )
       ..orderBy([
         .desc(
           readingProgress.chapterId.isNotNull() &
@@ -102,19 +150,48 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   /// Continue point query for reading list. Orders chapters in the reading list
   /// by their progress, then by their order in the list.
   JoinedSelectStatement<HasResultSet, dynamic> _readingListContinuePointQuery({
+    required int serverInstanceId,
+    required int userId,
     required int readingListId,
   }) {
     return select(chapters).join([
         innerJoin(
           readingListsChapters,
-          readingListsChapters.chapterId.equalsExp(chapters.id),
+          readingListsChapters.serverInstanceId.equalsExp(
+                chapters.serverInstanceId,
+              ) &
+              readingListsChapters.chapterId.equalsExp(chapters.id),
+        ),
+        innerJoin(
+          userReadingLists,
+          userReadingLists.serverInstanceId.equalsExp(
+                readingListsChapters.serverInstanceId,
+              ) &
+              userReadingLists.readingListId.equalsExp(
+                readingListsChapters.readingListId,
+              ),
         ),
         leftOuterJoin(
           readingProgress,
-          readingProgress.chapterId.equalsExp(chapters.id),
+          readingProgress.serverInstanceId.equalsExp(
+                chapters.serverInstanceId,
+              ) &
+              readingProgress.chapterId.equalsExp(chapters.id) &
+              readingProgress.userId.equals(userId),
         ),
       ])
-      ..where(readingListsChapters.readingListId.equals(readingListId))
+      ..where(
+        chapters.serverInstanceId.equals(serverInstanceId) &
+            readingListsChapters.serverInstanceId.equals(serverInstanceId) &
+            readingListsChapters.readingListId.equals(readingListId) &
+            userReadingLists.userId.equals(userId) &
+            chapters.id.isInQuery(
+              db.chaptersDao.visibleChapterIds(
+                serverInstanceId: serverInstanceId,
+                userId: userId,
+              ),
+            ),
+      )
       ..orderBy([
         OrderingTerm.desc(
           readingProgress.chapterId.isNotNull() &
@@ -131,29 +208,68 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   }
 
   /// [Selectable] continue point for series [seriesId]
-  Selectable<Chapter> continuePoint({required int seriesId}) {
+  Selectable<Chapter> continuePoint({
+    required int serverInstanceId,
+    required int userId,
+    required int seriesId,
+  }) {
     return _continuePointQuery(
+      serverInstanceId: serverInstanceId,
+      userId: userId,
       seriesId: seriesId,
     ).map((row) => row.readTable(chapters));
   }
 
   /// Stream of continue point for volume [volumeId]
-  Stream<Chapter> watchVolumeContinuePoint({required int volumeId}) {
-    return managers.volumes
-        .filter((f) => f.id(volumeId))
-        .watchSingleOrNull()
-        .switchMap((volume) {
-          if (volume == null) return const Stream.empty();
-          return _continuePointQuery(
-            seriesId: volume.seriesId,
-            volumeId: volumeId,
-          ).map((row) => row.readTable(chapters)).watchSingle();
-        });
+  Stream<Chapter> watchVolumeContinuePoint({
+    required int serverInstanceId,
+    required int userId,
+    required int volumeId,
+  }) {
+    final volumeStream =
+        (select(volumes).join([
+              innerJoin(
+                series,
+                series.serverInstanceId.equalsExp(
+                      volumes.serverInstanceId,
+                    ) &
+                    series.id.equalsExp(volumes.seriesId),
+              ),
+            ])..where(
+              volumes.serverInstanceId.equals(serverInstanceId) &
+                  volumes.id.equals(volumeId) &
+                  series.id.isInQuery(
+                    db.seriesDao.visibleSeriesIds(
+                      serverInstanceId: serverInstanceId,
+                      userId: userId,
+                    ),
+                  ),
+            ))
+            .watchSingleOrNull()
+            .map((row) => row?.readTable(volumes));
+
+    return volumeStream.switchMap((volume) {
+      if (volume == null) return const Stream.empty();
+      return _continuePointQuery(
+        serverInstanceId: serverInstanceId,
+        userId: userId,
+        seriesId: volume.seriesId,
+        volumeId: volumeId,
+      ).map((row) => row.readTable(chapters)).watchSingle();
+    });
   }
 
   /// Watch continue point for reading list [readingListId]
-  Stream<Chapter> watchReadingListContinuePoint({required int readingListId}) {
-    final query = _readingListContinuePointQuery(readingListId: readingListId);
+  Stream<Chapter> watchReadingListContinuePoint({
+    required int serverInstanceId,
+    required int userId,
+    required int readingListId,
+  }) {
+    final query = _readingListContinuePointQuery(
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+      readingListId: readingListId,
+    );
     return query
         .map((row) => row.readTable(chapters))
         .watchSingleOrNull()
@@ -162,9 +278,15 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
 
   /// Watch progress percent for continue point of reading list [readingListId]
   Stream<double> watchReadingListContinuePointProgress({
+    required int serverInstanceId,
+    required int userId,
     required int readingListId,
   }) {
-    final query = _readingListContinuePointQuery(readingListId: readingListId);
+    final query = _readingListContinuePointQuery(
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+      readingListId: readingListId,
+    );
     return query.watchSingleOrNull().map((row) {
       if (row == null) return 0.0;
       final chapter = row.readTable(chapters);
@@ -175,10 +297,16 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   }
 
   /// Watch progress percent for continue point of series [seriesId]
-  Stream<double> watchContinuePointProgress({required int seriesId}) {
-    return _continuePointQuery(seriesId: seriesId).watchSingleOrNull().map((
-      row,
-    ) {
+  Stream<double> watchContinuePointProgress({
+    required int serverInstanceId,
+    required int userId,
+    required int seriesId,
+  }) {
+    return _continuePointQuery(
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+      seriesId: seriesId,
+    ).watchSingleOrNull().map((row) {
       if (row == null) return 0.0;
       final chapter = row.readTable(chapters);
       final progress = row.readTableOrNull(readingProgress);
@@ -188,24 +316,55 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   }
 
   /// Get progress for chapter [chapterId]
-  Future<ReadingProgressData?> getProgress(int chapterId) {
-    return (select(
-      readingProgress,
-    )..where((row) => row.chapterId.equals(chapterId))).getSingleOrNull();
+  Future<ReadingProgressData?> getProgress(
+    int chapterId, {
+    required int serverInstanceId,
+    required int userId,
+  }) {
+    return (select(readingProgress)..where(
+          (row) =>
+              row.serverInstanceId.equals(serverInstanceId) &
+              row.userId.equals(userId) &
+              row.chapterId.equals(chapterId),
+        ))
+        .getSingleOrNull();
   }
 
   /// Get ids of chapters in [seriesId] that are not fully read.
-  Future<List<int>> unreadChapterIds({required int seriesId}) async {
+  Future<List<int>> unreadChapterIds({
+    required int serverInstanceId,
+    required int userId,
+    required int seriesId,
+  }) async {
     final query = selectOnly(chapters)
       ..addColumns([chapters.id])
       ..join([
+        innerJoin(
+          userChapters,
+          userChapters.serverInstanceId.equalsExp(
+                chapters.serverInstanceId,
+              ) &
+              userChapters.chapterId.equalsExp(chapters.id),
+        ),
         leftOuterJoin(
           readingProgress,
-          readingProgress.chapterId.equalsExp(chapters.id),
+          readingProgress.serverInstanceId.equalsExp(
+                chapters.serverInstanceId,
+              ) &
+              readingProgress.chapterId.equalsExp(chapters.id) &
+              readingProgress.userId.equals(userId),
         ),
       ])
       ..where(
-        chapters.seriesId.equals(seriesId) &
+        chapters.serverInstanceId.equals(serverInstanceId) &
+            chapters.seriesId.equals(seriesId) &
+            userChapters.userId.equals(userId) &
+            chapters.id.isInQuery(
+              db.chaptersDao.visibleChapterIds(
+                serverInstanceId: serverInstanceId,
+                userId: userId,
+              ),
+            ) &
             (readingProgress.chapterId.isNull() |
                 readingProgress.pagesRead.isSmallerThan(chapters.pages)),
       );
@@ -214,8 +373,17 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   }
 
   /// Get all dirty progress entries
-  Future<List<ReadingProgressData>> getDirtyProgress() async {
-    return await managers.readingProgress.filter((f) => f.dirty(true)).get();
+  Future<List<ReadingProgressData>> getDirtyProgress({
+    required int serverInstanceId,
+    required int userId,
+  }) async {
+    return await (select(readingProgress)..where(
+          (f) =>
+              f.serverInstanceId.equals(serverInstanceId) &
+              f.userId.equals(userId) &
+              f.dirty.equals(true),
+        ))
+        .get();
   }
 
   /// Get all chapter ids with outdated progress. Optionally restrict to series
@@ -225,14 +393,16 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   /// When [onlyMissing] is false, partial EPUB progress entries without an
   /// xpath and remote unread resets are included as well.
   Future<List<int>> getOutdatedChapterIds({
+    required int serverInstanceId,
+    required int userId,
     int? seriesId,
     bool onlyMissing = false,
   }) async {
-    final hasRemoteProgress = chapters.remotePagesRead.isBiggerThanValue(0);
+    final hasRemoteProgress = userChapters.remotePagesRead.isBiggerThanValue(0);
     final hasLocalProgress = readingProgress.pagesRead.isBiggerThanValue(0);
     final isMissingLocal = readingProgress.chapterId.isNull();
     final isLocalOutdated = readingProgress.lastModified.isSmallerThan(
-      chapters.remoteLastRead,
+      userChapters.remoteLastRead,
     );
     final hasOutdatedProgress =
         (hasRemoteProgress | hasLocalProgress) & isLocalOutdated;
@@ -257,22 +427,50 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
       ..join([
         leftOuterJoin(
           readingProgress,
-          readingProgress.chapterId.equalsExp(chapters.id),
+          readingProgress.serverInstanceId.equalsExp(
+                chapters.serverInstanceId,
+              ) &
+              readingProgress.chapterId.equalsExp(chapters.id) &
+              readingProgress.userId.equals(userId),
+        ),
+        leftOuterJoin(
+          userChapters,
+          userChapters.serverInstanceId.equalsExp(
+                chapters.serverInstanceId,
+              ) &
+              userChapters.chapterId.equalsExp(chapters.id) &
+              userChapters.userId.equals(userId),
         ),
       ])
-      ..where(condition);
+      ..where(
+        chapters.serverInstanceId.equals(serverInstanceId) &
+            chapters.id.isInQuery(
+              db.chaptersDao.visibleChapterIds(
+                serverInstanceId: serverInstanceId,
+                userId: userId,
+              ),
+            ) &
+            condition,
+      );
 
     return await q.map((row) => row.read(chapters.id)!).get();
   }
 
   /// Get last read date per series for all series that have progress entries
-  Future<Map<int, DateTime>> getLastReadDatePerSeries() async {
+  Future<Map<int, DateTime>> getLastReadDatePerSeries({
+    required int serverInstanceId,
+    required int userId,
+  }) async {
     final result =
         await (selectOnly(readingProgress)
               ..addColumns([
                 readingProgress.seriesId,
                 readingProgress.lastModified.max(),
               ])
+              ..where(
+                readingProgress.serverInstanceId.equals(serverInstanceId) &
+                    readingProgress.userId.equals(userId),
+              )
               ..groupBy([readingProgress.seriesId]))
             .get();
 
@@ -286,17 +484,24 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
 
   /// Upsert progress entry. Returns the inserted or updated entry
   Future<ReadingProgressData> upsertProgress(
-    ReadingProgressCompanion entry,
-  ) async {
-    final progress =
-        await into(
-          readingProgress,
-        ).insertReturning(
-          entry,
-          onConflict: DoUpdate((old) => entry),
-        );
+    ReadingProgressCompanion entry, {
+    required int serverInstanceId,
+    required int userId,
+  }) async {
+    final scoped = entry.copyWith(
+      serverInstanceId: Value(serverInstanceId),
+      userId: Value(userId),
+    );
+    final progress = await into(readingProgress).insertReturning(
+      scoped,
+      onConflict: DoUpdate((old) => scoped),
+    );
 
-    await db.seriesDao.clearOnDeckRemovalForSeries(entry.seriesId.value);
+    await db.seriesDao.clearOnDeckRemovalForSeries(
+      entry.seriesId.value,
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+    );
 
     return progress;
   }
@@ -304,16 +509,40 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   /// Merge a progress batch. Updates all entries that are last modified at the
   /// same time or before the existing dirty progress entry
   Future<List<ReadingProgressData>> mergeProgressBatch(
-    Iterable<ReadingProgressCompanion> incomingList,
-  ) async {
-    final ids = incomingList.map((p) => p.chapterId.value).toList();
-    final localRecords = await managers.readingProgress
-        .filter((f) => f.chapterId.id.isIn(ids))
-        .get();
-    final localMap = {for (var r in localRecords) r.chapterId: r};
+    Iterable<ReadingProgressCompanion> incomingList, {
+    required int serverInstanceId,
+    required int userId,
+  }) async {
+    final incoming = incomingList
+        .map(
+          (entry) => entry.copyWith(
+            serverInstanceId: Value(serverInstanceId),
+            userId: Value(userId),
+          ),
+        )
+        .toList();
+    final ids = incoming.map((p) => p.chapterId.value).toList();
+    final localRecords = ids.isEmpty
+        ? <ReadingProgressData>[]
+        : await (select(readingProgress)..where(
+                (f) =>
+                    f.serverInstanceId.equals(serverInstanceId) &
+                    f.userId.equals(userId) &
+                    f.chapterId.isIn(ids),
+              ))
+              .get();
+    final localMap = {
+      for (var r in localRecords)
+        (r.serverInstanceId, r.userId, r.chapterId): r,
+    };
 
-    final toUpdate = incomingList.where((incoming) {
-      final local = localMap[incoming.chapterId.value];
+    final toUpdate = incoming.where((incoming) {
+      final local =
+          localMap[(
+            serverInstanceId,
+            userId,
+            incoming.chapterId.value,
+          )];
 
       return !_localWins(
         local: local,
@@ -328,39 +557,79 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
 
       await db.seriesDao.clearOnDeckRemovalForSeriesBatch(
         toUpdate.map((entry) => entry.seriesId.value),
+        serverInstanceId: serverInstanceId,
+        userId: userId,
       );
     }
 
-    return await managers.readingProgress
-        .filter((f) => f.dirty.equals(true))
+    return await (select(readingProgress)..where(
+          (f) =>
+              f.serverInstanceId.equals(serverInstanceId) &
+              f.userId.equals(userId) &
+              f.dirty.equals(true),
+        ))
         .get();
   }
 
   /// Clear dirty flag for all progress entries for the given [chapterIds]
-  Future<void> clearDirtyFlags(Iterable<int> chapterIds) async {
-    await managers.readingProgress
-        .filter((f) => f.chapterId.id.isIn(chapterIds))
-        .update((u) => u(dirty: const Value(false)));
+  Future<void> clearDirtyFlags(
+    Iterable<int> chapterIds, {
+    required int serverInstanceId,
+    required int userId,
+  }) async {
+    await (update(readingProgress)..where(
+          (f) =>
+              f.serverInstanceId.equals(serverInstanceId) &
+              f.userId.equals(userId) &
+              f.chapterId.isIn(chapterIds),
+        ))
+        .write(const ReadingProgressCompanion(dirty: Value(false)));
   }
 
   /// Watch previous chapter for chapter [chapterId]
   Stream<Chapter?> watchPrevChapter({
+    required int serverInstanceId,
+    required int userId,
     required int seriesId,
     required int chapterId,
     int? readingListId,
   }) {
     if (readingListId == null) {
-      final sortOrderOfCurrent = _sortOrderOf(chapterId);
-      final volumeSortKeyOfCurrent = _volumeSortKeyOf(chapterId);
+      final sortOrderOfCurrent = _sortOrderOf(chapterId, serverInstanceId);
+      final volumeSortKeyOfCurrent = _volumeSortKeyOf(
+        chapterId,
+        serverInstanceId,
+      );
       final volumeSortKey = _volumeSortKey;
       final sameVolume = volumeSortKey.equalsExp(volumeSortKeyOfCurrent);
 
       final query =
           select(chapters).join([
-              leftOuterJoin(volumes, volumes.id.equalsExp(chapters.volumeId)),
+              innerJoin(
+                userChapters,
+                userChapters.serverInstanceId.equalsExp(
+                      chapters.serverInstanceId,
+                    ) &
+                    userChapters.chapterId.equalsExp(chapters.id),
+              ),
+              leftOuterJoin(
+                volumes,
+                volumes.serverInstanceId.equalsExp(
+                      chapters.serverInstanceId,
+                    ) &
+                    volumes.id.equalsExp(chapters.volumeId),
+              ),
             ])
             ..where(
-              chapters.seriesId.equals(seriesId) &
+              chapters.serverInstanceId.equals(serverInstanceId) &
+                  userChapters.userId.equals(userId) &
+                  chapters.id.isInQuery(
+                    db.chaptersDao.visibleChapterIds(
+                      serverInstanceId: serverInstanceId,
+                      userId: userId,
+                    ),
+                  ) &
+                  chapters.seriesId.equals(seriesId) &
                   (volumeSortKey.isSmallerThan(volumeSortKeyOfCurrent) |
                       (sameVolume &
                           chapters.sortOrder.isSmallerThan(
@@ -382,7 +651,8 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
           readingListsChapters.order,
         ])
         ..where(
-          readingListsChapters.readingListId.equals(readingListId) &
+          readingListsChapters.serverInstanceId.equals(serverInstanceId) &
+              readingListsChapters.readingListId.equals(readingListId) &
               readingListsChapters.chapterId.equals(chapterId),
         ),
     );
@@ -390,12 +660,33 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
     final joinedQuery = select(chapters).join([
       innerJoin(
         readingListsChapters,
-        readingListsChapters.chapterId.equalsExp(chapters.id),
+        readingListsChapters.serverInstanceId.equalsExp(
+              chapters.serverInstanceId,
+            ) &
+            readingListsChapters.chapterId.equalsExp(chapters.id),
+      ),
+      innerJoin(
+        userReadingLists,
+        userReadingLists.serverInstanceId.equalsExp(
+              readingListsChapters.serverInstanceId,
+            ) &
+            userReadingLists.readingListId.equalsExp(
+              readingListsChapters.readingListId,
+            ),
       ),
     ]);
 
     joinedQuery.where(
-      readingListsChapters.readingListId.equals(readingListId) &
+      chapters.serverInstanceId.equals(serverInstanceId) &
+          readingListsChapters.serverInstanceId.equals(serverInstanceId) &
+          readingListsChapters.readingListId.equals(readingListId) &
+          userReadingLists.userId.equals(userId) &
+          chapters.id.isInQuery(
+            db.chaptersDao.visibleChapterIds(
+              serverInstanceId: serverInstanceId,
+              userId: userId,
+            ),
+          ) &
           readingListsChapters.order.isSmallerThan(orderOfCurrentInList),
     );
 
@@ -409,22 +700,48 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
 
   /// Watch next chapter for chapter [chapterId]
   Stream<Chapter?> watchNextChapter({
+    required int serverInstanceId,
+    required int userId,
     required int seriesId,
     required int chapterId,
     int? readingListId,
   }) {
     if (readingListId == null) {
-      final sortOrderOfCurrent = _sortOrderOf(chapterId);
-      final volumeSortKeyOfCurrent = _volumeSortKeyOf(chapterId);
+      final sortOrderOfCurrent = _sortOrderOf(chapterId, serverInstanceId);
+      final volumeSortKeyOfCurrent = _volumeSortKeyOf(
+        chapterId,
+        serverInstanceId,
+      );
       final volumeSortKey = _volumeSortKey;
       final sameVolume = volumeSortKey.equalsExp(volumeSortKeyOfCurrent);
 
       final query =
           select(chapters).join([
-              leftOuterJoin(volumes, volumes.id.equalsExp(chapters.volumeId)),
+              innerJoin(
+                userChapters,
+                userChapters.serverInstanceId.equalsExp(
+                      chapters.serverInstanceId,
+                    ) &
+                    userChapters.chapterId.equalsExp(chapters.id),
+              ),
+              leftOuterJoin(
+                volumes,
+                volumes.serverInstanceId.equalsExp(
+                      chapters.serverInstanceId,
+                    ) &
+                    volumes.id.equalsExp(chapters.volumeId),
+              ),
             ])
             ..where(
-              chapters.seriesId.equals(seriesId) &
+              chapters.serverInstanceId.equals(serverInstanceId) &
+                  userChapters.userId.equals(userId) &
+                  chapters.id.isInQuery(
+                    db.chaptersDao.visibleChapterIds(
+                      serverInstanceId: serverInstanceId,
+                      userId: userId,
+                    ),
+                  ) &
+                  chapters.seriesId.equals(seriesId) &
                   (volumeSortKey.isBiggerThan(volumeSortKeyOfCurrent) |
                       (sameVolume &
                           chapters.sortOrder.isBiggerThan(
@@ -444,7 +761,8 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
       selectOnly(readingListsChapters)
         ..addColumns([readingListsChapters.order])
         ..where(
-          readingListsChapters.readingListId.equals(readingListId) &
+          readingListsChapters.serverInstanceId.equals(serverInstanceId) &
+              readingListsChapters.readingListId.equals(readingListId) &
               readingListsChapters.chapterId.equals(chapterId),
         ),
     );
@@ -452,12 +770,33 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
     final joinedQuery = select(chapters).join([
       innerJoin(
         readingListsChapters,
-        readingListsChapters.chapterId.equalsExp(chapters.id),
+        readingListsChapters.serverInstanceId.equalsExp(
+              chapters.serverInstanceId,
+            ) &
+            readingListsChapters.chapterId.equalsExp(chapters.id),
+      ),
+      innerJoin(
+        userReadingLists,
+        userReadingLists.serverInstanceId.equalsExp(
+              readingListsChapters.serverInstanceId,
+            ) &
+            userReadingLists.readingListId.equalsExp(
+              readingListsChapters.readingListId,
+            ),
       ),
     ]);
 
     joinedQuery.where(
-      readingListsChapters.readingListId.equals(readingListId) &
+      chapters.serverInstanceId.equals(serverInstanceId) &
+          readingListsChapters.serverInstanceId.equals(serverInstanceId) &
+          readingListsChapters.readingListId.equals(readingListId) &
+          userReadingLists.userId.equals(userId) &
+          chapters.id.isInQuery(
+            db.chaptersDao.visibleChapterIds(
+              serverInstanceId: serverInstanceId,
+              userId: userId,
+            ),
+          ) &
           readingListsChapters.order.isBiggerThan(orderOfCurrentInList),
     );
 
@@ -470,20 +809,36 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   }
 
   /// Mark all chapters for [seriesId] as [isRead]
-  Future<void> markSeriesRead(int seriesId, {required bool isRead}) async {
+  Future<void> markSeriesRead(
+    int seriesId, {
+    required bool isRead,
+    required int serverInstanceId,
+    required int userId,
+  }) async {
     await transaction(() async {
       final query =
-          (select(
-            chapters,
-          )..where((row) => row.seriesId.equals(seriesId))).join([
-            innerJoin(series, series.id.equalsExp(chapters.seriesId)),
-          ]);
+          (select(chapters)..where(
+                (row) =>
+                    row.serverInstanceId.equals(serverInstanceId) &
+                    row.seriesId.equals(seriesId),
+              ))
+              .join([
+                innerJoin(
+                  series,
+                  series.serverInstanceId.equalsExp(
+                        chapters.serverInstanceId,
+                      ) &
+                      series.id.equalsExp(chapters.seriesId),
+                ),
+              ]);
 
       final progressBatch = (await query.get()).map((join) {
         final c = join.readTable(chapters);
         final s = join.readTable(series);
 
         return ReadingProgressCompanion(
+          serverInstanceId: Value(serverInstanceId),
+          userId: Value(userId),
           chapterId: Value(c.id),
           volumeId: Value(c.volumeId),
           seriesId: Value(s.id),
@@ -505,16 +860,24 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   Future<void> markVolumeRead(
     int volumeId, {
     required bool isRead,
+    required int serverInstanceId,
+    required int userId,
   }) async {
     await transaction(() async {
       final query =
-          (select(
-                chapters,
-              )..where(
-                (row) => row.volumeId.equals(volumeId),
+          (select(chapters)..where(
+                (row) =>
+                    row.serverInstanceId.equals(serverInstanceId) &
+                    row.volumeId.equals(volumeId),
               ))
               .join([
-                innerJoin(series, series.id.equalsExp(chapters.seriesId)),
+                innerJoin(
+                  series,
+                  series.serverInstanceId.equalsExp(
+                        chapters.serverInstanceId,
+                      ) &
+                      series.id.equalsExp(chapters.seriesId),
+                ),
               ]);
 
       final progressBatch = (await query.get()).map((join) {
@@ -522,6 +885,8 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
         final s = join.readTable(series);
 
         return ReadingProgressCompanion(
+          serverInstanceId: Value(serverInstanceId),
+          userId: Value(userId),
           chapterId: Value(c.id),
           volumeId: Value(c.volumeId),
           seriesId: Value(s.id),
@@ -540,22 +905,37 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   }
 
   /// Mark chapter [chapterId] as [isRead]
-  Future<void> markChapterRead(int chapterId, {required bool isRead}) async {
+  Future<void> markChapterRead(
+    int chapterId, {
+    required bool isRead,
+    required int serverInstanceId,
+    required int userId,
+  }) async {
     await transaction(() async {
       final join =
-          await (select(
-            chapters,
-          )..where((tbl) => tbl.id.equals(chapterId))).join([
-            innerJoin(series, series.id.equalsExp(chapters.seriesId)),
-          ]).getSingle();
+          await (select(chapters)..where(
+                (tbl) =>
+                    tbl.serverInstanceId.equals(serverInstanceId) &
+                    tbl.id.equals(chapterId),
+              ))
+              .join([
+                innerJoin(
+                  series,
+                  series.serverInstanceId.equalsExp(
+                        chapters.serverInstanceId,
+                      ) &
+                      series.id.equalsExp(chapters.seriesId),
+                ),
+              ])
+              .getSingle();
 
       final c = join.readTable(chapters);
       final s = join.readTable(series);
 
-      await into(
-        readingProgress,
-      ).insertOnConflictUpdate(
+      await into(readingProgress).insertOnConflictUpdate(
         ReadingProgressCompanion(
+          serverInstanceId: Value(serverInstanceId),
+          userId: Value(userId),
           chapterId: Value(c.id),
           volumeId: Value(c.volumeId),
           seriesId: Value(s.id),

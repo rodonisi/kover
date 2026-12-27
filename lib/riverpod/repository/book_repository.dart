@@ -4,13 +4,14 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:html/dom.dart';
 import 'package:kover/database/app_database.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/book_chapter_model.dart';
 import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/models/page_content.dart';
 import 'package:kover/models/pdf_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
-import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/book_sync_operations.dart';
@@ -29,19 +30,36 @@ BookRepository bookRepository(Ref ref) {
   final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
   final apiKey = ref.watch(apiKeyProvider);
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  if (serverInstanceId == null) throw NoCredentialsException();
 
-  final client = BookSyncOperations(client: restClient, apiKey: apiKey!);
-  return BookRepository(db: db, storage: storage, client: client);
+  final client = BookSyncOperations(
+    client: restClient,
+    apiKey: apiKey!,
+    serverInstanceId: serverInstanceId,
+  );
+  return BookRepository(
+    db: db,
+    storage: storage,
+    client: client,
+    serverInstanceId: serverInstanceId,
+  );
 }
 
 class const BookRepository({
   required final AppDatabase _db,
   required final StorageAdapter _storage,
   required final BookSyncOperations _client,
+  required final int _serverInstanceId,
 }) {
   /// Watch TOC for [chapterId]
   Stream<List<BookChapterModel>> watchBookChapters(int chapterId) {
-    return _db.bookDao.watchToc(chapterId).map(_buildTree);
+    return _db.bookDao
+        .watchToc(
+          serverInstanceId: _serverInstanceId,
+          chapterId: chapterId,
+        )
+        .map(_buildTree);
   }
 
   /// Get [page] of [chapterId] as an epub page. Returns the stored page if
@@ -156,12 +174,19 @@ class const BookRepository({
 
   Future<String?> _downloadedPagePath(int chapterId, int page) async {
     if (!await _db.downloadDao
-        .isChapterDownloaded(chapterId: chapterId)
+        .isChapterDownloaded(
+          serverInstanceId: _serverInstanceId,
+          chapterId: chapterId,
+        )
         .getSingle()) {
       return null;
     }
     final row = await _db.downloadDao
-        .getPage(chapterId: chapterId, page: page)
+        .getPage(
+          serverInstanceId: _serverInstanceId,
+          chapterId: chapterId,
+          page: page,
+        )
         .getSingleOrNull();
     return row?.path;
   }
@@ -188,19 +213,27 @@ class const BookRepository({
   /// server and updating the local database.
   Future<void> refreshChapterToc({required int chapterId}) async {
     final entries = await _client.getBookChapters(chapterId);
-    await _db.bookDao.upsertTocBatch(entries);
+    await _db.bookDao.upsertTocBatch(
+      entries,
+      serverInstanceId: _serverInstanceId,
+    );
   }
 
   /// Fetch the table of contents for all chapters that are missing it.
   Future<void> fetchMissingChaptersTocs() async {
-    final chapters = await _db.bookDao.getMissingTocChapterIds();
+    final chapters = await _db.bookDao.getMissingTocChapterIds(
+      serverInstanceId: _serverInstanceId,
+    );
 
     await chunkedFetch(
       items: chapters,
       fetchCallback: (id) => _client.getBookChapters(id),
       upsertCallback: (batch) async {
         final flat = batch.expand((e) => e).toList();
-        return _db.bookDao.upsertTocBatch(flat);
+        return _db.bookDao.upsertTocBatch(
+          flat,
+          serverInstanceId: _serverInstanceId,
+        );
       },
     );
   }

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:chopper/chopper.dart';
 import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
@@ -48,87 +51,205 @@ class SyncEngine({
   required final CollectionsRepository collectionsRepo,
   required final ReadingListsRepository readingListsRepo,
   required final SmartFiltersRepository smartFiltersRepo,
-  final AppDatabase? _database,
+  final AppDatabase? database,
+  final bool ownsDatabase = false,
+  final void Function()? disposeClient,
+  final Duration closeTimeout = const Duration(seconds: 5),
 }) {
   final _pool = Pool(8);
+  final Set<Future<void>> _activePhases = {};
+  Future<bool>? _closeFuture;
+  Future<void>? _databaseCloseFuture;
+  bool _closed = false;
+  bool _clientDisposed = false;
+  bool _databaseClosed = false;
 
   factory fromCredentials({
     required String url,
     required String apiKey,
     Map<String, String> customHeaders = const {},
     bool ignoreCertificateValidation = false,
+    required int serverInstanceId,
+    required int userId,
+    String? storageNamespace,
+    AppDatabase? database,
+    StorageAdapter? baseStorage,
+    Duration closeTimeout = const Duration(seconds: 5),
   }) {
-    final db = AppDatabase();
-    final storage = StorageAdapter();
-    final chopper = getChopperClient(
-      Uri.parse(url),
-      apiKey,
-      customHeaders: customHeaders,
-      ignoreCertificateValidation: ignoreCertificateValidation,
-    );
+    final ownsDatabase = database == null;
+    final db = database ?? AppDatabase.open();
+    try {
+      final storage = StorageAdapter.scoped(
+        base: baseStorage ?? StorageAdapter(),
+        serverInstanceId: serverInstanceId,
+        namespace: storageNamespace,
+      );
+      final chopper = getChopperClient(
+        Uri.parse(url),
+        apiKey,
+        customHeaders: customHeaders,
+        ignoreCertificateValidation: ignoreCertificateValidation,
+      );
+      try {
+        return _buildSyncEngine(
+          db: db,
+          ownsDatabase: ownsDatabase,
+          storage: storage,
+          chopper: chopper,
+          apiKey: apiKey,
+          serverInstanceId: serverInstanceId,
+          userId: userId,
+          closeTimeout: closeTimeout,
+        );
+      } catch (_) {
+        chopper.dispose();
+        chopper.httpClient.close();
+        rethrow;
+      }
+    } catch (_) {
+      if (ownsDatabase) {
+        unawaited(db.close());
+      }
+      rethrow;
+    }
+  }
+
+  static SyncEngine _buildSyncEngine({
+    required AppDatabase db,
+    required bool ownsDatabase,
+    required StorageAdapter storage,
+    required ChopperClient chopper,
+    required String apiKey,
+    required int serverInstanceId,
+    required int userId,
+    required Duration closeTimeout,
+  }) {
     final client = Openapi.create(client: chopper);
 
     final seriesRepo = SeriesRepository(
       db: db,
       storage: storage,
-      client: SeriesSyncOperations(client: client),
+      client: SeriesSyncOperations(
+        client: client,
+        serverInstanceId: serverInstanceId,
+        userId: userId,
+      ),
       volumeClient: VolumeSyncOperations(client: client),
       chapterClient: ChapterSyncOperations(client: client),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
     final bookRepo = BookRepository(
       db: db,
       storage: storage,
-      client: BookSyncOperations(client: client, apiKey: apiKey),
+      client: BookSyncOperations(
+        client: client,
+        apiKey: apiKey,
+        serverInstanceId: serverInstanceId,
+      ),
+      serverInstanceId: serverInstanceId,
     );
-    final bookmarkRepo = BookmarkRepository(db, BookmarkSyncOperations(client));
+    final bookmarkRepo = BookmarkRepository(
+      db,
+      BookmarkSyncOperations(client),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+    );
     final annotationRepo = AnnotationRepository(
       db,
       AnnotationSyncOperations(client),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
     final librariesRepo = LibrariesRepository(
       db: db,
-      client: LibrariesSyncOperations(client),
+      client: LibrariesSyncOperations(
+        client,
+        serverInstanceId: serverInstanceId,
+        userId: userId,
+      ),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
     final wantToReadRepo = WantToReadRepository(
       db,
-      WantToReadSyncOperations(client: client),
+      WantToReadSyncOperations(
+        client: client,
+        serverInstanceId: serverInstanceId,
+      ),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
     final readerRepo = ReaderRepository(
       db: db,
-      readerClient: ReaderSyncOperations(client: client),
+      readerClient: ReaderSyncOperations(
+        client: client,
+        serverInstanceId: serverInstanceId,
+        userId: userId,
+      ),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
     final volumesRepo = VolumesRepository(
       db: db,
       storage: storage,
       client: VolumeSyncOperations(client: client),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
     final chaptersRepo = ChaptersRepository(
       db: db,
       storage: storage,
       client: ChapterSyncOperations(client: client),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
     final serverSettingsRepo = ServerSettingsRepository(
       db: db,
-      client: ServerSettingsSyncOperations(client: client),
+      client: ServerSettingsSyncOperations(
+        client: client,
+        userId: userId,
+      ),
+      userId: userId,
     );
     final serverFontsRepo = ServerFontsRepository(
       db: db,
       storage: storage,
-      client: FontSyncOperations(client: client),
+      client: FontSyncOperations(
+        client: client,
+        serverInstanceId: serverInstanceId,
+      ),
+      serverInstanceId: serverInstanceId,
     );
     final collectionsRepo = CollectionsRepository(
       db: db,
       storage: storage,
-      client: CollectionSyncOperations(client: client),
+      client: CollectionSyncOperations(
+        client: client,
+        serverInstanceId: serverInstanceId,
+      ),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
     final readingListsRepo = ReadingListsRepository(
       db: db,
       storage: storage,
-      client: ReadingListSyncOperations(client: client),
+      client: ReadingListSyncOperations(
+        client: client,
+        serverInstanceId: serverInstanceId,
+      ),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
     final smartFiltersRepo = SmartFiltersRepository(
       db: db,
-      client: SmartFiltersSyncOperations(client: client),
+      client: SmartFiltersSyncOperations(
+        client: client,
+        serverInstanceId: serverInstanceId,
+        userId: userId,
+      ),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
     );
 
     return SyncEngine(
@@ -147,14 +268,96 @@ class SyncEngine({
       readingListsRepo: readingListsRepo,
       smartFiltersRepo: smartFiltersRepo,
       database: db,
+      ownsDatabase: ownsDatabase,
+      disposeClient: () {
+        chopper.dispose();
+        chopper.httpClient.close();
+      },
+      closeTimeout: closeTimeout,
     );
   }
 
-  Future<void> close() async {
-    await _database?.close();
+  /// Closes client/DB resources and reports whether all active phases stopped
+  /// within [closeTimeout].
+  Future<bool> close() {
+    final existing = _closeFuture;
+    if (existing != null) return existing;
+    _closed = true;
+    late final Future<bool> future;
+    future = _close().then(
+      (stopped) {
+        if (!stopped && identical(_closeFuture, future)) {
+          _closeFuture = null;
+        }
+        return stopped;
+      },
+      onError: (Object error, StackTrace stacktrace) {
+        if (identical(_closeFuture, future)) _closeFuture = null;
+        Error.throwWithStackTrace(error, stacktrace);
+      },
+    );
+    _closeFuture = future;
+    return future;
   }
 
-  Future<void> runPhase(SyncPhase phase) async {
+  Future<bool> _close() async {
+    var stopped = true;
+    if (!_clientDisposed) {
+      try {
+        disposeClient?.call();
+        _clientDisposed = true;
+      } catch (_) {
+        stopped = false;
+      }
+    }
+
+    final pending = _activePhases.toList();
+    if (pending.isNotEmpty) {
+      try {
+        await Future.wait(
+          pending.map((run) async {
+            try {
+              await run;
+            } catch (_) {}
+          }),
+        ).then<void>((_) {}).timeout(closeTimeout);
+      } on TimeoutException {
+        stopped = false;
+      }
+    }
+
+    if (ownsDatabase && !_databaseClosed) {
+      var timedOut = false;
+      try {
+        final future = _databaseCloseFuture ??=
+            database?.close() ?? Future<void>.value();
+        await future.timeout(
+          closeTimeout,
+          onTimeout: () {
+            timedOut = true;
+            stopped = false;
+          },
+        );
+        if (!timedOut) _databaseClosed = true;
+      } catch (_) {
+        _databaseCloseFuture = null;
+        stopped = false;
+      }
+    }
+    return stopped;
+  }
+
+  Future<void> runPhase(SyncPhase phase) {
+    if (_closed) return Future.error(StateError('SyncEngine closed'));
+    late final Future<void> run;
+    run = _runPhase(phase).whenComplete(() {
+      _activePhases.remove(run);
+    });
+    _activePhases.add(run);
+    return run;
+  }
+
+  Future<void> _runPhase(SyncPhase phase) async {
     final callback = phase.when(
       allSeries: () =>
           () async => await syncAllSeries(),
@@ -263,7 +466,6 @@ class SyncEngine({
   Future<void> syncAnnotations() async {
     await _pool.withResource(annotationRepo.mergeAnnotations);
     await _pool.withResource(annotationRepo.refreshAllAnnotations);
-    await _pool.withResource(annotationRepo.refreshHighlightSlots);
   }
 
   Future<void> syncCollections() async {

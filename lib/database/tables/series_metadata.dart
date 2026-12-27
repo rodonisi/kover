@@ -1,16 +1,17 @@
 import 'package:drift/drift.dart';
-import 'package:kover/database/tables/series.dart';
+import 'package:kover/database/tables/servers.dart';
 import 'package:kover/models/enums/age_rating.dart';
 import 'package:kover/models/enums/publication_status.dart';
 
 @DataClassName('SeriesMetadataData')
 class SeriesMetadata extends Table {
-  IntColumn get id => integer()();
-  IntColumn get seriesId => integer().references(
-    Series,
+  IntColumn get serverInstanceId => integer().references(
+    Servers,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
+  IntColumn get id => integer()();
+  IntColumn get seriesId => integer()();
   TextColumn get summary => text().nullable()();
   IntColumn get ageRating => intEnum<AgeRating>()();
   IntColumn get releaseYear => integer().nullable()();
@@ -24,10 +25,15 @@ class SeriesMetadata extends Table {
       dateTime().withDefault(currentDateAndTime)();
 
   @override
-  Set<Column<Object>>? get primaryKey => {id};
+  Set<Column<Object>>? get primaryKey => {serverInstanceId, id};
 
   @override
   List<Set<Column<Object>>>? get uniqueKeys => [
-    {seriesId},
+    {serverInstanceId, seriesId},
+  ];
+
+  @override
+  List<String> get customConstraints => const [
+    'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
   ];
 }

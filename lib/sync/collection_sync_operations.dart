@@ -4,7 +4,10 @@ import 'package:kover/database/app_database.dart';
 import 'package:kover/mapping/dto/collection_dto_mappings.dart';
 import 'package:kover/utils/logging.dart';
 
-class const CollectionSyncOperations({required final Openapi _client}) {
+class const CollectionSyncOperations({
+  required final Openapi _client,
+  required final int _serverInstanceId,
+}) {
   /// Fetch all collections
   Future<Iterable<CollectionsCompanion>> getCollections() async {
     final res = await _client.apiCollectionGet();
@@ -13,7 +16,11 @@ class const CollectionSyncOperations({required final Openapi _client}) {
       throw Exception('Failed to fetch collections: ${res.error}');
     }
 
-    return res.body?.map((collection) => collection.toCollectionsCompanion()) ??
+    return res.body?.map(
+          (collection) => collection.toCollectionsCompanion(
+            serverInstanceId: _serverInstanceId,
+          ),
+        ) ??
         [];
   }
 
@@ -47,9 +54,10 @@ class const CollectionSyncOperations({required final Openapi _client}) {
     }
 
     return res.body?.map(
-          (series) => CollectionSeriesCompanion(
-            collectionId: Value(collectionId),
-            seriesId: Value(series.id!),
+          (series) => CollectionSeriesCompanion.insert(
+            serverInstanceId: _serverInstanceId,
+            collectionId: collectionId,
+            seriesId: series.id!,
           ),
         ) ??
         [];

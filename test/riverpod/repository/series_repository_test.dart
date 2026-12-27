@@ -15,6 +15,7 @@ import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
+import '../../helpers/database_scope.dart';
 import '../../utils/storage/memory_storage_adapter.dart';
 import 'series_repository_test.mocks.dart';
 
@@ -27,6 +28,8 @@ import 'series_repository_test.mocks.dart';
   MockSpec<VolumeSyncOperations>(),
 ])
 void main() {
+  const server = 1;
+  const user = 1;
   late MockAppDatabase mockAppDatabase;
   late MockSeriesDao mockSeriesDao;
   late MockSeriesSyncOperations mockSeriesSyncOperations;
@@ -43,7 +46,9 @@ void main() {
     mockChapterSyncOperations = MockChapterSyncOperations();
 
     when(mockAppDatabase.seriesDao).thenReturn(mockSeriesDao);
-    when(mockSeriesDao.allSeries()).thenReturn(selectable);
+    when(
+      mockSeriesDao.allSeries(serverInstanceId: server, userId: user),
+    ).thenReturn(selectable);
     when(mockSeriesSyncOperations.getSeriesDetail(any)).thenAnswer(
       (inv) async => SeriesDetailCompanions(
         seriesId: inv.positionalArguments.first as int,
@@ -62,6 +67,8 @@ void main() {
       client: mockSeriesSyncOperations,
       volumeClient: mockVolumeSyncOperations,
       chapterClient: mockChapterSyncOperations,
+      serverInstanceId: server,
+      userId: user,
     );
   }
 
@@ -71,17 +78,21 @@ void main() {
       final now = DateTime.now();
 
       final entries = [
-        SeriesCompanion(
-          id: const Value(1),
-          libraryId: const Value(1),
-          name: const Value('name'),
-          format: const Value(.epub),
-          created: Value(now),
+        SyncedSeries(
+          series: SeriesCompanion(
+            serverInstanceId: const Value(server),
+            id: const Value(1),
+            libraryId: const Value(1),
+            name: const Value('name'),
+            format: const Value(.epub),
+            created: Value(now),
+          ),
         ),
       ];
 
       final existingRows = [
         SeriesData(
+          serverInstanceId: server,
           id: 1,
           libraryId: 1,
           name: 'name',
@@ -89,13 +100,11 @@ void main() {
           pages: 0,
           wordCount: 0,
           isBlacklisted: false,
-          isRecentlyAdded: false,
-          isRecentlyUpdated: false,
           created: now,
           lastChapterAdded: now,
-          lastSynced: now,
         ),
         SeriesData(
+          serverInstanceId: server,
           id: 2,
           libraryId: 1,
           name: 'name2',
@@ -103,11 +112,8 @@ void main() {
           pages: 0,
           wordCount: 0,
           isBlacklisted: false,
-          isRecentlyAdded: false,
-          isRecentlyUpdated: false,
           created: now,
           lastChapterAdded: now,
-          lastSynced: now,
         ),
       ];
 
@@ -118,14 +124,90 @@ void main() {
 
       await repo.refreshAllSeries();
 
-      verify(mockSeriesDao.reconcileSeriesBatch(any)).called(1);
+      verify(
+        mockSeriesDao.reconcileSeriesBatch(
+          any,
+          serverInstanceId: server,
+          userId: user,
+          remoteLastReadBySeriesId: anyNamed('remoteLastReadBySeriesId'),
+        ),
+      ).called(1);
       verifyNever(mockSeriesSyncOperations.getSeriesDetail(any));
     });
+
+    test(
+      'omits null remote last read values when refreshing recently updated',
+      () async {
+        final repo = buildMockRepo();
+        final now = DateTime.utc(2026, 1, 2);
+
+        when(mockSeriesSyncOperations.getRecentlyUpdated()).thenAnswer(
+          (_) async => [
+            SyncedSeries(
+              series: SeriesCompanion(
+                serverInstanceId: const Value(server),
+                id: const Value(1),
+                libraryId: const Value(1),
+                name: const Value('name'),
+                format: const Value(.epub),
+                created: Value(now),
+              ),
+              remoteLastRead: now,
+              isRecentlyUpdated: true,
+            ),
+            SyncedSeries(
+              series: SeriesCompanion(
+                serverInstanceId: const Value(server),
+                id: const Value(2),
+                libraryId: const Value(1),
+                name: const Value('name'),
+                format: const Value(.epub),
+                created: Value(now),
+              ),
+              isRecentlyUpdated: true,
+            ),
+          ],
+        );
+        when(
+          mockSeriesDao.upsertRecentlyUpdated(
+            any,
+            serverInstanceId: server,
+            userId: user,
+            remoteLastReadBySeriesId: anyNamed('remoteLastReadBySeriesId'),
+          ),
+        ).thenAnswer((_) async {});
+
+        await repo.refreshRecentlyUpdated();
+
+        final captured = verify(
+          mockSeriesDao.upsertRecentlyUpdated(
+            captureAny,
+            serverInstanceId: server,
+            userId: user,
+            remoteLastReadBySeriesId: captureAnyNamed(
+              'remoteLastReadBySeriesId',
+            ),
+          ),
+        ).captured;
+        expect(
+          (captured[0] as Iterable<SeriesCompanion>).map(
+            (entry) => entry.id.value,
+          ),
+          [1, 2],
+        );
+        expect(captured[1], {1: now});
+      },
+    );
 
     test('fetches details for ids returned by the outdated query', () async {
       final repo = buildMockRepo();
 
-      when(mockSeriesDao.getOutdatedDetailsSeriesIds()).thenAnswer(
+      when(
+        mockSeriesDao.getOutdatedDetailsSeriesIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).thenAnswer(
         (_) async => [1, 2],
       );
 
@@ -133,26 +215,44 @@ void main() {
 
       verify(mockSeriesSyncOperations.getSeriesDetail(1)).called(1);
       verify(mockSeriesSyncOperations.getSeriesDetail(2)).called(1);
-      verify(mockSeriesDao.upsertDetailsBatch(any)).called(1);
+      verify(
+        mockSeriesDao.upsertDetailsBatch(
+          any,
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).called(1);
     });
 
     test('does not fetch details when no outdated ids', () async {
       final repo = buildMockRepo();
 
-      when(mockSeriesDao.getOutdatedDetailsSeriesIds()).thenAnswer(
+      when(
+        mockSeriesDao.getOutdatedDetailsSeriesIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).thenAnswer(
         (_) async => [],
       );
 
       await repo.refreshOutdatedDetails();
 
       verifyNever(mockSeriesSyncOperations.getSeriesDetail(any));
-      verifyNever(mockSeriesDao.upsertDetailsBatch(any));
+      verifyNever(
+        mockSeriesDao.upsertDetailsBatch(
+          any,
+          serverInstanceId: server,
+          userId: user,
+        ),
+      );
     });
   });
 
   group('on deck sync', () {
     SeriesData onDeckSeries(DateTime now) {
       return SeriesData(
+        serverInstanceId: server,
         id: 1,
         libraryId: 1,
         name: 'name',
@@ -160,11 +260,8 @@ void main() {
         pages: 0,
         wordCount: 0,
         isBlacklisted: false,
-        isRecentlyAdded: false,
-        isRecentlyUpdated: false,
         created: now,
         lastChapterAdded: now,
-        lastSynced: now,
       );
     }
 
@@ -176,16 +273,26 @@ void main() {
 
         when(mockSeriesSyncOperations.getOnDeck()).thenAnswer((_) async => []);
         when(
-          mockSeriesDao.getOnDeck(),
+          mockSeriesDao.getOnDeck(
+            serverInstanceId: server,
+            userId: user,
+          ),
         ).thenAnswer((_) async => [onDeckSeries(now)]);
         when(
-          mockSeriesDao.getDirtyOnDeckRemovalSeriesIds(),
+          mockSeriesDao.getDirtyOnDeckRemovalSeriesIds(
+            serverInstanceId: server,
+            userId: user,
+          ),
         ).thenAnswer((_) async => []);
 
         await repo.syncOnDeck();
 
         final captured = verify(
-          mockSeriesDao.upsertOnDeckRemovalBatch(captureAny),
+          mockSeriesDao.upsertOnDeckRemovalBatch(
+            captureAny,
+            serverInstanceId: server,
+            userId: user,
+          ),
         ).captured;
 
         final removals = captured.single;
@@ -205,23 +312,36 @@ void main() {
 
         when(mockSeriesSyncOperations.getOnDeck()).thenAnswer(
           (_) async => [
-            SeriesCompanion(
-              id: const Value(1),
-              libraryId: const Value(1),
-              name: const Value('name'),
-              format: const Value(.epub),
-              created: Value(now),
-              lastChapterAdded: Value(now),
-              remoteLastRead: Value(now),
+            SyncedSeries(
+              series: SeriesCompanion(
+                serverInstanceId: const Value(server),
+                id: const Value(1),
+                libraryId: const Value(1),
+                name: const Value('name'),
+                format: const Value(.epub),
+                created: Value(now),
+                lastChapterAdded: Value(now),
+              ),
+              remoteLastRead: now,
             ),
           ],
         );
         when(
-          mockSeriesDao.getOnDeck(),
+          mockSeriesDao.getOnDeck(
+            serverInstanceId: server,
+            userId: user,
+          ),
         ).thenAnswer((_) async => [onDeckSeries(now)]);
-        when(mockSeriesDao.getDirtyOnDeckRemovalSeriesIds()).thenAnswer(
+        when(
+          mockSeriesDao.getDirtyOnDeckRemovalSeriesIds(
+            serverInstanceId: server,
+            userId: user,
+          ),
+        ).thenAnswer(
           (_) async => [
             OnDeckRemovalData(
+              userId: user,
+              serverInstanceId: server,
               seriesId: 1,
               dirty: true,
               created: yesterday,
@@ -232,9 +352,12 @@ void main() {
         await repo.syncOnDeck();
 
         verify(
-          mockSeriesDao.clearOnDeckRemovalForSeriesBatch({
-            1,
-          }, cleanOnly: anyNamed('cleanOnly')),
+          mockSeriesDao.clearOnDeckRemovalForSeriesBatch(
+            {1},
+            serverInstanceId: server,
+            userId: user,
+            cleanOnly: anyNamed('cleanOnly'),
+          ),
         ).called(1);
         verifyNever(
           mockSeriesSyncOperations.removeFromOnDeck(
@@ -251,11 +374,21 @@ void main() {
 
       when(mockSeriesSyncOperations.getOnDeck()).thenAnswer((_) async => []);
       when(
-        mockSeriesDao.getOnDeck(),
+        mockSeriesDao.getOnDeck(
+          serverInstanceId: server,
+          userId: user,
+        ),
       ).thenAnswer((_) async => [onDeckSeries(now)]);
-      when(mockSeriesDao.getDirtyOnDeckRemovalSeriesIds()).thenAnswer(
+      when(
+        mockSeriesDao.getDirtyOnDeckRemovalSeriesIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).thenAnswer(
         (_) async => [
           OnDeckRemovalData(
+            userId: user,
+            serverInstanceId: server,
             seriesId: 1,
             dirty: true,
             created: yesterday,
@@ -269,8 +402,21 @@ void main() {
       await repo.syncOnDeck();
 
       verify(mockSeriesSyncOperations.removeFromOnDeck(seriesId: 1)).called(1);
-      verify(mockSeriesDao.clearDirtyOnDeckRemovalForSeries({1})).called(1);
-      verifyNever(mockSeriesDao.clearOnDeckRemovalForSeriesBatch(any));
+      verify(
+        mockSeriesDao.clearDirtyOnDeckRemovalForSeries(
+          {1},
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).called(1);
+      verifyNever(
+        mockSeriesDao.clearOnDeckRemovalForSeriesBatch(
+          any,
+          serverInstanceId: server,
+          userId: user,
+          cleanOnly: anyNamed('cleanOnly'),
+        ),
+      );
     });
 
     test('when push fails, dirty removal is not cleared', () async {
@@ -280,11 +426,21 @@ void main() {
 
       when(mockSeriesSyncOperations.getOnDeck()).thenAnswer((_) async => []);
       when(
-        mockSeriesDao.getOnDeck(),
+        mockSeriesDao.getOnDeck(
+          serverInstanceId: server,
+          userId: user,
+        ),
       ).thenAnswer((_) async => [onDeckSeries(now)]);
-      when(mockSeriesDao.getDirtyOnDeckRemovalSeriesIds()).thenAnswer(
+      when(
+        mockSeriesDao.getDirtyOnDeckRemovalSeriesIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).thenAnswer(
         (_) async => [
           OnDeckRemovalData(
+            userId: user,
+            serverInstanceId: server,
             seriesId: 1,
             dirty: true,
             created: yesterday,
@@ -298,7 +454,13 @@ void main() {
       await repo.syncOnDeck();
 
       verify(mockSeriesSyncOperations.removeFromOnDeck(seriesId: 1)).called(1);
-      verifyNever(mockSeriesDao.clearDirtyOnDeckRemovalForSeries(any));
+      verifyNever(
+        mockSeriesDao.clearDirtyOnDeckRemovalForSeries(
+          any,
+          serverInstanceId: server,
+          userId: user,
+        ),
+      );
     });
   });
 
@@ -314,6 +476,7 @@ void main() {
           closeStreamsSynchronously: true,
         ),
       );
+      await seedScope(db);
       storage = MemoryStorageAdapter();
       repo = SeriesRepository(
         db: db,
@@ -321,6 +484,8 @@ void main() {
         client: mockSeriesSyncOperations,
         volumeClient: mockVolumeSyncOperations,
         chapterClient: mockChapterSyncOperations,
+        serverInstanceId: server,
+        userId: user,
       );
     });
 
@@ -331,7 +496,8 @@ void main() {
           .into(db.libraries)
           .insert(
             LibrariesCompanion.insert(
-              id: const Value(1),
+              serverInstanceId: server,
+              id: 1,
               name: 'Lib',
               type: LibraryType.manga,
             ),
@@ -341,7 +507,8 @@ void main() {
           .into(db.series)
           .insert(
             SeriesCompanion.insert(
-              id: const Value(5),
+              serverInstanceId: server,
+              id: 5,
               libraryId: 1,
               name: 'S5',
               format: Format.archive,
@@ -350,8 +517,11 @@ void main() {
           );
       final path = StorageAdapter.coverKey(.series, 5);
       await db.seriesDao.upsertSeriesCover(
+        serverInstanceId: server,
         SeriesCoversCompanion.insert(
-          seriesId: const Value(5),
+          serverInstanceId: server,
+          seriesId: 5,
+
           path: path,
           lastModified: DateTime.utc(2026),
         ),
@@ -367,7 +537,9 @@ void main() {
         ImageModel(data: EncodedBytes(Uint8List.fromList([7, 8, 9]))),
       );
       expect(
-        await db.seriesDao.seriesCover(seriesId: 5).getSingleOrNull(),
+        await db.seriesDao
+            .seriesCover(serverInstanceId: server, seriesId: 5)
+            .getSingleOrNull(),
         isNotNull,
       );
     });
@@ -377,7 +549,8 @@ void main() {
           .into(db.libraries)
           .insert(
             LibrariesCompanion.insert(
-              id: const Value(1),
+              serverInstanceId: server,
+              id: 1,
               name: 'Lib',
               type: LibraryType.manga,
             ),
@@ -387,7 +560,8 @@ void main() {
             .into(db.series)
             .insert(
               SeriesCompanion.insert(
-                id: Value(id),
+                serverInstanceId: server,
+                id: id,
                 libraryId: 1,
                 name: 'S$id',
                 format: Format.archive,
@@ -406,11 +580,13 @@ void main() {
       await repo.fetchMissingCovers();
 
       expect(
-        await db.seriesDao.seriesCover(seriesId: 1).getSingleOrNull(),
+        await db.seriesDao
+            .seriesCover(serverInstanceId: server, seriesId: 1)
+            .getSingleOrNull(),
         isNull,
       );
       final stored = await db.seriesDao
-          .seriesCover(seriesId: 2)
+          .seriesCover(serverInstanceId: server, seriesId: 2)
           .getSingleOrNull();
       expect(stored?.path, StorageAdapter.coverKey(.series, 2));
       expect(stored?.lastModified.millisecondsSinceEpoch, greaterThan(0));
@@ -425,7 +601,8 @@ void main() {
           .into(db.libraries)
           .insert(
             LibrariesCompanion.insert(
-              id: const Value(1),
+              serverInstanceId: server,
+              id: 1,
               name: 'Lib',
               type: LibraryType.manga,
             ),
@@ -435,7 +612,8 @@ void main() {
           .into(db.series)
           .insert(
             SeriesCompanion.insert(
-              id: const Value(7),
+              serverInstanceId: server,
+              id: 7,
               libraryId: 1,
               name: 'S7',
               format: Format.archive,
@@ -447,8 +625,10 @@ void main() {
       final path = StorageAdapter.coverKey(.series, 7);
       await storage.writeBytes(path, Uint8List.fromList([1, 2, 3]));
       await db.seriesDao.upsertSeriesCover(
+        serverInstanceId: server,
         SeriesCoversCompanion.insert(
-          seriesId: const Value(7),
+          serverInstanceId: server,
+          seriesId: 7,
           path: path,
           lastModified: initialTime,
         ),
@@ -464,8 +644,10 @@ void main() {
 
       await storage.writeBytes(path, Uint8List.fromList([4, 5, 6]));
       await db.seriesDao.upsertSeriesCover(
+        serverInstanceId: server,
         SeriesCoversCompanion.insert(
-          seriesId: const Value(7),
+          serverInstanceId: server,
+          seriesId: 7,
           path: path,
           lastModified: initialTime,
         ),
@@ -474,8 +656,10 @@ void main() {
       expect(emissions, hasLength(1));
 
       await db.seriesDao.upsertSeriesCover(
+        serverInstanceId: server,
         SeriesCoversCompanion.insert(
-          seriesId: const Value(7),
+          serverInstanceId: server,
+          seriesId: 7,
           path: path,
           lastModified: updatedTime,
         ),

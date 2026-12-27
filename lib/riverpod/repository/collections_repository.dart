@@ -1,11 +1,12 @@
-import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/collection_model.dart';
 import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/models/enums/order_by_option.dart';
 import 'package:kover/models/enums/sort_direction.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/collection_sync_operations.dart';
@@ -20,15 +21,31 @@ CollectionsRepository collectionsRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
   final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
-  final client = CollectionSyncOperations(client: restClient);
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  final userId = ref.watch(activeLocalUserIdProvider);
+  if (serverInstanceId == null || userId == null) {
+    throw NoCredentialsException();
+  }
+  final client = CollectionSyncOperations(
+    client: restClient,
+    serverInstanceId: serverInstanceId,
+  );
 
-  return CollectionsRepository(db: db, storage: storage, client: client);
+  return CollectionsRepository(
+    db: db,
+    storage: storage,
+    client: client,
+    serverInstanceId: serverInstanceId,
+    userId: userId,
+  );
 }
 
 class const CollectionsRepository({
   required final AppDatabase _db,
   required final StorageAdapter _storage,
   required final CollectionSyncOperations _client,
+  required final int _serverInstanceId,
+  required final int _userId,
 }) {
   /// Watch all collections, optionally filtered by [query] and ordered by
   /// [orderBy] in [direction].
@@ -39,6 +56,8 @@ class const CollectionsRepository({
   }) {
     return _db.collectionsDao
         .allCollections(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
           query: query,
           orderBy: orderBy,
           direction: direction,
@@ -53,7 +72,11 @@ class const CollectionsRepository({
   /// Watch collection by [collectionId].
   Stream<CollectionModel> watchCollection(int collectionId) {
     return _db.collectionsDao
-        .collection(collectionId)
+        .collection(
+          collectionId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        )
         .watchSingle()
         .map(CollectionModel.fromDatabaseModel);
   }
@@ -61,7 +84,11 @@ class const CollectionsRepository({
   /// Watch collection cover by [collectionId]. Falls back to remote if not in database.
   Stream<ImageModel?> watchCollectionCover(int collectionId) {
     return _db.collectionsDao
-        .collectionCover(collectionId: collectionId)
+        .collectionCover(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+          collectionId: collectionId,
+        )
         .watchSingleOrNull()
         .distinct()
         .asyncMap((cover) async {
@@ -89,22 +116,39 @@ class const CollectionsRepository({
   Future<void> refreshCollections() async {
     final collections = await _client.getCollections();
 
-    await _db.collectionsDao.upsertCollectionsBatch(collections);
+    await _db.collectionsDao.upsertCollectionsBatch(
+      collections,
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
 
-    await chunkedFetch(
+    await chunkedFetch<
+      CollectionsCompanion,
+      ({int collectionId, Iterable<CollectionSeriesCompanion> series})
+    >(
       items: collections,
-      fetchCallback: (collection) =>
-          _client.getCollectionSeries(collection.id.value),
+      fetchCallback: (collection) async => (
+        collectionId: collection.id.value,
+        series: await _client.getCollectionSeries(collection.id.value),
+      ),
       upsertCallback: (batch) async {
-        final flat = batch.expand((e) => e);
-        return await _db.collectionsDao.upsertCollectionSeriesBatch(flat);
+        for (final entry in batch) {
+          await _db.collectionsDao.replaceCollectionSeries(
+            entry.collectionId,
+            entry.series,
+            serverInstanceId: _serverInstanceId,
+            userId: _userId,
+          );
+        }
       },
     );
   }
 
   /// Fetch all covers for collections missing them.
   Future<void> fetchMissingCovers() async {
-    final missingIds = await _db.collectionsDao.getMissingCovers();
+    final missingIds = await _db.collectionsDao.getMissingCovers(
+      serverInstanceId: _serverInstanceId,
+    );
 
     await chunkedFetch(
       items: missingIds,
@@ -114,13 +158,16 @@ class const CollectionsRepository({
         final path = StorageAdapter.coverKey(.collections, id);
         await _storage.writeBytes(path, bytes);
         return CollectionCoversCompanion.insert(
-          collectionId: Value(id),
+          serverInstanceId: _serverInstanceId,
+          collectionId: id,
           path: path,
           lastModified: DateTime.timestamp(),
         );
       },
-      upsertCallback: (batch) =>
-          _db.collectionsDao.upsertCollectionCoversBatch(batch.whereType()),
+      upsertCallback: (batch) => _db.collectionsDao.upsertCollectionCoversBatch(
+        batch.whereType(),
+        serverInstanceId: _serverInstanceId,
+      ),
     );
   }
 }

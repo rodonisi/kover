@@ -17,7 +17,7 @@ class BookmarkModel({
 }) with _$BookmarkModel {
   factory fromDatabaseModel(BookmarkData data) => BookmarkModel(
     id: data.id,
-    serverId: data.serverId,
+    serverId: data.remoteId,
     seriesId: data.seriesId,
     volumeId: data.volumeId,
     chapterId: data.chapterId,

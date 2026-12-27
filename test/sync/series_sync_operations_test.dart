@@ -16,7 +16,11 @@ void main() {
       client: MockClient.streaming((request, _) => handler(request)),
       converter: $JsonSerializableConverter(),
     );
-    return SeriesSyncOperations(client: Openapi.create(client: chopper));
+    return SeriesSyncOperations(
+      client: Openapi.create(client: chopper),
+      serverInstanceId: 1,
+      userId: 1,
+    );
   }
 
   http.StreamedResponse jsonResponse(Object body) {
@@ -76,5 +80,51 @@ void main() {
     expect(detail.seriesId, 33);
     expect(detail.volumes.map((v) => v.volume.id.value), equals([112]));
     expect(volumeRequests, equals(['112']));
+  });
+
+  test('maps recently updated series sync flags', () async {
+    final ops = buildOps((request) async {
+      if (request.url.path != '/api/Series/recently-updated-series') {
+        throw StateError('unexpected request: ${request.url}');
+      }
+      return jsonResponse([
+        {'seriesId': 7, 'libraryId': 1, 'seriesName': 'Updated'},
+      ]);
+    });
+
+    final result = await ops.getRecentlyUpdated();
+    final entry = result.single;
+
+    expect(entry.series.id.value, 7);
+    expect(entry.isRecentlyUpdated, isTrue);
+    expect(entry.isRecentlyAdded, isFalse);
+    expect(entry.remoteLastRead, isNull);
+  });
+
+  test('maps recently added series remote last read and flags', () async {
+    final ops = buildOps((request) async {
+      if (request.url.path != '/api/Series/recently-added-v2') {
+        throw StateError('unexpected request: ${request.url}');
+      }
+      return jsonResponse([
+        {
+          'id': 9,
+          'name': 'Added',
+          'sortName': 'Added',
+          'libraryId': 1,
+          'format': 3,
+          'pages': 12,
+          'latestReadDate': '2026-01-02T03:04:05Z',
+        },
+      ]);
+    });
+
+    final result = await ops.getRecentlyAdded();
+    final entry = result.single;
+
+    expect(entry.series.id.value, 9);
+    expect(entry.isRecentlyAdded, isTrue);
+    expect(entry.isRecentlyUpdated, isFalse);
+    expect(entry.remoteLastRead, DateTime.utc(2026, 1, 2, 3, 4, 5));
   });
 }

@@ -6,9 +6,13 @@ import 'package:kover/mapping/dto/chapter_dto_mappings.dart';
 import 'package:kover/utils/extensions/date_time.dart';
 
 extension VolumeDtoMappings on VolumeDto {
-  VolumeWithChaptersCompanion toVolumeCompanion() {
+  VolumeWithChaptersCompanion toVolumeCompanion({
+    required int serverInstanceId,
+    required int userId,
+  }) {
     return VolumeWithChaptersCompanion(
       volume: VolumesCompanion(
+        serverInstanceId: Value(serverInstanceId),
         id: Value(id!),
         seriesId: Value(seriesId!),
         minNumber: Value(minNumber!),
@@ -23,7 +27,10 @@ extension VolumeDtoMappings on VolumeDto {
         lastModified: Value.absentIfNull(lastModifiedUtc?.normalizeUtc()),
       ),
       chapters: (chapters ?? []).map((c) {
-        final chapter = c.toChapterCompanions();
+        final chapter = c.toChapterCompanions(
+          serverInstanceId: serverInstanceId,
+          userId: userId,
+        );
         return chapter.replace(seriesId: Value(seriesId!));
       }),
     );

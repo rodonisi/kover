@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:drift/drift.dart' show DatabaseConnection, InsertMode, Value;
+import 'package:drift/drift.dart' show DatabaseConnection, InsertMode;
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,6 +26,7 @@ import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
+import '../../helpers/database_scope.dart';
 import '../../utils/storage/memory_storage_adapter.dart';
 import 'download_repository_test.mocks.dart';
 
@@ -37,6 +38,7 @@ import 'download_repository_test.mocks.dart';
   MockSpec<FontRepository>(),
 ])
 void main() {
+  const server = 1;
   provideDummy<PageContent>(
     PageContent(root: DocumentFragment(), fonts: const []),
   );
@@ -71,6 +73,7 @@ void main() {
       chapterClient: chapterClient,
       volumeClient: volumeClient,
       seriesClient: seriesClient,
+      serverInstanceId: server,
     );
   });
 
@@ -99,11 +102,13 @@ void main() {
     required int seriesId,
   }) async {
     final now = DateTime.utc(2026);
+    await seedScope(database);
     await database
         .into(database.libraries)
         .insert(
           LibrariesCompanion.insert(
-            id: const Value(1),
+            serverInstanceId: server,
+            id: 1,
             name: 'L',
             type: LibraryType.manga,
           ),
@@ -113,7 +118,8 @@ void main() {
         .into(database.series)
         .insert(
           SeriesCompanion.insert(
-            id: Value(seriesId),
+            serverInstanceId: server,
+            id: seriesId,
             libraryId: 1,
             name: 'S$seriesId',
             format: Format.epub,
@@ -125,7 +131,8 @@ void main() {
         .into(database.volumes)
         .insert(
           VolumesCompanion.insert(
-            id: Value(volumeId),
+            serverInstanceId: server,
+            id: volumeId,
             seriesId: seriesId,
             minNumber: 0,
             maxNumber: 0,
@@ -139,7 +146,8 @@ void main() {
         .into(database.chapters)
         .insert(
           ChaptersCompanion.insert(
-            id: Value(id),
+            serverInstanceId: server,
+            id: id,
             volumeId: volumeId,
             seriesId: seriesId,
             format: .image,
@@ -209,6 +217,7 @@ void main() {
         chapterClient: chapterClient,
         volumeClient: volumeClient,
         seriesClient: seriesClient,
+        serverInstanceId: server,
       );
       addTearDown(probedRepo.dispose);
       var sourceCancelled = false;
@@ -284,18 +293,23 @@ void main() {
     });
 
     await seedChapterRow(id: 1, volumeId: 2, seriesId: 3);
-    await database.downloadDao.insertPagesBatch([
-      DownloadedPagesCompanion.insert(
-        chapterId: 1,
-        page: 0,
-        path: StorageAdapter.chapterPageKey(1, 0),
-      ),
-      DownloadedPagesCompanion.insert(
-        chapterId: 1,
-        page: 1,
-        path: StorageAdapter.chapterPageKey(1, 1),
-      ),
-    ]);
+    await database.downloadDao.insertPagesBatch(
+      [
+        DownloadedPagesCompanion.insert(
+          serverInstanceId: server,
+          chapterId: 1,
+          page: 0,
+          path: StorageAdapter.chapterPageKey(1, 0),
+        ),
+        DownloadedPagesCompanion.insert(
+          serverInstanceId: server,
+          chapterId: 1,
+          page: 1,
+          path: StorageAdapter.chapterPageKey(1, 1),
+        ),
+      ],
+      serverInstanceId: server,
+    );
     await storage.writeBytes(
       StorageAdapter.chapterPageKey(1, 0),
       Uint8List.fromList([99]),
@@ -341,7 +355,10 @@ void main() {
     );
 
     expect(
-      await database.downloadDao.downloadedPageNumbers(chapterId: 1),
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 1,
+      ),
       {0},
     );
 
@@ -363,7 +380,10 @@ void main() {
       ),
     ).called(1);
     expect(
-      await database.downloadDao.downloadedPageNumbers(chapterId: 1),
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 1,
+      ),
       {0, 1},
     );
   });
@@ -449,7 +469,10 @@ void main() {
       throwsA(isA<CancellationException>()),
     );
     expect(
-      await database.downloadDao.downloadedPageNumbers(chapterId: 4),
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 4,
+      ),
       isEmpty,
     );
   });
@@ -460,7 +483,13 @@ void main() {
       final key = StorageAdapter.chapterPageKey(id, 0);
       await storage.writeBytes(key, Uint8List.fromList([id]));
       await database.downloadDao.insertPage(
-        DownloadedPagesCompanion.insert(chapterId: id, page: 0, path: key),
+        DownloadedPagesCompanion.insert(
+          serverInstanceId: server,
+          chapterId: id,
+          page: 0,
+          path: key,
+        ),
+        serverInstanceId: server,
       );
     }
 
@@ -488,9 +517,28 @@ void main() {
     await expectLater(run, throwsA(isA<TimeoutException>()));
     expect(await storage.exists(StorageAdapter.chapterPageKey(1, 0)), isFalse);
     expect(
-      await database.downloadDao.downloadedPageNumbers(chapterId: 1),
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 1,
+      ),
       isEmpty,
     );
+  });
+
+  test('cancellation aborts pending chapter metadata request', () async {
+    final metadata = Completer<ChapterDto?>();
+    when(chapterClient.getChapter(1)).thenAnswer((_) => metadata.future);
+    final token = CancellationToken();
+
+    final run = repository.downloadChapter(
+      chapterId: 1,
+      cancellationToken: token,
+    );
+    await pumpEventQueue();
+    token.cancel();
+
+    await expectLater(run, throwsA(isA<CancellationException>()));
+    metadata.complete(chapterDto());
   });
 }
 

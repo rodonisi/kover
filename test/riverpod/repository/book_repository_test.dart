@@ -20,6 +20,7 @@ import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
+import '../../helpers/database_scope.dart';
 import '../../utils/storage/memory_storage_adapter.dart';
 import 'book_repository_test.mocks.dart';
 
@@ -28,6 +29,7 @@ import 'book_repository_test.mocks.dart';
   MockSpec<StorageAdapter>(),
 ])
 void main() {
+  const server = 1;
   provideDummy<PageContent>(
     PageContent(root: DocumentFragment(), fonts: const []),
   );
@@ -55,11 +57,13 @@ void main() {
     int pages = 1,
   }) async {
     final now = DateTime.utc(2026);
+    await seedScope(database);
     await database
         .into(database.libraries)
         .insert(
           LibrariesCompanion.insert(
-            id: const Value(1),
+            serverInstanceId: server,
+            id: 1,
             name: 'L',
             type: LibraryType.manga,
           ),
@@ -69,7 +73,8 @@ void main() {
         .into(database.series)
         .insert(
           SeriesCompanion.insert(
-            id: const Value(1),
+            serverInstanceId: server,
+            id: 1,
             libraryId: 1,
             name: 'S',
             format: Format.epub,
@@ -81,7 +86,8 @@ void main() {
         .into(database.volumes)
         .insert(
           VolumesCompanion.insert(
-            id: const Value(1),
+            serverInstanceId: server,
+            id: 1,
             seriesId: 1,
             minNumber: 0,
             maxNumber: 0,
@@ -95,7 +101,8 @@ void main() {
         .into(database.chapters)
         .insert(
           ChaptersCompanion.insert(
-            id: Value(chapterId),
+            serverInstanceId: server,
+            id: chapterId,
             volumeId: 1,
             seriesId: 1,
             format: format,
@@ -111,19 +118,28 @@ void main() {
             pages: pages,
           ),
         );
-    await database.downloadDao.insertPagesBatch([
-      for (var page = 0; page < pages; page++)
-        DownloadedPagesCompanion.insert(
-          chapterId: chapterId,
-          page: page,
-          path: StorageAdapter.chapterPageKey(chapterId, page),
-        ),
-    ]);
+    await database.downloadDao.insertPagesBatch(
+      [
+        for (var page = 0; page < pages; page++)
+          DownloadedPagesCompanion.insert(
+            serverInstanceId: server,
+            chapterId: chapterId,
+            page: page,
+            path: StorageAdapter.chapterPageKey(chapterId, page),
+          ),
+      ],
+      serverInstanceId: server,
+    );
   }
 
   test('returns file models for local image and pdf chapters', () async {
     final storage = MockStorageAdapter();
-    final repo = BookRepository(db: database, storage: storage, client: client);
+    final repo = BookRepository(
+      db: database,
+      storage: storage,
+      client: client,
+      serverInstanceId: server,
+    );
     await seedDownloadedChapter(chapterId: 10, format: .image);
     await seedDownloadedChapter(chapterId: 20, format: .pdf);
     when(
@@ -147,7 +163,12 @@ void main() {
 
   test('falls back to byte models when storage has no file path', () async {
     final storage = MemoryStorageAdapter();
-    final repo = BookRepository(db: database, storage: storage, client: client);
+    final repo = BookRepository(
+      db: database,
+      storage: storage,
+      client: client,
+      serverInstanceId: server,
+    );
     await seedDownloadedChapter(chapterId: 10, format: .image);
     await seedDownloadedChapter(chapterId: 20, format: .pdf);
     await storage.writeBytes(
@@ -172,7 +193,12 @@ void main() {
 
   test('loads downloaded epub resources and skips missing ones', () async {
     final storage = MemoryStorageAdapter();
-    final repo = BookRepository(db: database, storage: storage, client: client);
+    final repo = BookRepository(
+      db: database,
+      storage: storage,
+      client: client,
+      serverInstanceId: server,
+    );
     await seedDownloadedChapter(chapterId: 30, format: .epub);
     const html =
         '<style>@font-face { font-family: "F"; src: url("fonts/f.ttf"); }</style>'
@@ -207,7 +233,12 @@ void main() {
 
   test('does not fetch missing epub pages offline', () async {
     final storage = MemoryStorageAdapter();
-    final repo = BookRepository(db: database, storage: storage, client: client);
+    final repo = BookRepository(
+      db: database,
+      storage: storage,
+      client: client,
+      serverInstanceId: server,
+    );
     await seedDownloadedChapter(chapterId: 31, format: .epub);
     await storage.writeBytes(
       StorageAdapter.chapterPageKey(31, 0),
@@ -234,7 +265,12 @@ void main() {
 
   test('rethrows offline without deleting missing page rows', () async {
     final storage = MemoryStorageAdapter();
-    final repo = BookRepository(db: database, storage: storage, client: client);
+    final repo = BookRepository(
+      db: database,
+      storage: storage,
+      client: client,
+      serverInstanceId: server,
+    );
     when(
       client.getImagePage(chapterId: 10, page: 0),
     ).thenThrow(Exception('offline'));
@@ -265,20 +301,40 @@ void main() {
       throwsException,
     );
     expect(
-      await database.downloadDao.downloadedPageNumbers(chapterId: 10),
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 10,
+      ),
       {0, 1},
     );
-    expect(await database.downloadDao.downloadedPageNumbers(chapterId: 20), {
-      0,
-    });
-    expect(await database.downloadDao.downloadedPageNumbers(chapterId: 30), {
-      0,
-    });
+    expect(
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 20,
+      ),
+      {
+        0,
+      },
+    );
+    expect(
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 30,
+      ),
+      {
+        0,
+      },
+    );
   });
 
   test('falls back online when local files are missing', () async {
     final storage = MemoryStorageAdapter();
-    final repo = BookRepository(db: database, storage: storage, client: client);
+    final repo = BookRepository(
+      db: database,
+      storage: storage,
+      client: client,
+      serverInstanceId: server,
+    );
     when(
       client.getImagePage(chapterId: 10, page: 0),
     ).thenAnswer((_) async => Uint8List.fromList([1, 2, 3]));
@@ -321,15 +377,33 @@ void main() {
       PdfModel(data: EncodedBytes(Uint8List.fromList([4, 5, 6]))),
     );
     expect(epub.root.outerHtml, contains('remote'));
-    expect(await database.downloadDao.downloadedPageNumbers(chapterId: 10), {
-      0,
-      1,
-    });
-    expect(await database.downloadDao.downloadedPageNumbers(chapterId: 20), {
-      0,
-    });
-    expect(await database.downloadDao.downloadedPageNumbers(chapterId: 30), {
-      0,
-    });
+    expect(
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 10,
+      ),
+      {
+        0,
+        1,
+      },
+    );
+    expect(
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 20,
+      ),
+      {
+        0,
+      },
+    );
+    expect(
+      await database.downloadDao.downloadedPageNumbers(
+        serverInstanceId: server,
+        chapterId: 30,
+      ),
+      {
+        0,
+      },
+    );
   });
 }

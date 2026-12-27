@@ -27,7 +27,7 @@ class MenuPage extends ConsumerWidget {
     });
 
     final loggedIn = ref.watch(
-      currentUserProvider.select((state) => state.hasValue),
+      activeSessionProvider.select((state) => state.hasValue),
     );
 
     final isDownloading = ref.watch(

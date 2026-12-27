@@ -1,7 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/generated/l10n/app_localizations.dart';
 import 'package:kover/pages/settings/appearance_settings.dart';
-import 'package:kover/pages/settings/credentials_settings.dart';
+import 'package:kover/pages/settings/servers_settings.dart';
 import 'package:kover/pages/settings/data_management_settings.dart';
 import 'package:kover/pages/settings/general_settings.dart';
 import 'package:kover/pages/settings/keybinds_settings.dart';
@@ -34,7 +34,7 @@ class SettingsPage extends ConsumerWidget {
                 child: Column(
                   spacing: LayoutConstants.listSpacing,
                   children: [
-                    CredentialsSettings(),
+                    ServersSettings(),
                     GeneralSettings(),
                     AppearanceSettings(),
                     KeybindsSettings(),

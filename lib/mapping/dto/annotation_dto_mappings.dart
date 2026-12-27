@@ -5,9 +5,13 @@ import 'package:kover/mapping/dto/age_rating_mappings.dart';
 import 'package:kover/utils/extensions/date_time.dart';
 
 extension AnnotationDtoMappings on AnnotationDto {
-  AnnotationsCompanion? toAnnotationCompanion({int? localId}) {
-    final serverId = id;
-    if (localId == null && serverId == null) return null;
+  AnnotationsCompanion? toAnnotationCompanion({
+    int? localId,
+    required int serverInstanceId,
+    required int userId,
+  }) {
+    final remoteId = id;
+    if (localId == null && remoteId == null) return null;
 
     final xPath = this.xPath;
     final selectedText = this.selectedText;
@@ -33,7 +37,9 @@ extension AnnotationDtoMappings on AnnotationDto {
 
     return .insert(
       id: Value.absentIfNull(localId),
-      serverId: Value.absentIfNull(serverId),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+      remoteId: Value.absentIfNull(remoteId),
       seriesId: seriesId,
       volumeId: volumeId,
       chapterId: chapterId,
@@ -63,7 +69,7 @@ extension AnnotationDtoMappings on AnnotationDto {
 extension AnnotationMappings on Annotation {
   AnnotationDto toAnnotationDto() {
     return AnnotationDto(
-      id: serverId,
+      id: remoteId,
       xPath: xPath,
       endingXPath: endingXPath,
       selectedText: selectedText,

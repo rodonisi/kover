@@ -1,12 +1,13 @@
-import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/dao/chapters_dao.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/chapter_model.dart';
 import 'package:kover/models/encoded_bytes.dart';
 import 'package:kover/models/enums/order_by_option.dart';
 import 'package:kover/models/enums/sort_direction.dart';
 import 'package:kover/models/image_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/chapter_sync_operations.dart';
@@ -23,19 +24,38 @@ ChaptersRepository chaptersRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
   final storage = ref.watch(storageAdapterProvider);
   final restClient = ref.watch(restClientProvider);
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  final userId = ref.watch(activeLocalUserIdProvider);
+  if (serverInstanceId == null || userId == null) {
+    throw NoCredentialsException();
+  }
   final client = ChapterSyncOperations(client: restClient);
 
-  return ChaptersRepository(db: db, storage: storage, client: client);
+  return ChaptersRepository(
+    db: db,
+    storage: storage,
+    client: client,
+    serverInstanceId: serverInstanceId,
+    userId: userId,
+  );
 }
 
 class const ChaptersRepository({
   required final AppDatabase _db,
   required final StorageAdapter _storage,
   required final ChapterSyncOperations _client,
+  required final int _serverInstanceId,
+  required final int _userId,
 }) {
   /// Get chapter by [chapterId]
   Future<ChapterModel> getChapter({required int chapterId}) async {
-    final chapter = await _db.chaptersDao.chapter(chapterId).getSingle();
+    final chapter = await _db.chaptersDao
+        .chapter(
+          chapterId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        )
+        .getSingle();
     return ChapterModel.fromDatabaseModel(chapter);
   }
 
@@ -44,7 +64,11 @@ class const ChaptersRepository({
     required int chapterId,
   }) {
     return _db.chaptersDao
-        .chapter(chapterId)
+        .chapter(
+          chapterId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        )
         .watchSingleOrNull()
         .whereNotNull()
         .map(ChapterModel.fromDatabaseModel);
@@ -55,10 +79,18 @@ class const ChaptersRepository({
     required int chapterId,
   }) {
     final chapter = _db.chaptersDao
-        .chapter(chapterId)
+        .chapter(
+          chapterId,
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        )
         .watchSingleOrNull()
         .whereNotNull();
-    final relations = _db.chaptersDao.watchChapterRelations(chapterId);
+    final relations = _db.chaptersDao.watchChapterRelations(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+      chapterId: chapterId,
+    );
 
     return Rx.combineLatest2(chapter, relations, (c, r) {
       return ChapterModel.fromRelations(
@@ -78,6 +110,8 @@ class const ChaptersRepository({
 
     final results = await _db.chaptersDao.searchChapters(
       query,
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
       volumeId: volumeId,
       seriesId: seriesId,
     );
@@ -100,6 +134,8 @@ class const ChaptersRepository({
   }) {
     return _db.chaptersDao
         .watchFilteredChapters(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
           seriesId: seriesId,
           volumeId: volumeId,
           kind: kind,
@@ -118,14 +154,21 @@ class const ChaptersRepository({
   /// Watch the number of pages read for [chapterId]
   Stream<int> watchPagesRead({required int chapterId}) {
     return _db.chaptersDao
-        .watchPagesRead(chapterId: chapterId)
+        .watchPagesRead(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+          chapterId: chapterId,
+        )
         .map((n) => n ?? 0);
   }
 
   /// Watch the chapter cover for [chapterId]
   Stream<ImageModel?> watchChapterCover(int chapterId) {
     return _db.chaptersDao
-        .chapterCover(chapterId: chapterId)
+        .chapterCover(
+          serverInstanceId: _serverInstanceId,
+          chapterId: chapterId,
+        )
         .watchSingleOrNull()
         .distinct()
         .asyncMap((
@@ -157,7 +200,9 @@ class const ChaptersRepository({
 
   /// Fetch all missing chapter covers
   Future<void> fetchMissingCovers() async {
-    final missing = await _db.chaptersDao.getMissingCovers();
+    final missing = await _db.chaptersDao.getMissingCovers(
+      serverInstanceId: _serverInstanceId,
+    );
     await chunkedFetch(
       items: missing,
       fetchCallback: (id) async {
@@ -166,13 +211,16 @@ class const ChaptersRepository({
         final path = StorageAdapter.coverKey(.chapters, id);
         await _storage.writeBytes(path, bytes);
         return ChapterCoversCompanion.insert(
-          chapterId: Value(id),
+          serverInstanceId: _serverInstanceId,
+          chapterId: id,
           path: path,
           lastModified: DateTime.timestamp(),
         );
       },
-      upsertCallback: (batch) =>
-          _db.chaptersDao.upsertChapterCoversBatch(batch.whereType()),
+      upsertCallback: (batch) => _db.chaptersDao.upsertChapterCoversBatch(
+        batch.whereType(),
+        serverInstanceId: _serverInstanceId,
+      ),
     );
   }
 }

@@ -69,12 +69,116 @@
       "references": [],
       "type": "table",
       "data": {
+        "name": "servers",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "name",
+            "getter_name": "name",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "created",
+            "getter_name": "created",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('CAST(strftime(\\'%s\\', CURRENT_TIMESTAMP) AS INTEGER)')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "last_modified",
+            "getter_name": "lastModified",
+            "moor_type": "dateTime",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('CAST(strftime(\\'%s\\', CURRENT_TIMESTAMP) AS INTEGER)')",
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": []
+      }
+    },
+    {
+      "id": 2,
+      "references": [
+        1
+      ],
+      "type": "table",
+      "data": {
         "name": "users",
         "was_declared_in_moor": false,
         "columns": [
           {
             "name": "id",
             "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "PRIMARY KEY AUTOINCREMENT",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "PRIMARY KEY AUTOINCREMENT"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "auto-increment"
+            ]
+          },
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "remote_id",
+            "getter_name": "remoteId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
@@ -116,19 +220,50 @@
         "is_virtual": false,
         "without_rowid": false,
         "constraints": [],
-        "explicit_pk": [
-          "id"
+        "unique_keys": [
+          [
+            "server_instance_id",
+            "remote_id"
+          ]
         ]
       }
     },
     {
-      "id": 2,
-      "references": [],
+      "id": 3,
+      "references": [
+        1
+      ],
       "type": "table",
       "data": {
         "name": "libraries",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -230,15 +365,16 @@
         "without_rowid": false,
         "constraints": [],
         "explicit_pk": [
+          "server_instance_id",
           "id"
         ]
       }
     },
     {
-      "id": 3,
+      "id": 4,
       "references": [
-        1,
-        2
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -272,14 +408,14 @@
             ]
           },
           {
-            "name": "library_id",
-            "getter_name": "libraryId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES libraries (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES libraries (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -287,7 +423,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "libraries",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -296,27 +432,66 @@
                 }
               }
             ]
+          },
+          {
+            "name": "library_id",
+            "getter_name": "libraryId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
           "user_id",
+          "server_instance_id",
           "library_id"
         ]
       }
     },
     {
-      "id": 4,
+      "id": 5,
       "references": [
-        2
+        1
       ],
       "type": "table",
       "data": {
         "name": "series",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -333,25 +508,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES libraries (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES libraries (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "libraries",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "name",
@@ -472,34 +631,6 @@
             "dsl_features": []
           },
           {
-            "name": "is_recently_added",
-            "getter_name": "isRecentlyAdded",
-            "moor_type": "bool",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "CHECK (\"is_recently_added\" IN (0, 1))",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "CHECK (\"is_recently_added\" IN (0, 1))"
-            },
-            "default_dart": "const CustomExpression('0')",
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "is_recently_updated",
-            "getter_name": "isRecentlyUpdated",
-            "moor_type": "bool",
-            "nullable": false,
-            "customConstraints": null,
-            "defaultConstraints": "CHECK (\"is_recently_updated\" IN (0, 1))",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "CHECK (\"is_recently_updated\" IN (0, 1))"
-            },
-            "default_dart": "const CustomExpression('0')",
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
             "name": "created",
             "getter_name": "created",
             "moor_type": "dateTime",
@@ -518,47 +649,24 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
-          },
-          {
-            "name": "last_synced",
-            "getter_name": "lastSynced",
-            "moor_type": "dateTime",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "remote_last_read",
-            "getter_name": "remoteLastRead",
-            "moor_type": "dateTime",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
-          "id"
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE"
         ],
-        "unique_keys": [
-          [
-            "id",
-            "library_id"
-          ]
+        "explicit_pk": [
+          "server_instance_id",
+          "id"
         ]
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "references": [
-        1,
-        4
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -592,14 +700,14 @@
             ]
           },
           {
-            "name": "series_id",
-            "getter_name": "seriesId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -607,7 +715,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "series",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -616,6 +724,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "series_id",
+            "getter_name": "seriesId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "last_synced",
@@ -636,25 +754,84 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "is_recently_added",
+            "getter_name": "isRecentlyAdded",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "CHECK (\"is_recently_added\" IN (0, 1))",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "CHECK (\"is_recently_added\" IN (0, 1))"
+            },
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "is_recently_updated",
+            "getter_name": "isRecentlyUpdated",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "CHECK (\"is_recently_updated\" IN (0, 1))",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "CHECK (\"is_recently_updated\" IN (0, 1))"
+            },
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
           "user_id",
+          "server_instance_id",
           "series_id"
         ]
       }
     },
     {
-      "id": 6,
-      "references": [],
+      "id": 7,
+      "references": [
+        1
+      ],
       "type": "table",
       "data": {
         "name": "collections",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -744,15 +921,16 @@
         "without_rowid": false,
         "constraints": [],
         "explicit_pk": [
+          "server_instance_id",
           "id"
         ]
       }
     },
     {
-      "id": 7,
+      "id": 8,
       "references": [
-        1,
-        6
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -786,14 +964,14 @@
             ]
           },
           {
-            "name": "collection_id",
-            "getter_name": "collectionId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES collections (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES collections (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -801,7 +979,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "collections",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -810,25 +988,66 @@
                 }
               }
             ]
+          },
+          {
+            "name": "collection_id",
+            "getter_name": "collectionId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, collection_id) REFERENCES collections(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
           "user_id",
+          "server_instance_id",
           "collection_id"
         ]
       }
     },
     {
-      "id": 8,
-      "references": [],
+      "id": 9,
+      "references": [
+        1
+      ],
       "type": "table",
       "data": {
         "name": "reading_lists",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -928,15 +1147,16 @@
         "without_rowid": false,
         "constraints": [],
         "explicit_pk": [
+          "server_instance_id",
           "id"
         ]
       }
     },
     {
-      "id": 9,
+      "id": 10,
       "references": [
-        1,
-        8
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -970,14 +1190,14 @@
             ]
           },
           {
-            "name": "reading_list_id",
-            "getter_name": "readingListId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES reading_lists (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES reading_lists (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -985,7 +1205,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "reading_lists",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -994,27 +1214,66 @@
                 }
               }
             ]
+          },
+          {
+            "name": "reading_list_id",
+            "getter_name": "readingListId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
           "user_id",
+          "server_instance_id",
           "reading_list_id"
         ]
       }
     },
     {
-      "id": 10,
+      "id": 11,
       "references": [
-        4
+        1
       ],
       "type": "table",
       "data": {
         "name": "series_metadata",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -1031,25 +1290,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "series",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "summary",
@@ -1152,21 +1395,25 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "id"
         ],
         "unique_keys": [
           [
+            "server_instance_id",
             "series_id"
           ]
         ]
       }
     },
     {
-      "id": 11,
+      "id": 12,
       "references": [
-        4
+        1
       ],
       "type": "table",
       "data": {
@@ -1174,14 +1421,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "series_id",
-            "getter_name": "seriesId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -1189,7 +1436,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "series",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -1198,6 +1445,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "series_id",
+            "getter_name": "seriesId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "path",
@@ -1222,20 +1479,51 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "series_id"
         ]
       }
     },
     {
-      "id": 12,
-      "references": [],
+      "id": 13,
+      "references": [
+        1
+      ],
       "type": "table",
       "data": {
         "name": "people",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -1285,55 +1573,47 @@
         "without_rowid": false,
         "constraints": [],
         "explicit_pk": [
-          "id"
-        ]
-      }
-    },
-    {
-      "id": 13,
-      "references": [],
-      "type": "table",
-      "data": {
-        "name": "genres",
-        "was_declared_in_moor": false,
-        "columns": [
-          {
-            "name": "id",
-            "getter_name": "id",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          },
-          {
-            "name": "label",
-            "getter_name": "label",
-            "moor_type": "string",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
-          }
-        ],
-        "is_virtual": false,
-        "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
+          "server_instance_id",
           "id"
         ]
       }
     },
     {
       "id": 14,
-      "references": [],
+      "references": [
+        1
+      ],
       "type": "table",
       "data": {
-        "name": "tags",
+        "name": "genres",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -1359,6 +1639,7 @@
         "without_rowid": false,
         "constraints": [],
         "explicit_pk": [
+          "server_instance_id",
           "id"
         ]
       }
@@ -1366,23 +1647,22 @@
     {
       "id": 15,
       "references": [
-        10,
-        12
+        1
       ],
       "type": "table",
       "data": {
-        "name": "series_people_roles",
+        "name": "tags",
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "series_metadata_id",
-            "getter_name": "seriesMetadataId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series_metadata (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series_metadata (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -1390,7 +1670,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "series_metadata",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -1401,14 +1681,54 @@
             ]
           },
           {
-            "name": "person_id",
-            "getter_name": "personId",
+            "name": "id",
+            "getter_name": "id",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES people (id) ON DELETE CASCADE",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "label",
+            "getter_name": "label",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "explicit_pk": [
+          "server_instance_id",
+          "id"
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "references": [
+        1
+      ],
+      "type": "table",
+      "data": {
+        "name": "series_people_roles",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES people (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -1416,7 +1736,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "people",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -1425,6 +1745,26 @@
                 }
               }
             ]
+          },
+          {
+            "name": "series_metadata_id",
+            "getter_name": "seriesMetadataId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "person_id",
+            "getter_name": "personId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "role",
@@ -1443,8 +1783,12 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_metadata_id) REFERENCES series_metadata(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, person_id) REFERENCES people(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "series_metadata_id",
           "person_id",
           "role"
@@ -1452,10 +1796,9 @@
       }
     },
     {
-      "id": 16,
+      "id": 17,
       "references": [
-        10,
-        13
+        1
       ],
       "type": "table",
       "data": {
@@ -1463,14 +1806,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "series_metadata_id",
-            "getter_name": "seriesMetadataId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series_metadata (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series_metadata (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -1478,7 +1821,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "series_metadata",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -1487,6 +1830,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "series_metadata_id",
+            "getter_name": "seriesMetadataId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "genre_id",
@@ -1494,41 +1847,28 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES genres (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES genres (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "genres",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_metadata_id) REFERENCES series_metadata(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, genre_id) REFERENCES genres(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "series_metadata_id",
           "genre_id"
         ]
       }
     },
     {
-      "id": 17,
+      "id": 18,
       "references": [
-        10,
-        14
+        1
       ],
       "type": "table",
       "data": {
@@ -1536,14 +1876,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "series_metadata_id",
-            "getter_name": "seriesMetadataId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series_metadata (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series_metadata (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -1551,7 +1891,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "series_metadata",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -1562,14 +1902,58 @@
             ]
           },
           {
+            "name": "series_metadata_id",
+            "getter_name": "seriesMetadataId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "tag_id",
             "getter_name": "tagId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES tags (id) ON DELETE CASCADE",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_metadata_id) REFERENCES series_metadata(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, tag_id) REFERENCES tags(server_instance_id, id) ON DELETE CASCADE"
+        ],
+        "explicit_pk": [
+          "server_instance_id",
+          "series_metadata_id",
+          "tag_id"
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "references": [
+        1
+      ],
+      "type": "table",
+      "data": {
+        "name": "volumes",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES tags (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -1577,7 +1961,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "tags",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -1586,27 +1970,7 @@
                 }
               }
             ]
-          }
-        ],
-        "is_virtual": false,
-        "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
-          "series_metadata_id",
-          "tag_id"
-        ]
-      }
-    },
-    {
-      "id": 18,
-      "references": [
-        4
-      ],
-      "type": "table",
-      "data": {
-        "name": "volumes",
-        "was_declared_in_moor": false,
-        "columns": [
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -1623,25 +1987,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "series",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "min_number",
@@ -1746,22 +2094,19 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
-          "id"
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE"
         ],
-        "unique_keys": [
-          [
-            "id",
-            "series_id"
-          ]
+        "explicit_pk": [
+          "server_instance_id",
+          "id"
         ]
       }
     },
     {
-      "id": 19,
+      "id": 20,
       "references": [
-        18
+        1
       ],
       "type": "table",
       "data": {
@@ -1769,14 +2114,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "volume_id",
-            "getter_name": "volumeId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES volumes (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES volumes (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -1784,7 +2129,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "volumes",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -1793,6 +2138,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "volume_id",
+            "getter_name": "volumeId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "path",
@@ -1817,23 +2172,51 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "volume_id"
         ]
       }
     },
     {
-      "id": 20,
+      "id": 21,
       "references": [
-        18,
-        4
+        1
       ],
       "type": "table",
       "data": {
         "name": "chapters",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -1850,25 +2233,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES volumes (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES volumes (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "volumes",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "series_id",
@@ -1876,25 +2243,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "series",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "title",
@@ -2159,24 +2510,21 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
-        "explicit_pk": [
-          "id"
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE"
         ],
-        "unique_keys": [
-          [
-            "id",
-            "volume_id",
-            "series_id"
-          ]
+        "explicit_pk": [
+          "server_instance_id",
+          "id"
         ]
       }
     },
     {
-      "id": 21,
+      "id": 22,
       "references": [
-        1,
-        20
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -2210,14 +2558,14 @@
             ]
           },
           {
-            "name": "chapter_id",
-            "getter_name": "chapterId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -2225,7 +2573,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "chapters",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -2234,6 +2582,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "chapter_id",
+            "getter_name": "chapterId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "remote_pages_read",
@@ -2258,17 +2616,20 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
           "user_id",
+          "server_instance_id",
           "chapter_id"
         ]
       }
     },
     {
-      "id": 22,
+      "id": 23,
       "references": [
-        20
+        1
       ],
       "type": "table",
       "data": {
@@ -2276,14 +2637,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "chapter_id",
-            "getter_name": "chapterId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -2291,7 +2652,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "chapters",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -2300,6 +2661,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "chapter_id",
+            "getter_name": "chapterId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "path",
@@ -2324,17 +2695,19 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "chapter_id"
         ]
       }
     },
     {
-      "id": 23,
+      "id": 24,
       "references": [
-        20,
-        12
+        1
       ],
       "type": "table",
       "data": {
@@ -2342,14 +2715,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "chapter_id",
-            "getter_name": "chapterId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -2357,7 +2730,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "chapters",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -2368,30 +2741,24 @@
             ]
           },
           {
+            "name": "chapter_id",
+            "getter_name": "chapterId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "person_id",
             "getter_name": "personId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES people (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES people (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "people",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "role",
@@ -2410,8 +2777,12 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, person_id) REFERENCES people(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "chapter_id",
           "person_id",
           "role"
@@ -2419,10 +2790,9 @@
       }
     },
     {
-      "id": 24,
+      "id": 25,
       "references": [
-        20,
-        13
+        1
       ],
       "type": "table",
       "data": {
@@ -2430,14 +2800,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "chapter_id",
-            "getter_name": "chapterId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -2445,7 +2815,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "chapters",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -2454,6 +2824,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "chapter_id",
+            "getter_name": "chapterId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "genre_id",
@@ -2461,41 +2841,28 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES genres (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES genres (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "genres",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, genre_id) REFERENCES genres(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "chapter_id",
           "genre_id"
         ]
       }
     },
     {
-      "id": 25,
+      "id": 26,
       "references": [
-        20,
-        14
+        1
       ],
       "type": "table",
       "data": {
@@ -2503,14 +2870,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "chapter_id",
-            "getter_name": "chapterId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -2518,7 +2885,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "chapters",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -2529,49 +2896,44 @@
             ]
           },
           {
+            "name": "chapter_id",
+            "getter_name": "chapterId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "tag_id",
             "getter_name": "tagId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES tags (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES tags (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "tags",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, tag_id) REFERENCES tags(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "chapter_id",
           "tag_id"
         ]
       }
     },
     {
-      "id": 26,
+      "id": 27,
       "references": [
-        1,
-        20,
-        18,
-        4,
-        2
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -2605,14 +2967,14 @@
             ]
           },
           {
-            "name": "chapter_id",
-            "getter_name": "chapterId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -2620,7 +2982,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "chapters",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -2629,6 +2991,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "chapter_id",
+            "getter_name": "chapterId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "volume_id",
@@ -2636,25 +3008,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES volumes (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES volumes (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "volumes",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "series_id",
@@ -2662,25 +3018,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "series",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "library_id",
@@ -2688,25 +3028,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES libraries (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES libraries (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "libraries",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "pages_read",
@@ -2775,17 +3099,23 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
           "user_id",
+          "server_instance_id",
           "chapter_id"
         ]
       }
     },
     {
-      "id": 27,
+      "id": 28,
       "references": [
-        20
+        1
       ],
       "type": "table",
       "data": {
@@ -2793,14 +3123,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "chapter_id",
-            "getter_name": "chapterId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -2808,7 +3138,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "chapters",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -2817,6 +3147,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "chapter_id",
+            "getter_name": "chapterId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "title",
@@ -2851,8 +3191,11 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "chapter_id",
           "page",
           "title"
@@ -2860,10 +3203,10 @@
       }
     },
     {
-      "id": 28,
+      "id": 29,
       "references": [
-        1,
-        4
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -2897,14 +3240,14 @@
             ]
           },
           {
-            "name": "series_id",
-            "getter_name": "seriesId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -2912,7 +3255,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "series",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -2921,6 +3264,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "series_id",
+            "getter_name": "seriesId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "is_want_to_read",
@@ -2953,20 +3306,21 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
           "user_id",
+          "server_instance_id",
           "series_id"
         ]
       }
     },
     {
-      "id": 29,
+      "id": 30,
       "references": [
-        1,
-        4,
-        18,
-        20
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -3016,8 +3370,34 @@
             ]
           },
           {
-            "name": "server_id",
-            "getter_name": "serverId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "remote_id",
+            "getter_name": "remoteId",
             "moor_type": "int",
             "nullable": true,
             "customConstraints": null,
@@ -3031,25 +3411,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "series",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "volume_id",
@@ -3057,25 +3421,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES volumes (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES volumes (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "volumes",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "chapter_id",
@@ -3083,25 +3431,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "chapters",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "page",
@@ -3174,10 +3506,15 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "unique_keys": [
           [
             "user_id",
+            "server_instance_id",
             "chapter_id",
             "page",
             "x_path",
@@ -3187,12 +3524,10 @@
       }
     },
     {
-      "id": 30,
+      "id": 31,
       "references": [
-        4,
-        18,
-        20,
-        2
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -3216,8 +3551,60 @@
             ]
           },
           {
-            "name": "server_id",
-            "getter_name": "serverId",
+            "name": "user_id",
+            "getter_name": "userId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "users",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": "cascade",
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "remote_id",
+            "getter_name": "remoteId",
             "moor_type": "int",
             "nullable": true,
             "customConstraints": null,
@@ -3231,25 +3618,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "series",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "volume_id",
@@ -3257,25 +3628,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES volumes (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES volumes (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "volumes",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "chapter_id",
@@ -3283,25 +3638,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "chapters",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "library_id",
@@ -3309,25 +3648,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES libraries (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES libraries (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "libraries",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "page_number",
@@ -3532,18 +3855,25 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "unique_keys": [
           [
-            "server_id"
+            "user_id",
+            "server_instance_id",
+            "remote_id"
           ]
         ]
       }
     },
     {
-      "id": 31,
+      "id": 32,
       "references": [
-        1
+        2
       ],
       "type": "table",
       "data": {
@@ -3637,9 +3967,9 @@
       }
     },
     {
-      "id": 32,
+      "id": 33,
       "references": [
-        20
+        1
       ],
       "type": "table",
       "data": {
@@ -3647,14 +3977,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "chapter_id",
-            "getter_name": "chapterId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -3662,7 +3992,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "chapters",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -3671,6 +4001,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "chapter_id",
+            "getter_name": "chapterId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "page",
@@ -3715,17 +4055,20 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "chapter_id",
           "page"
         ]
       }
     },
     {
-      "id": 33,
+      "id": 34,
       "references": [
-        1
+        2
       ],
       "type": "table",
       "data": {
@@ -3798,10 +4141,9 @@
       }
     },
     {
-      "id": 34,
+      "id": 35,
       "references": [
-        6,
-        4
+        1
       ],
       "type": "table",
       "data": {
@@ -3809,14 +4151,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "collection_id",
-            "getter_name": "collectionId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES collections (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES collections (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -3824,7 +4166,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "collections",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -3835,45 +4177,43 @@
             ]
           },
           {
+            "name": "collection_id",
+            "getter_name": "collectionId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "series_id",
             "getter_name": "seriesId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "series",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, collection_id) REFERENCES collections(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "collection_id",
           "series_id"
         ]
       }
     },
     {
-      "id": 35,
+      "id": 36,
       "references": [
-        6
+        1
       ],
       "type": "table",
       "data": {
@@ -3881,14 +4221,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "collection_id",
-            "getter_name": "collectionId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES collections (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES collections (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -3896,7 +4236,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "collections",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -3905,6 +4245,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "collection_id",
+            "getter_name": "collectionId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "path",
@@ -3929,17 +4279,20 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, collection_id) REFERENCES collections(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "collection_id"
         ]
       }
     },
     {
-      "id": 36,
+      "id": 37,
       "references": [
-        8,
-        20
+        1,
+        9
       ],
       "type": "table",
       "data": {
@@ -3947,14 +4300,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "reading_list_id",
-            "getter_name": "readingListId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES reading_lists (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES reading_lists (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -3962,7 +4315,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "reading_lists",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -3973,30 +4326,24 @@
             ]
           },
           {
+            "name": "reading_list_id",
+            "getter_name": "readingListId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "chapter_id",
             "getter_name": "chapterId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES chapters (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES chapters (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "chapters",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "order",
@@ -4011,17 +4358,22 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE",
+          "FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "reading_list_id",
           "chapter_id"
         ]
       }
     },
     {
-      "id": 37,
+      "id": 38,
       "references": [
-        8
+        1,
+        9
       ],
       "type": "table",
       "data": {
@@ -4029,14 +4381,14 @@
         "was_declared_in_moor": false,
         "columns": [
           {
-            "name": "reading_list_id",
-            "getter_name": "readingListId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES reading_lists (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES reading_lists (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -4044,7 +4396,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "reading_lists",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -4053,6 +4405,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "reading_list_id",
+            "getter_name": "readingListId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "path",
@@ -4077,15 +4439,19 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "server_instance_id",
           "reading_list_id"
         ]
       }
     },
     {
-      "id": 38,
+      "id": 39,
       "references": [
+        2,
         1
       ],
       "type": "table",
@@ -4114,6 +4480,32 @@
                   },
                   "initially_deferred": false,
                   "on_update": "cascade",
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
                   "on_delete": "cascade"
                 }
               }
@@ -4190,16 +4582,20 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
           "user_id",
+          "server_instance_id",
           "id"
         ]
       }
     },
     {
-      "id": 39,
+      "id": 40,
       "references": [
+        2,
         1
       ],
       "type": "table",
@@ -4222,16 +4618,6 @@
             "dsl_features": [
               "auto-increment"
             ]
-          },
-          {
-            "name": "server_id",
-            "getter_name": "serverId",
-            "moor_type": "int",
-            "nullable": false,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
           },
           {
             "name": "user_id",
@@ -4258,6 +4644,42 @@
                 }
               }
             ]
+          },
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "remote_id",
+            "getter_name": "remoteId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "name",
@@ -4320,16 +4742,17 @@
         "unique_keys": [
           [
             "user_id",
-            "server_id"
+            "server_instance_id",
+            "remote_id"
           ]
         ]
       }
     },
     {
-      "id": 40,
+      "id": 41,
       "references": [
-        1,
-        39
+        2,
+        40
       ],
       "type": "table",
       "data": {
@@ -4457,10 +4880,10 @@
       }
     },
     {
-      "id": 41,
+      "id": 42,
       "references": [
-        1,
-        4
+        2,
+        1
       ],
       "type": "table",
       "data": {
@@ -4494,14 +4917,14 @@
             ]
           },
           {
-            "name": "series_id",
-            "getter_name": "seriesId",
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
             "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
             },
             "default_dart": null,
             "default_client_dart": null,
@@ -4509,7 +4932,7 @@
               {
                 "foreign_key": {
                   "to": {
-                    "table": "series",
+                    "table": "servers",
                     "column": "id"
                   },
                   "initially_deferred": false,
@@ -4518,6 +4941,16 @@
                 }
               }
             ]
+          },
+          {
+            "name": "series_id",
+            "getter_name": "seriesId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           },
           {
             "name": "dirty",
@@ -4546,24 +4979,80 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
           "user_id",
+          "server_instance_id",
           "series_id"
         ]
       }
     },
     {
-      "id": 42,
+      "id": 43,
       "references": [
-        39,
-        4
+        2,
+        1,
+        40
       ],
       "type": "table",
       "data": {
         "name": "smart_filter_series",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "user_id",
+            "getter_name": "userId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "users",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": "cascade",
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "smart_filter_id",
             "getter_name": "smartFilterId",
@@ -4596,25 +5085,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES series (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES series (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "series",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "sort_order",
@@ -4629,24 +5102,81 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "user_id",
+          "server_instance_id",
           "smart_filter_id",
           "series_id"
         ]
       }
     },
     {
-      "id": 43,
+      "id": 44,
       "references": [
-        39,
-        8
+        2,
+        1,
+        40
       ],
       "type": "table",
       "data": {
         "name": "smart_filter_reading_list",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "user_id",
+            "getter_name": "userId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "users",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": "cascade",
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "smart_filter_id",
             "getter_name": "smartFilterId",
@@ -4679,25 +5209,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES reading_lists (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES reading_lists (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "reading_lists",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "sort_order",
@@ -4712,24 +5226,81 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "user_id",
+          "server_instance_id",
           "smart_filter_id",
           "reading_list_id"
         ]
       }
     },
     {
-      "id": 44,
+      "id": 45,
       "references": [
-        39,
-        12
+        2,
+        1,
+        40
       ],
       "type": "table",
       "data": {
         "name": "smart_filter_person",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "user_id",
+            "getter_name": "userId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "users",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": "cascade",
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "smart_filter_id",
             "getter_name": "smartFilterId",
@@ -4762,25 +5333,9 @@
             "moor_type": "int",
             "nullable": false,
             "customConstraints": null,
-            "defaultConstraints": "REFERENCES people (id) ON DELETE CASCADE",
-            "dialectAwareDefaultConstraints": {
-              "sqlite": "REFERENCES people (id) ON DELETE CASCADE"
-            },
             "default_dart": null,
             "default_client_dart": null,
-            "dsl_features": [
-              {
-                "foreign_key": {
-                  "to": {
-                    "table": "people",
-                    "column": "id"
-                  },
-                  "initially_deferred": false,
-                  "on_update": null,
-                  "on_delete": "cascade"
-                }
-              }
-            ]
+            "dsl_features": []
           },
           {
             "name": "sort_order",
@@ -4795,21 +5350,53 @@
         ],
         "is_virtual": false,
         "without_rowid": false,
-        "constraints": [],
+        "constraints": [
+          "FOREIGN KEY (server_instance_id, person_id) REFERENCES people(server_instance_id, id) ON DELETE CASCADE"
+        ],
         "explicit_pk": [
+          "user_id",
+          "server_instance_id",
           "smart_filter_id",
           "person_id"
         ]
       }
     },
     {
-      "id": 45,
-      "references": [],
+      "id": 46,
+      "references": [
+        1
+      ],
       "type": "table",
       "data": {
         "name": "server_fonts",
         "was_declared_in_moor": false,
         "columns": [
+          {
+            "name": "server_instance_id",
+            "getter_name": "serverInstanceId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "REFERENCES servers (id) ON DELETE CASCADE",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "REFERENCES servers (id) ON DELETE CASCADE"
+            },
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              {
+                "foreign_key": {
+                  "to": {
+                    "table": "servers",
+                    "column": "id"
+                  },
+                  "initially_deferred": false,
+                  "on_update": null,
+                  "on_delete": "cascade"
+                }
+              }
+            ]
+          },
           {
             "name": "id",
             "getter_name": "id",
@@ -4899,7 +5486,885 @@
         "without_rowid": false,
         "constraints": [],
         "explicit_pk": [
+          "server_instance_id",
           "id"
+        ]
+      }
+    },
+    {
+      "id": 47,
+      "references": [
+        4
+      ],
+      "type": "index",
+      "data": {
+        "on": 4,
+        "name": "user_libraries_server_instance_library_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "library_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 48,
+      "references": [
+        5
+      ],
+      "type": "index",
+      "data": {
+        "on": 5,
+        "name": "series_server_instance_library_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "library_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 49,
+      "references": [
+        6
+      ],
+      "type": "index",
+      "data": {
+        "on": 6,
+        "name": "user_series_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 50,
+      "references": [
+        8
+      ],
+      "type": "index",
+      "data": {
+        "on": 8,
+        "name": "user_collections_server_instance_collection_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "collection_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 51,
+      "references": [
+        10
+      ],
+      "type": "index",
+      "data": {
+        "on": 10,
+        "name": "user_reading_lists_server_instance_list_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "reading_list_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 52,
+      "references": [
+        16
+      ],
+      "type": "index",
+      "data": {
+        "on": 16,
+        "name": "series_people_roles_server_instance_person_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "person_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 53,
+      "references": [
+        17
+      ],
+      "type": "index",
+      "data": {
+        "on": 17,
+        "name": "series_genres_server_instance_genre_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "genre_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 54,
+      "references": [
+        18
+      ],
+      "type": "index",
+      "data": {
+        "on": 18,
+        "name": "series_tags_server_instance_tag_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "tag_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 55,
+      "references": [
+        19
+      ],
+      "type": "index",
+      "data": {
+        "on": 19,
+        "name": "volumes_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 56,
+      "references": [
+        21
+      ],
+      "type": "index",
+      "data": {
+        "on": 21,
+        "name": "chapters_server_instance_volume_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "volume_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 57,
+      "references": [
+        21
+      ],
+      "type": "index",
+      "data": {
+        "on": 21,
+        "name": "chapters_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 58,
+      "references": [
+        22
+      ],
+      "type": "index",
+      "data": {
+        "on": 22,
+        "name": "user_chapters_server_instance_chapter_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "chapter_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 59,
+      "references": [
+        24
+      ],
+      "type": "index",
+      "data": {
+        "on": 24,
+        "name": "chapter_people_roles_server_instance_person_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "person_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 60,
+      "references": [
+        25
+      ],
+      "type": "index",
+      "data": {
+        "on": 25,
+        "name": "chapter_genres_server_instance_genre_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "genre_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 61,
+      "references": [
+        26
+      ],
+      "type": "index",
+      "data": {
+        "on": 26,
+        "name": "chapter_tags_server_instance_tag_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "tag_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 62,
+      "references": [
+        27
+      ],
+      "type": "index",
+      "data": {
+        "on": 27,
+        "name": "reading_progress_server_instance_chapter_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "chapter_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 63,
+      "references": [
+        27
+      ],
+      "type": "index",
+      "data": {
+        "on": 27,
+        "name": "reading_progress_server_instance_volume_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "volume_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 64,
+      "references": [
+        27
+      ],
+      "type": "index",
+      "data": {
+        "on": 27,
+        "name": "reading_progress_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 65,
+      "references": [
+        27
+      ],
+      "type": "index",
+      "data": {
+        "on": 27,
+        "name": "reading_progress_server_instance_library_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "library_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 66,
+      "references": [
+        29
+      ],
+      "type": "index",
+      "data": {
+        "on": 29,
+        "name": "want_to_read_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 67,
+      "references": [
+        30
+      ],
+      "type": "index",
+      "data": {
+        "on": 30,
+        "name": "bookmarks_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 68,
+      "references": [
+        30
+      ],
+      "type": "index",
+      "data": {
+        "on": 30,
+        "name": "bookmarks_server_instance_volume_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "volume_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 69,
+      "references": [
+        30
+      ],
+      "type": "index",
+      "data": {
+        "on": 30,
+        "name": "bookmarks_server_instance_chapter_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "chapter_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 70,
+      "references": [
+        31
+      ],
+      "type": "index",
+      "data": {
+        "on": 31,
+        "name": "annotations_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 71,
+      "references": [
+        31
+      ],
+      "type": "index",
+      "data": {
+        "on": 31,
+        "name": "annotations_server_instance_volume_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "volume_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 72,
+      "references": [
+        31
+      ],
+      "type": "index",
+      "data": {
+        "on": 31,
+        "name": "annotations_server_instance_chapter_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "chapter_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 73,
+      "references": [
+        31
+      ],
+      "type": "index",
+      "data": {
+        "on": 31,
+        "name": "annotations_server_instance_library_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "library_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 74,
+      "references": [
+        35
+      ],
+      "type": "index",
+      "data": {
+        "on": 35,
+        "name": "collection_series_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 75,
+      "references": [
+        37
+      ],
+      "type": "index",
+      "data": {
+        "on": 37,
+        "name": "reading_lists_chapters_server_instance_chapter_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "chapter_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 76,
+      "references": [
+        39
+      ],
+      "type": "index",
+      "data": {
+        "on": 39,
+        "name": "sidenav_server_instance_library_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "library_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 77,
+      "references": [
+        41
+      ],
+      "type": "index",
+      "data": {
+        "on": 41,
+        "name": "dashboard_smart_filter_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "smart_filter_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 78,
+      "references": [
+        42
+      ],
+      "type": "index",
+      "data": {
+        "on": 42,
+        "name": "on_deck_removal_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 79,
+      "references": [
+        40
+      ],
+      "type": "index",
+      "data": {
+        "on": 40,
+        "name": "smart_filters_server_instance_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 80,
+      "references": [
+        43
+      ],
+      "type": "index",
+      "data": {
+        "on": 43,
+        "name": "smart_filter_series_server_instance_series_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "series_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 81,
+      "references": [
+        43
+      ],
+      "type": "index",
+      "data": {
+        "on": 43,
+        "name": "smart_filter_series_smart_filter_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "smart_filter_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 82,
+      "references": [
+        44
+      ],
+      "type": "index",
+      "data": {
+        "on": 44,
+        "name": "smart_filter_reading_list_server_instance_list_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "reading_list_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 83,
+      "references": [
+        44
+      ],
+      "type": "index",
+      "data": {
+        "on": 44,
+        "name": "smart_filter_reading_list_smart_filter_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "smart_filter_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 84,
+      "references": [
+        45
+      ],
+      "type": "index",
+      "data": {
+        "on": 45,
+        "name": "smart_filter_person_server_instance_person_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "server_instance_id",
+            "order_by": null
+          },
+          {
+            "column": "person_id",
+            "order_by": null
+          }
+        ]
+      }
+    },
+    {
+      "id": 85,
+      "references": [
+        45
+      ],
+      "type": "index",
+      "data": {
+        "on": 45,
+        "name": "smart_filter_person_smart_filter_idx",
+        "sql": null,
+        "unique": false,
+        "columns": [
+          {
+            "column": "smart_filter_id",
+            "order_by": null
+          }
         ]
       }
     }
@@ -4915,11 +6380,20 @@
       ]
     },
     {
+      "name": "servers",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"servers\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"name\" TEXT NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)));"
+        }
+      ]
+    },
+    {
       "name": "users",
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"users\" (\"id\" INTEGER NOT NULL, \"username\" TEXT NOT NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"users\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"remote_id\" INTEGER NOT NULL, \"username\" TEXT NOT NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), UNIQUE (\"server_instance_id\", \"remote_id\"));"
         }
       ]
     },
@@ -4928,7 +6402,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"libraries\" (\"id\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"type\" TEXT NOT NULL, \"include_in_dashboard\" INTEGER NOT NULL DEFAULT 1 CHECK (\"include_in_dashboard\" IN (0, 1)), \"include_in_recommended\" INTEGER NOT NULL DEFAULT 1 CHECK (\"include_in_recommended\" IN (0, 1)), \"include_in_search\" INTEGER NOT NULL DEFAULT 1 CHECK (\"include_in_search\" IN (0, 1)), \"default_language\" TEXT NULL, \"last_scanned\" INTEGER NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"libraries\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"type\" TEXT NOT NULL, \"include_in_dashboard\" INTEGER NOT NULL DEFAULT 1 CHECK (\"include_in_dashboard\" IN (0, 1)), \"include_in_recommended\" INTEGER NOT NULL DEFAULT 1 CHECK (\"include_in_recommended\" IN (0, 1)), \"include_in_search\" INTEGER NOT NULL DEFAULT 1 CHECK (\"include_in_search\" IN (0, 1)), \"default_language\" TEXT NULL, \"last_scanned\" INTEGER NULL, PRIMARY KEY (\"server_instance_id\", \"id\"));"
         }
       ]
     },
@@ -4937,7 +6411,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"user_libraries\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"library_id\" INTEGER NOT NULL REFERENCES libraries (id) ON DELETE CASCADE, PRIMARY KEY (\"user_id\", \"library_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"user_libraries\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"library_id\" INTEGER NOT NULL, PRIMARY KEY (\"user_id\", \"server_instance_id\", \"library_id\"), FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -4946,7 +6420,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"series\" (\"id\" INTEGER NOT NULL, \"library_id\" INTEGER NOT NULL REFERENCES libraries (id) ON DELETE CASCADE, \"name\" TEXT NOT NULL, \"original_name\" TEXT NULL, \"localized_name\" TEXT NULL, \"sort_name\" TEXT NULL, \"format\" TEXT NOT NULL, \"pages\" INTEGER NOT NULL DEFAULT 0, \"word_count\" INTEGER NOT NULL DEFAULT 0, \"min_hours_to_read\" INTEGER NULL, \"max_hours_to_read\" INTEGER NULL, \"avg_hours_to_read\" REAL NULL, \"is_blacklisted\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_blacklisted\" IN (0, 1)), \"is_recently_added\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_recently_added\" IN (0, 1)), \"is_recently_updated\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_recently_updated\" IN (0, 1)), \"created\" INTEGER NOT NULL, \"last_chapter_added\" INTEGER NULL, \"last_synced\" INTEGER NULL, \"remote_last_read\" INTEGER NULL, PRIMARY KEY (\"id\"), UNIQUE (\"id\", \"library_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"series\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"library_id\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"original_name\" TEXT NULL, \"localized_name\" TEXT NULL, \"sort_name\" TEXT NULL, \"format\" TEXT NOT NULL, \"pages\" INTEGER NOT NULL DEFAULT 0, \"word_count\" INTEGER NOT NULL DEFAULT 0, \"min_hours_to_read\" INTEGER NULL, \"max_hours_to_read\" INTEGER NULL, \"avg_hours_to_read\" REAL NULL, \"is_blacklisted\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_blacklisted\" IN (0, 1)), \"created\" INTEGER NOT NULL, \"last_chapter_added\" INTEGER NULL, PRIMARY KEY (\"server_instance_id\", \"id\"), FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -4955,7 +6429,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"user_series\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"last_synced\" INTEGER NULL, \"remote_last_read\" INTEGER NULL, PRIMARY KEY (\"user_id\", \"series_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"user_series\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL, \"last_synced\" INTEGER NULL, \"remote_last_read\" INTEGER NULL, \"is_recently_added\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_recently_added\" IN (0, 1)), \"is_recently_updated\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_recently_updated\" IN (0, 1)), PRIMARY KEY (\"user_id\", \"server_instance_id\", \"series_id\"), FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -4964,7 +6438,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"collections\" (\"id\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"summary\" TEXT NULL, \"owner\" TEXT NOT NULL, \"promoted\" INTEGER NOT NULL DEFAULT 0 CHECK (\"promoted\" IN (0, 1)), \"last_synced\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"collections\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"summary\" TEXT NULL, \"owner\" TEXT NOT NULL, \"promoted\" INTEGER NOT NULL DEFAULT 0 CHECK (\"promoted\" IN (0, 1)), \"last_synced\" INTEGER NOT NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"server_instance_id\", \"id\"));"
         }
       ]
     },
@@ -4973,7 +6447,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"user_collections\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"collection_id\" INTEGER NOT NULL REFERENCES collections (id) ON DELETE CASCADE, PRIMARY KEY (\"user_id\", \"collection_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"user_collections\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"collection_id\" INTEGER NOT NULL, PRIMARY KEY (\"user_id\", \"server_instance_id\", \"collection_id\"), FOREIGN KEY (server_instance_id, collection_id) REFERENCES collections(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -4982,7 +6456,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"reading_lists\" (\"id\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"summary\" TEXT NULL, \"owner\" TEXT NOT NULL, \"promoted\" INTEGER NOT NULL DEFAULT 0 CHECK (\"promoted\" IN (0, 1)), \"last_sync_check\" INTEGER NULL, \"last_synced\" INTEGER NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"reading_lists\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"summary\" TEXT NULL, \"owner\" TEXT NOT NULL, \"promoted\" INTEGER NOT NULL DEFAULT 0 CHECK (\"promoted\" IN (0, 1)), \"last_sync_check\" INTEGER NULL, \"last_synced\" INTEGER NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"server_instance_id\", \"id\"));"
         }
       ]
     },
@@ -4991,7 +6465,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"user_reading_lists\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"reading_list_id\" INTEGER NOT NULL REFERENCES reading_lists (id) ON DELETE CASCADE, PRIMARY KEY (\"user_id\", \"reading_list_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"user_reading_lists\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"reading_list_id\" INTEGER NOT NULL, PRIMARY KEY (\"user_id\", \"server_instance_id\", \"reading_list_id\"), FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5000,7 +6474,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"series_metadata\" (\"id\" INTEGER NOT NULL, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"summary\" TEXT NULL, \"age_rating\" INTEGER NOT NULL, \"release_year\" INTEGER NULL, \"language\" TEXT NULL, \"max_count\" INTEGER NOT NULL, \"total_count\" INTEGER NOT NULL, \"publication_status\" TEXT NOT NULL, \"web_links\" TEXT NULL, \"last_updated\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"id\"), UNIQUE (\"series_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"series_metadata\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"series_id\" INTEGER NOT NULL, \"summary\" TEXT NULL, \"age_rating\" INTEGER NOT NULL, \"release_year\" INTEGER NULL, \"language\" TEXT NULL, \"max_count\" INTEGER NOT NULL, \"total_count\" INTEGER NOT NULL, \"publication_status\" TEXT NOT NULL, \"web_links\" TEXT NULL, \"last_updated\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"server_instance_id\", \"id\"), UNIQUE (\"server_instance_id\", \"series_id\"), FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5009,7 +6483,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"series_covers\" (\"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"series_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"series_covers\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"series_id\"), FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5018,7 +6492,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"people\" (\"id\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT NULL, \"aliases\" TEXT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"people\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"name\" TEXT NOT NULL, \"description\" TEXT NULL, \"aliases\" TEXT NULL, PRIMARY KEY (\"server_instance_id\", \"id\"));"
         }
       ]
     },
@@ -5027,7 +6501,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"genres\" (\"id\" INTEGER NOT NULL, \"label\" TEXT NOT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"genres\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"label\" TEXT NOT NULL, PRIMARY KEY (\"server_instance_id\", \"id\"));"
         }
       ]
     },
@@ -5036,7 +6510,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"tags\" (\"id\" INTEGER NOT NULL, \"label\" TEXT NOT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"tags\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"label\" TEXT NOT NULL, PRIMARY KEY (\"server_instance_id\", \"id\"));"
         }
       ]
     },
@@ -5045,7 +6519,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"series_people_roles\" (\"series_metadata_id\" INTEGER NOT NULL REFERENCES series_metadata (id) ON DELETE CASCADE, \"person_id\" INTEGER NOT NULL REFERENCES people (id) ON DELETE CASCADE, \"role\" TEXT NOT NULL, PRIMARY KEY (\"series_metadata_id\", \"person_id\", \"role\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"series_people_roles\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"series_metadata_id\" INTEGER NOT NULL, \"person_id\" INTEGER NOT NULL, \"role\" TEXT NOT NULL, PRIMARY KEY (\"server_instance_id\", \"series_metadata_id\", \"person_id\", \"role\"), FOREIGN KEY (server_instance_id, series_metadata_id) REFERENCES series_metadata(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, person_id) REFERENCES people(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5054,7 +6528,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"series_genres\" (\"series_metadata_id\" INTEGER NOT NULL REFERENCES series_metadata (id) ON DELETE CASCADE, \"genre_id\" INTEGER NOT NULL REFERENCES genres (id) ON DELETE CASCADE, PRIMARY KEY (\"series_metadata_id\", \"genre_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"series_genres\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"series_metadata_id\" INTEGER NOT NULL, \"genre_id\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"series_metadata_id\", \"genre_id\"), FOREIGN KEY (server_instance_id, series_metadata_id) REFERENCES series_metadata(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, genre_id) REFERENCES genres(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5063,7 +6537,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"series_tags\" (\"series_metadata_id\" INTEGER NOT NULL REFERENCES series_metadata (id) ON DELETE CASCADE, \"tag_id\" INTEGER NOT NULL REFERENCES tags (id) ON DELETE CASCADE, PRIMARY KEY (\"series_metadata_id\", \"tag_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"series_tags\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"series_metadata_id\" INTEGER NOT NULL, \"tag_id\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"series_metadata_id\", \"tag_id\"), FOREIGN KEY (server_instance_id, series_metadata_id) REFERENCES series_metadata(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, tag_id) REFERENCES tags(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5072,7 +6546,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"volumes\" (\"id\" INTEGER NOT NULL, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"min_number\" REAL NOT NULL, \"max_number\" REAL NOT NULL, \"name\" TEXT NULL, \"word_count\" INTEGER NOT NULL DEFAULT 0, \"pages\" INTEGER NOT NULL, \"min_hours_to_read\" INTEGER NULL, \"max_hours_to_read\" INTEGER NULL, \"avg_hours_to_read\" REAL NULL, \"created\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"id\", \"series_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"volumes\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"series_id\" INTEGER NOT NULL, \"min_number\" REAL NOT NULL, \"max_number\" REAL NOT NULL, \"name\" TEXT NULL, \"word_count\" INTEGER NOT NULL DEFAULT 0, \"pages\" INTEGER NOT NULL, \"min_hours_to_read\" INTEGER NULL, \"max_hours_to_read\" INTEGER NULL, \"avg_hours_to_read\" REAL NULL, \"created\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"id\"), FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5081,7 +6555,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"volume_covers\" (\"volume_id\" INTEGER NOT NULL REFERENCES volumes (id) ON DELETE CASCADE, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"volume_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"volume_covers\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"volume_id\" INTEGER NOT NULL, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"volume_id\"), FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5090,7 +6564,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"chapters\" (\"id\" INTEGER NOT NULL, \"volume_id\" INTEGER NOT NULL REFERENCES volumes (id) ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"title\" TEXT NULL, \"title_name\" TEXT NULL, \"description\" TEXT NULL, \"summary\" TEXT NULL, \"isbn\" TEXT NULL, \"format\" TEXT NOT NULL, \"language\" TEXT NULL, \"min_number\" REAL NOT NULL, \"max_number\" REAL NOT NULL, \"sort_order\" REAL NOT NULL, \"pages\" INTEGER NOT NULL, \"word_count\" INTEGER NOT NULL, \"min_hours_to_read\" INTEGER NULL, \"max_hours_to_read\" INTEGER NULL, \"avg_hours_to_read\" REAL NULL, \"age_rating\" INTEGER NOT NULL, \"is_special\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_special\" IN (0, 1)), \"is_storyline\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_storyline\" IN (0, 1)), \"release_date\" INTEGER NOT NULL, \"publication_status\" TEXT NOT NULL, \"web_links\" TEXT NULL, \"total_reads\" INTEGER NOT NULL DEFAULT 0, \"created\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"id\"), UNIQUE (\"id\", \"volume_id\", \"series_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"chapters\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"volume_id\" INTEGER NOT NULL, \"series_id\" INTEGER NOT NULL, \"title\" TEXT NULL, \"title_name\" TEXT NULL, \"description\" TEXT NULL, \"summary\" TEXT NULL, \"isbn\" TEXT NULL, \"format\" TEXT NOT NULL, \"language\" TEXT NULL, \"min_number\" REAL NOT NULL, \"max_number\" REAL NOT NULL, \"sort_order\" REAL NOT NULL, \"pages\" INTEGER NOT NULL, \"word_count\" INTEGER NOT NULL, \"min_hours_to_read\" INTEGER NULL, \"max_hours_to_read\" INTEGER NULL, \"avg_hours_to_read\" REAL NULL, \"age_rating\" INTEGER NOT NULL, \"is_special\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_special\" IN (0, 1)), \"is_storyline\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_storyline\" IN (0, 1)), \"release_date\" INTEGER NOT NULL, \"publication_status\" TEXT NOT NULL, \"web_links\" TEXT NULL, \"total_reads\" INTEGER NOT NULL DEFAULT 0, \"created\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"id\"), FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5099,7 +6573,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"user_chapters\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"remote_pages_read\" INTEGER NULL, \"remote_last_read\" INTEGER NULL, PRIMARY KEY (\"user_id\", \"chapter_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"user_chapters\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL, \"remote_pages_read\" INTEGER NULL, \"remote_last_read\" INTEGER NULL, PRIMARY KEY (\"user_id\", \"server_instance_id\", \"chapter_id\"), FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5108,7 +6582,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"chapter_covers\" (\"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"chapter_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"chapter_covers\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"chapter_id\"), FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5117,7 +6591,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"chapter_people_roles\" (\"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"person_id\" INTEGER NOT NULL REFERENCES people (id) ON DELETE CASCADE, \"role\" TEXT NOT NULL, PRIMARY KEY (\"chapter_id\", \"person_id\", \"role\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"chapter_people_roles\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL, \"person_id\" INTEGER NOT NULL, \"role\" TEXT NOT NULL, PRIMARY KEY (\"server_instance_id\", \"chapter_id\", \"person_id\", \"role\"), FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, person_id) REFERENCES people(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5126,7 +6600,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"chapter_genres\" (\"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"genre_id\" INTEGER NOT NULL REFERENCES genres (id) ON DELETE CASCADE, PRIMARY KEY (\"chapter_id\", \"genre_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"chapter_genres\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL, \"genre_id\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"chapter_id\", \"genre_id\"), FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, genre_id) REFERENCES genres(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5135,7 +6609,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"chapter_tags\" (\"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"tag_id\" INTEGER NOT NULL REFERENCES tags (id) ON DELETE CASCADE, PRIMARY KEY (\"chapter_id\", \"tag_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"chapter_tags\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL, \"tag_id\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"chapter_id\", \"tag_id\"), FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, tag_id) REFERENCES tags(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5144,7 +6618,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"reading_progress\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"volume_id\" INTEGER NOT NULL REFERENCES volumes (id) ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"library_id\" INTEGER NOT NULL REFERENCES libraries (id) ON DELETE CASCADE, \"pages_read\" INTEGER NOT NULL DEFAULT 0, \"book_scroll_id\" TEXT NULL, \"total_reads\" INTEGER NOT NULL DEFAULT 0, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), PRIMARY KEY (\"user_id\", \"chapter_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"reading_progress\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL, \"volume_id\" INTEGER NOT NULL, \"series_id\" INTEGER NOT NULL, \"library_id\" INTEGER NOT NULL, \"pages_read\" INTEGER NOT NULL DEFAULT 0, \"book_scroll_id\" TEXT NULL, \"total_reads\" INTEGER NOT NULL DEFAULT 0, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), PRIMARY KEY (\"user_id\", \"server_instance_id\", \"chapter_id\"), FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5153,7 +6627,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"book_chapters\" (\"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"title\" TEXT NOT NULL, \"page\" INTEGER NOT NULL, \"parent_page\" INTEGER NULL, PRIMARY KEY (\"chapter_id\", \"page\", \"title\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"book_chapters\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL, \"title\" TEXT NOT NULL, \"page\" INTEGER NOT NULL, \"parent_page\" INTEGER NULL, PRIMARY KEY (\"server_instance_id\", \"chapter_id\", \"page\", \"title\"), FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5162,7 +6636,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"want_to_read\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"is_want_to_read\" INTEGER NOT NULL DEFAULT 1 CHECK (\"is_want_to_read\" IN (0, 1)), \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), PRIMARY KEY (\"user_id\", \"series_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"want_to_read\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL, \"is_want_to_read\" INTEGER NOT NULL DEFAULT 1 CHECK (\"is_want_to_read\" IN (0, 1)), \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), PRIMARY KEY (\"user_id\", \"server_instance_id\", \"series_id\"), FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5171,7 +6645,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"bookmarks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_id\" INTEGER NULL, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"volume_id\" INTEGER NOT NULL REFERENCES volumes (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"page\" INTEGER NOT NULL, \"image_offset\" INTEGER NOT NULL DEFAULT 0, \"x_path\" TEXT NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), \"removed\" INTEGER NOT NULL DEFAULT 0 CHECK (\"removed\" IN (0, 1)), UNIQUE (\"user_id\", \"chapter_id\", \"page\", \"x_path\", \"image_offset\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"bookmarks\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"remote_id\" INTEGER NULL, \"series_id\" INTEGER NOT NULL, \"volume_id\" INTEGER NOT NULL, \"chapter_id\" INTEGER NOT NULL, \"page\" INTEGER NOT NULL, \"image_offset\" INTEGER NOT NULL DEFAULT 0, \"x_path\" TEXT NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), \"removed\" INTEGER NOT NULL DEFAULT 0 CHECK (\"removed\" IN (0, 1)), UNIQUE (\"user_id\", \"server_instance_id\", \"chapter_id\", \"page\", \"x_path\", \"image_offset\"), FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5180,7 +6654,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"annotations\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"server_id\" INTEGER NULL, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"volume_id\" INTEGER NOT NULL REFERENCES volumes (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"library_id\" INTEGER NOT NULL REFERENCES libraries (id) ON DELETE CASCADE, \"page_number\" INTEGER NOT NULL, \"owner_user_id\" INTEGER NOT NULL, \"owner_username\" TEXT NULL, \"x_path\" TEXT NOT NULL, \"ending_x_path\" TEXT NOT NULL, \"selected_text\" TEXT NOT NULL, \"comment\" TEXT NOT NULL DEFAULT '{}', \"comment_html\" TEXT NULL, \"context\" TEXT NULL, \"highlight_count\" INTEGER NULL, \"contains_spoiler\" INTEGER NOT NULL DEFAULT 0 CHECK (\"contains_spoiler\" IN (0, 1)), \"selected_slot_index\" INTEGER NOT NULL, \"likes\" TEXT NOT NULL DEFAULT '[]', \"age_rating\" INTEGER NULL, \"created\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL, \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), \"removed\" INTEGER NOT NULL DEFAULT 0 CHECK (\"removed\" IN (0, 1)), UNIQUE (\"server_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"annotations\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"remote_id\" INTEGER NULL, \"series_id\" INTEGER NOT NULL, \"volume_id\" INTEGER NOT NULL, \"chapter_id\" INTEGER NOT NULL, \"library_id\" INTEGER NOT NULL, \"page_number\" INTEGER NOT NULL, \"owner_user_id\" INTEGER NOT NULL, \"owner_username\" TEXT NULL, \"x_path\" TEXT NOT NULL, \"ending_x_path\" TEXT NOT NULL, \"selected_text\" TEXT NOT NULL, \"comment\" TEXT NOT NULL DEFAULT '{}', \"comment_html\" TEXT NULL, \"context\" TEXT NULL, \"highlight_count\" INTEGER NULL, \"contains_spoiler\" INTEGER NOT NULL DEFAULT 0 CHECK (\"contains_spoiler\" IN (0, 1)), \"selected_slot_index\" INTEGER NOT NULL, \"likes\" TEXT NOT NULL DEFAULT '[]', \"age_rating\" INTEGER NULL, \"created\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL, \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), \"removed\" INTEGER NOT NULL DEFAULT 0 CHECK (\"removed\" IN (0, 1)), UNIQUE (\"user_id\", \"server_instance_id\", \"remote_id\"), FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5198,7 +6672,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"downloaded_pages\" (\"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"page\" INTEGER NOT NULL, \"path\" TEXT NOT NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_sync\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"chapter_id\", \"page\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"downloaded_pages\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL, \"page\" INTEGER NOT NULL, \"path\" TEXT NOT NULL, \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"last_sync\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"server_instance_id\", \"chapter_id\", \"page\"), FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5216,7 +6690,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"collection_series\" (\"collection_id\" INTEGER NOT NULL REFERENCES collections (id) ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, PRIMARY KEY (\"collection_id\", \"series_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"collection_series\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"collection_id\" INTEGER NOT NULL, \"series_id\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"collection_id\", \"series_id\"), FOREIGN KEY (server_instance_id, collection_id) REFERENCES collections(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5225,7 +6699,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"collection_covers\" (\"collection_id\" INTEGER NOT NULL REFERENCES collections (id) ON DELETE CASCADE, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"collection_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"collection_covers\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"collection_id\" INTEGER NOT NULL, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"collection_id\"), FOREIGN KEY (server_instance_id, collection_id) REFERENCES collections(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5234,7 +6708,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"reading_lists_chapters\" (\"reading_list_id\" INTEGER NOT NULL REFERENCES reading_lists (id) ON DELETE CASCADE, \"chapter_id\" INTEGER NOT NULL REFERENCES chapters (id) ON DELETE CASCADE, \"order\" INTEGER NOT NULL, PRIMARY KEY (\"reading_list_id\", \"chapter_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"reading_lists_chapters\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"reading_list_id\" INTEGER NOT NULL, \"chapter_id\" INTEGER NOT NULL, \"order\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"reading_list_id\", \"chapter_id\"), FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE, FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5243,7 +6717,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"reading_list_covers\" (\"reading_list_id\" INTEGER NOT NULL REFERENCES reading_lists (id) ON DELETE CASCADE, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"reading_list_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"reading_list_covers\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"reading_list_id\" INTEGER NOT NULL, \"path\" TEXT NOT NULL, \"last_modified\" INTEGER NOT NULL, PRIMARY KEY (\"server_instance_id\", \"reading_list_id\"), FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5252,7 +6726,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"sidenav\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"name\" TEXT NULL, \"order\" INTEGER NOT NULL, \"visible\" INTEGER NOT NULL CHECK (\"visible\" IN (0, 1)), \"stream_type\" TEXT NOT NULL, \"library_id\" INTEGER NULL, PRIMARY KEY (\"user_id\", \"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"sidenav\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"name\" TEXT NULL, \"order\" INTEGER NOT NULL, \"visible\" INTEGER NOT NULL CHECK (\"visible\" IN (0, 1)), \"stream_type\" TEXT NOT NULL, \"library_id\" INTEGER NULL, PRIMARY KEY (\"user_id\", \"server_instance_id\", \"id\"), FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5261,7 +6735,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"smart_filters\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"server_id\" INTEGER NOT NULL, \"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"name\" TEXT NULL, \"filter\" TEXT NULL, \"type\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), UNIQUE (\"user_id\", \"server_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"smart_filters\" (\"id\" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, \"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"remote_id\" INTEGER NOT NULL, \"name\" TEXT NULL, \"filter\" TEXT NULL, \"type\" INTEGER NOT NULL, \"last_modified\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), UNIQUE (\"user_id\", \"server_instance_id\", \"remote_id\"));"
         }
       ]
     },
@@ -5279,7 +6753,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"on_deck_removal\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"user_id\", \"series_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"on_deck_removal\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL, \"dirty\" INTEGER NOT NULL DEFAULT 0 CHECK (\"dirty\" IN (0, 1)), \"created\" INTEGER NOT NULL DEFAULT (CAST(strftime('%s', CURRENT_TIMESTAMP) AS INTEGER)), PRIMARY KEY (\"user_id\", \"server_instance_id\", \"series_id\"), FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5288,7 +6762,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"smart_filter_series\" (\"smart_filter_id\" INTEGER NOT NULL REFERENCES smart_filters (id) ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL REFERENCES series (id) ON DELETE CASCADE, \"sort_order\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"smart_filter_id\", \"series_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"smart_filter_series\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"smart_filter_id\" INTEGER NOT NULL REFERENCES smart_filters (id) ON DELETE CASCADE, \"series_id\" INTEGER NOT NULL, \"sort_order\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"user_id\", \"server_instance_id\", \"smart_filter_id\", \"series_id\"), FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5297,7 +6771,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"smart_filter_reading_list\" (\"smart_filter_id\" INTEGER NOT NULL REFERENCES smart_filters (id) ON DELETE CASCADE, \"reading_list_id\" INTEGER NOT NULL REFERENCES reading_lists (id) ON DELETE CASCADE, \"sort_order\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"smart_filter_id\", \"reading_list_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"smart_filter_reading_list\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"smart_filter_id\" INTEGER NOT NULL REFERENCES smart_filters (id) ON DELETE CASCADE, \"reading_list_id\" INTEGER NOT NULL, \"sort_order\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"user_id\", \"server_instance_id\", \"smart_filter_id\", \"reading_list_id\"), FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5306,7 +6780,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"smart_filter_person\" (\"smart_filter_id\" INTEGER NOT NULL REFERENCES smart_filters (id) ON DELETE CASCADE, \"person_id\" INTEGER NOT NULL REFERENCES people (id) ON DELETE CASCADE, \"sort_order\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"smart_filter_id\", \"person_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"smart_filter_person\" (\"user_id\" INTEGER NOT NULL REFERENCES users (id) ON UPDATE CASCADE ON DELETE CASCADE, \"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"smart_filter_id\" INTEGER NOT NULL REFERENCES smart_filters (id) ON DELETE CASCADE, \"person_id\" INTEGER NOT NULL, \"sort_order\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"user_id\", \"server_instance_id\", \"smart_filter_id\", \"person_id\"), FOREIGN KEY (server_instance_id, person_id) REFERENCES people(server_instance_id, id) ON DELETE CASCADE);"
         }
       ]
     },
@@ -5315,7 +6789,358 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"server_fonts\" (\"id\" INTEGER NOT NULL, \"family\" TEXT NOT NULL, \"name\" TEXT NULL, \"provider\" TEXT NOT NULL, \"file_name\" TEXT NULL, \"style\" TEXT NULL, \"weight\" TEXT NULL, \"path\" TEXT NOT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"server_fonts\" (\"server_instance_id\" INTEGER NOT NULL REFERENCES servers (id) ON DELETE CASCADE, \"id\" INTEGER NOT NULL, \"family\" TEXT NOT NULL, \"name\" TEXT NULL, \"provider\" TEXT NOT NULL, \"file_name\" TEXT NULL, \"style\" TEXT NULL, \"weight\" TEXT NULL, \"path\" TEXT NOT NULL, PRIMARY KEY (\"server_instance_id\", \"id\"));"
+        }
+      ]
+    },
+    {
+      "name": "user_libraries_server_instance_library_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX user_libraries_server_instance_library_idx ON user_libraries (server_instance_id, library_id)"
+        }
+      ]
+    },
+    {
+      "name": "series_server_instance_library_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX series_server_instance_library_idx ON series (server_instance_id, library_id)"
+        }
+      ]
+    },
+    {
+      "name": "user_series_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX user_series_server_instance_series_idx ON user_series (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "user_collections_server_instance_collection_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX user_collections_server_instance_collection_idx ON user_collections (server_instance_id, collection_id)"
+        }
+      ]
+    },
+    {
+      "name": "user_reading_lists_server_instance_list_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX user_reading_lists_server_instance_list_idx ON user_reading_lists (server_instance_id, reading_list_id)"
+        }
+      ]
+    },
+    {
+      "name": "series_people_roles_server_instance_person_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX series_people_roles_server_instance_person_idx ON series_people_roles (server_instance_id, person_id)"
+        }
+      ]
+    },
+    {
+      "name": "series_genres_server_instance_genre_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX series_genres_server_instance_genre_idx ON series_genres (server_instance_id, genre_id)"
+        }
+      ]
+    },
+    {
+      "name": "series_tags_server_instance_tag_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX series_tags_server_instance_tag_idx ON series_tags (server_instance_id, tag_id)"
+        }
+      ]
+    },
+    {
+      "name": "volumes_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX volumes_server_instance_series_idx ON volumes (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "chapters_server_instance_volume_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX chapters_server_instance_volume_idx ON chapters (server_instance_id, volume_id)"
+        }
+      ]
+    },
+    {
+      "name": "chapters_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX chapters_server_instance_series_idx ON chapters (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "user_chapters_server_instance_chapter_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX user_chapters_server_instance_chapter_idx ON user_chapters (server_instance_id, chapter_id)"
+        }
+      ]
+    },
+    {
+      "name": "chapter_people_roles_server_instance_person_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX chapter_people_roles_server_instance_person_idx ON chapter_people_roles (server_instance_id, person_id)"
+        }
+      ]
+    },
+    {
+      "name": "chapter_genres_server_instance_genre_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX chapter_genres_server_instance_genre_idx ON chapter_genres (server_instance_id, genre_id)"
+        }
+      ]
+    },
+    {
+      "name": "chapter_tags_server_instance_tag_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX chapter_tags_server_instance_tag_idx ON chapter_tags (server_instance_id, tag_id)"
+        }
+      ]
+    },
+    {
+      "name": "reading_progress_server_instance_chapter_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX reading_progress_server_instance_chapter_idx ON reading_progress (server_instance_id, chapter_id)"
+        }
+      ]
+    },
+    {
+      "name": "reading_progress_server_instance_volume_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX reading_progress_server_instance_volume_idx ON reading_progress (server_instance_id, volume_id)"
+        }
+      ]
+    },
+    {
+      "name": "reading_progress_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX reading_progress_server_instance_series_idx ON reading_progress (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "reading_progress_server_instance_library_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX reading_progress_server_instance_library_idx ON reading_progress (server_instance_id, library_id)"
+        }
+      ]
+    },
+    {
+      "name": "want_to_read_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX want_to_read_server_instance_series_idx ON want_to_read (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "bookmarks_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX bookmarks_server_instance_series_idx ON bookmarks (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "bookmarks_server_instance_volume_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX bookmarks_server_instance_volume_idx ON bookmarks (server_instance_id, volume_id)"
+        }
+      ]
+    },
+    {
+      "name": "bookmarks_server_instance_chapter_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX bookmarks_server_instance_chapter_idx ON bookmarks (server_instance_id, chapter_id)"
+        }
+      ]
+    },
+    {
+      "name": "annotations_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX annotations_server_instance_series_idx ON annotations (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "annotations_server_instance_volume_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX annotations_server_instance_volume_idx ON annotations (server_instance_id, volume_id)"
+        }
+      ]
+    },
+    {
+      "name": "annotations_server_instance_chapter_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX annotations_server_instance_chapter_idx ON annotations (server_instance_id, chapter_id)"
+        }
+      ]
+    },
+    {
+      "name": "annotations_server_instance_library_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX annotations_server_instance_library_idx ON annotations (server_instance_id, library_id)"
+        }
+      ]
+    },
+    {
+      "name": "collection_series_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX collection_series_server_instance_series_idx ON collection_series (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "reading_lists_chapters_server_instance_chapter_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX reading_lists_chapters_server_instance_chapter_idx ON reading_lists_chapters (server_instance_id, chapter_id)"
+        }
+      ]
+    },
+    {
+      "name": "sidenav_server_instance_library_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX sidenav_server_instance_library_idx ON sidenav (server_instance_id, library_id)"
+        }
+      ]
+    },
+    {
+      "name": "dashboard_smart_filter_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX dashboard_smart_filter_idx ON dashboard (smart_filter_id)"
+        }
+      ]
+    },
+    {
+      "name": "on_deck_removal_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX on_deck_removal_server_instance_series_idx ON on_deck_removal (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "smart_filters_server_instance_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX smart_filters_server_instance_idx ON smart_filters (server_instance_id)"
+        }
+      ]
+    },
+    {
+      "name": "smart_filter_series_server_instance_series_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX smart_filter_series_server_instance_series_idx ON smart_filter_series (server_instance_id, series_id)"
+        }
+      ]
+    },
+    {
+      "name": "smart_filter_series_smart_filter_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX smart_filter_series_smart_filter_idx ON smart_filter_series (smart_filter_id)"
+        }
+      ]
+    },
+    {
+      "name": "smart_filter_reading_list_server_instance_list_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX smart_filter_reading_list_server_instance_list_idx ON smart_filter_reading_list (server_instance_id, reading_list_id)"
+        }
+      ]
+    },
+    {
+      "name": "smart_filter_reading_list_smart_filter_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX smart_filter_reading_list_smart_filter_idx ON smart_filter_reading_list (smart_filter_id)"
+        }
+      ]
+    },
+    {
+      "name": "smart_filter_person_server_instance_person_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX smart_filter_person_server_instance_person_idx ON smart_filter_person (server_instance_id, person_id)"
+        }
+      ]
+    },
+    {
+      "name": "smart_filter_person_smart_filter_idx",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX smart_filter_person_smart_filter_idx ON smart_filter_person (smart_filter_id)"
         }
       ]
     }

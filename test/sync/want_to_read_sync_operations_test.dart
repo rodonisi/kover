@@ -20,6 +20,7 @@ void main() {
     );
     final ops = WantToReadSyncOperations(
       client: Openapi.create(client: chopper),
+      serverInstanceId: 1,
     );
 
     await ops.add([]);

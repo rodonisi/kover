@@ -2,8 +2,10 @@ import 'package:drift/drift.dart';
 import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/mapping/dto/bookmark_dto_mappings.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/bookmark_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/sync/bookmark_sync_operations.dart';
 import 'package:kover/utils/logging.dart';
@@ -15,13 +17,25 @@ part 'bookmark_repository.g.dart';
 BookmarkRepository bookmarkRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
   final client = ref.watch(restClientProvider);
-  return BookmarkRepository(db, BookmarkSyncOperations(client));
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  final userId = ref.watch(activeLocalUserIdProvider);
+  if (serverInstanceId == null || userId == null) {
+    throw NoCredentialsException();
+  }
+  return BookmarkRepository(
+    db,
+    BookmarkSyncOperations(client),
+    serverInstanceId: serverInstanceId,
+    userId: userId,
+  );
 }
 
 class BookmarkRepository(
   final AppDatabase _db,
-  final BookmarkSyncOperations _client,
-) {
+  final BookmarkSyncOperations _client, {
+  required final int _serverInstanceId,
+  required final int _userId,
+}) {
   /// Whether a bookmark exists for [page] of [chapterId] and is not marked as
   /// removed.
   Stream<bool> watchPageBookmark({
@@ -31,6 +45,8 @@ class BookmarkRepository(
     String? xPath,
   }) {
     return _db.bookmarkDao.watchPageBookmark(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
       chapterId: chapterId,
       page: page,
       pageOffset: pageOffset,
@@ -46,6 +62,8 @@ class BookmarkRepository(
     int? chapterId,
   }) => _db.bookmarkDao
       .watchBookmarks(
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
         seriesId: seriesId,
         volumeId: volumeId,
         chapterId: chapterId,
@@ -66,6 +84,8 @@ class BookmarkRepository(
   }) async {
     final stored = await _db.bookmarkDao.upsert(
       BookmarksCompanion(
+        serverInstanceId: Value(_serverInstanceId),
+        userId: Value(_userId),
         seriesId: Value(seriesId),
         volumeId: Value(volumeId),
         chapterId: Value(chapterId),
@@ -75,6 +95,8 @@ class BookmarkRepository(
         dirty: const Value(true),
         removed: const Value(false),
       ),
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
     );
 
     log.debug(
@@ -92,7 +114,11 @@ class BookmarkRepository(
 
     try {
       await _client.add(stored.toBookmarkDto());
-      await _db.bookmarkDao.clearDirtyFlags([stored.id]);
+      await _db.bookmarkDao.clearDirtyFlags(
+        [stored.id],
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
+      );
     } catch (e) {
       log.info('could not add bookmark', attributes: {'error': e});
     }
@@ -111,6 +137,8 @@ class BookmarkRepository(
     String? xPath,
   }) async {
     final stored = await _db.bookmarkDao.getBookmark(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
       chapterId: chapterId,
       page: page,
       imageOffset: imageOffset,
@@ -130,16 +158,28 @@ class BookmarkRepository(
 
     if (stored == null) return;
 
-    if (stored.serverId == null && stored.dirty) {
+    if (stored.remoteId == null && stored.dirty) {
       // Never successfully pushed: no server copy exists, safe to hard-delete.
-      await _db.bookmarkDao.deleteByIds([stored.id]);
+      await _db.bookmarkDao.deleteByIds(
+        [stored.id],
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
+      );
       return;
     }
 
-    await _db.bookmarkDao.markRemoved(stored.id);
+    await _db.bookmarkDao.markRemoved(
+      stored.id,
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
     try {
       await _client.remove(stored.toBookmarkDto());
-      await _db.bookmarkDao.deleteByIds([stored.id]);
+      await _db.bookmarkDao.deleteByIds(
+        [stored.id],
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
+      );
     } catch (e) {
       log.info('could not remove bookmark', attributes: {'error': e});
     }
@@ -151,7 +191,10 @@ class BookmarkRepository(
   /// cleared. If a dirty bookmark is marked as removed and successfully pushed,
   /// it is hard-deleted locally.
   Future<void> mergeBookmarks() async {
-    final dirty = await _db.bookmarkDao.getDirtyBookmarks();
+    final dirty = await _db.bookmarkDao.getDirtyBookmarks(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
     if (dirty.isEmpty) return;
 
     final added = <int>[];
@@ -170,8 +213,20 @@ class BookmarkRepository(
       }
     }
 
-    if (removed.isNotEmpty) await _db.bookmarkDao.deleteByIds(removed);
-    if (added.isNotEmpty) await _db.bookmarkDao.clearDirtyFlags(added);
+    if (removed.isNotEmpty) {
+      await _db.bookmarkDao.deleteByIds(
+        removed,
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
+      );
+    }
+    if (added.isNotEmpty) {
+      await _db.bookmarkDao.clearDirtyFlags(
+        added,
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
+      );
+    }
   }
 
   /// Fetches all bookmarks from the server and merges them with the local
@@ -195,7 +250,10 @@ class BookmarkRepository(
         )
         .toSet();
 
-    final local = await _db.bookmarkDao.getBookmarks();
+    final local = await _db.bookmarkDao.getBookmarks(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
     final stale = local
         .where(
           (b) =>
@@ -210,11 +268,20 @@ class BookmarkRepository(
         .map((b) => b.id)
         .toList();
 
-    if (stale.isNotEmpty) await _db.bookmarkDao.deleteByIds(stale);
+    if (stale.isNotEmpty) {
+      await _db.bookmarkDao.deleteByIds(
+        stale,
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
+      );
+    }
   }
 
   Future<void> _mergeRemote(Iterable<BookmarkDto> remote) async {
-    final existingChapterIds = await _db.chaptersDao.getExistingChapterIds();
+    final existingChapterIds = await _db.chaptersDao.getExistingChapterIds(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
     for (final dto in remote) {
       if (!existingChapterIds.contains(dto.chapterId)) {
         log.warning(
@@ -224,6 +291,8 @@ class BookmarkRepository(
         continue;
       }
       final local = await _db.bookmarkDao.getBookmark(
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
         chapterId: dto.chapterId,
         page: dto.page,
         imageOffset: dto.imageOffset ?? 0,
@@ -239,7 +308,14 @@ class BookmarkRepository(
         );
         continue;
       }
-      await _db.bookmarkDao.upsert(dto.toBookmarkCompanion());
+      await _db.bookmarkDao.upsert(
+        dto.toBookmarkCompanion(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        ),
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
+      );
     }
   }
 }

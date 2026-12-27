@@ -22,6 +22,7 @@ const _streamStallTimeout = Duration(seconds: 30);
 class const BookSyncOperations({
   required final Openapi _client,
   required final String _apiKey,
+  required final int _serverInstanceId,
 }) {
   /// Get the book chapter to page mapping (aka TOC) for [chapterId].
   Future<Iterable<BookChaptersTableCompanion>> getBookChapters(
@@ -109,10 +110,10 @@ class const BookSyncOperations({
     bool failOnResourceError = false,
   }) async {
     cancellationToken?.throwIfCancelled();
-    final html = await _getRawBookPage(
-      chapterId: chapterId,
-      page: page,
-    ).timeout(_requestTimeout);
+    final html = await _awaitCancellable(
+      _getRawBookPage(chapterId: chapterId, page: page),
+      cancellationToken,
+    );
     cancellationToken?.throwIfCancelled();
 
     final frag = EpubResourceNormalizer.normalize(parseFragment(html));
@@ -176,16 +177,47 @@ class const BookSyncOperations({
   }) async {
     cancellationToken?.throwIfCancelled();
     try {
-      final bytes = await _fetchBookResource(
-        chapterId: chapterId,
-        file: file,
-      ).timeout(_requestTimeout);
+      final bytes = await _awaitCancellable(
+        _fetchBookResource(chapterId: chapterId, file: file),
+        cancellationToken,
+      );
       cancellationToken?.throwIfCancelled();
       return bytes;
     } catch (_) {
       cancellationToken?.throwIfCancelled();
       rethrow;
     }
+  }
+
+  static Future<T> _awaitCancellable<T>(
+    Future<T> future,
+    CancellationToken? cancellationToken,
+  ) {
+    cancellationToken?.throwIfCancelled();
+    final timed = future.timeout(_requestTimeout);
+    if (cancellationToken == null) return timed;
+    final completer = Completer<T>();
+    late void Function() removeCancel;
+    removeCancel = cancellationToken.onCancel(() {
+      if (!completer.isCompleted) {
+        completer.completeError(CancellationException());
+      }
+    });
+    unawaited(
+      timed.then<void>(
+        (value) {
+          removeCancel();
+          if (!completer.isCompleted) completer.complete(value);
+        },
+        onError: (Object error, StackTrace stacktrace) {
+          removeCancel();
+          if (!completer.isCompleted) {
+            completer.completeError(error, stacktrace);
+          }
+        },
+      ),
+    );
+    return completer.future;
   }
 
   Future<Uint8List?> _fetchBookResource({
@@ -345,16 +377,17 @@ class const BookSyncOperations({
     return res.body!;
   }
 
-  static Iterable<BookChaptersTableCompanion> _flattenChapters(
+  Iterable<BookChaptersTableCompanion> _flattenChapters(
     int chapterId,
     List<BookChapterItem> items,
     int? parentPage,
   ) sync* {
     for (final item in items) {
-      yield BookChaptersTableCompanion(
-        chapterId: Value(chapterId),
-        title: Value(item.title!),
-        page: Value(item.page!),
+      yield BookChaptersTableCompanion.insert(
+        serverInstanceId: _serverInstanceId,
+        chapterId: chapterId,
+        title: item.title!,
+        page: item.page!,
         parentPage: Value(parentPage),
       );
       if (item.children != null && item.children!.isNotEmpty) {

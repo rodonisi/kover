@@ -4,9 +4,11 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/experimental/persist.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:kover/models/credential_model.dart';
 import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
 import 'package:kover/riverpod/managers/download_manager/download_worker.dart';
 import 'package:kover/riverpod/providers/connectivity.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/settings/download_settings.dart';
 import 'package:kover/riverpod/repository/download_repository.dart';
 import 'package:kover/riverpod/repository/series_repository.dart';
@@ -76,6 +78,14 @@ void main() {
     workerCompletion = Completer<void>();
     container = ProviderContainer.test(
       overrides: [
+        activeLocalUserIdProvider.overrideWithValue(1),
+        activeServerInstanceIdProvider.overrideWithValue(1),
+        activeCredentialProvider.overrideWithValue(
+          const CredentialModel(
+            url: 'https://kavita.example',
+            apiKey: 'secret',
+          ),
+        ),
         storageProvider.overrideWith(
           (ref) => Storage<String, String>.inMemory(),
         ),

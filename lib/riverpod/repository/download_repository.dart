@@ -5,9 +5,10 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart' hide CancellationException;
 import 'package:flutter/painting.dart';
 import 'package:kover/database/app_database.dart';
+import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:kover/riverpod/providers/client.dart';
-import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
 import 'package:kover/riverpod/repository/font_repository.dart';
@@ -36,15 +37,29 @@ DownloadRepository downloadRepository(Ref ref) {
   final client = ref.watch(restClientProvider);
   final fontsRepository = ref.watch(fontRepositoryProvider);
   final apiKey = ref.watch(apiKeyProvider);
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  final userId = ref.watch(activeLocalUserIdProvider);
+  if (serverInstanceId == null || userId == null) {
+    throw NoCredentialsException();
+  }
 
   final repo = DownloadRepository(
     db: db,
     storage: storage,
     fontsRepository: fontsRepository,
-    bookClient: BookSyncOperations(client: client, apiKey: apiKey!),
+    bookClient: BookSyncOperations(
+      client: client,
+      apiKey: apiKey!,
+      serverInstanceId: serverInstanceId,
+    ),
     chapterClient: ChapterSyncOperations(client: client),
     volumeClient: VolumeSyncOperations(client: client),
-    seriesClient: SeriesSyncOperations(client: client),
+    seriesClient: SeriesSyncOperations(
+      client: client,
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+    ),
+    serverInstanceId: serverInstanceId,
   );
   final deletedSub = repo.onDeleted.listen(
     (_) => PaintingBinding.instance.imageCache.clear(),
@@ -64,6 +79,7 @@ class DownloadRepository({
   required final ChapterSyncOperations _chapterClient,
   required final VolumeSyncOperations _volumeClient,
   required final SeriesSyncOperations _seriesClient,
+  required final int _serverInstanceId,
 }) {
   final _deletedController = StreamController<void>.broadcast(sync: true);
 
@@ -75,20 +91,31 @@ class DownloadRepository({
   /// Whether every page of [chapterId] is persisted locally.
   Future<bool> isChapterDownloaded({required int chapterId}) {
     return _db.downloadDao
-        .isChapterDownloaded(chapterId: chapterId)
+        .isChapterDownloaded(
+          serverInstanceId: _serverInstanceId,
+          chapterId: chapterId,
+        )
         .getSingle();
   }
 
   /// Reactive stream of the full-download flag.
   Stream<bool> watchIsChapterDownloaded({required int chapterId}) {
     return _db.downloadDao
-        .isChapterDownloaded(chapterId: chapterId)
+        .isChapterDownloaded(
+          serverInstanceId: _serverInstanceId,
+          chapterId: chapterId,
+        )
         .watchSingle();
   }
 
   /// Emits the number of pages currently stored for [chapterId].
   Stream<double> watchDownloadProgress({required int chapterId}) {
-    return _db.downloadDao.dowloadPercent(chapterId: chapterId).watchSingle();
+    return _db.downloadDao
+        .dowloadPercent(
+          serverInstanceId: _serverInstanceId,
+          chapterId: chapterId,
+        )
+        .watchSingle();
   }
 
   /// Downloads every page of [chapterId] to storage and records their paths in
@@ -102,9 +129,10 @@ class DownloadRepository({
     CancellationToken? cancellationToken,
   }) async {
     cancellationToken?.throwIfCancelled();
-    final chapter = await _chapterClient
-        .getChapter(chapterId)
-        .timeout(_requestTimeout);
+    final chapter = await _awaitCancellable(
+      _chapterClient.getChapter(chapterId),
+      cancellationToken,
+    );
     cancellationToken?.throwIfCancelled();
     final volumeId = chapter?.volumeId;
     if (chapter == null || volumeId == null) {
@@ -162,9 +190,10 @@ class DownloadRepository({
     }
 
     cancellationToken?.throwIfCancelled();
-    final volume = await _volumeClient
-        .getVolume(volumeId)
-        .timeout(_requestTimeout);
+    final volume = await _awaitCancellable(
+      _volumeClient.getVolume(volumeId),
+      cancellationToken,
+    );
     await downloadMissingCovers(
       chapterId: chapterId,
       volumeId: volumeId,
@@ -208,17 +237,20 @@ class DownloadRepository({
     cancellationToken?.throwIfCancelled();
     await _db.downloadDao.insertPage(
       DownloadedPagesCompanion.insert(
+        serverInstanceId: _serverInstanceId,
         chapterId: chapterId,
         page: page,
         path: path,
         lastSync: Value(DateTime.timestamp()),
       ),
+      serverInstanceId: _serverInstanceId,
     );
     cancellationToken?.throwIfCancelled();
   }
 
   Future<Set<int>> _verifiedPages(int chapterId, int totalPages) async {
     final pages = await _db.downloadDao.downloadedPageNumbers(
+      serverInstanceId: _serverInstanceId,
       chapterId: chapterId,
     );
     return {
@@ -271,14 +303,19 @@ class DownloadRepository({
     await _downloadCoverIfMissing(
       type: .chapters,
       id: chapterId,
-      query: _db.chaptersDao.chapterCover(chapterId: chapterId),
+      query: _db.chaptersDao.chapterCover(
+        serverInstanceId: _serverInstanceId,
+        chapterId: chapterId,
+      ),
       fetch: () => _chapterClient.getChapterCover(chapterId),
       upsert: (path, lastModified) => _db.chaptersDao.upsertChapterCover(
         ChapterCoversCompanion.insert(
-          chapterId: Value(chapterId),
+          serverInstanceId: _serverInstanceId,
+          chapterId: chapterId,
           path: path,
           lastModified: lastModified,
         ),
+        serverInstanceId: _serverInstanceId,
       ),
       cancellationToken: cancellationToken,
     );
@@ -286,14 +323,19 @@ class DownloadRepository({
     await _downloadCoverIfMissing(
       type: .volumes,
       id: volumeId,
-      query: _db.volumesDao.volumeCover(volumeId: volumeId),
+      query: _db.volumesDao.volumeCover(
+        serverInstanceId: _serverInstanceId,
+        volumeId: volumeId,
+      ),
       fetch: () => _volumeClient.getVolumeCover(volumeId),
       upsert: (path, lastModified) => _db.volumesDao.upsertVolumeCover(
         VolumeCoversCompanion.insert(
-          volumeId: Value(volumeId),
+          serverInstanceId: _serverInstanceId,
+          volumeId: volumeId,
           path: path,
           lastModified: lastModified,
         ),
+        serverInstanceId: _serverInstanceId,
       ),
       cancellationToken: cancellationToken,
     );
@@ -303,14 +345,19 @@ class DownloadRepository({
     await _downloadCoverIfMissing(
       type: .series,
       id: seriesId,
-      query: _db.seriesDao.seriesCover(seriesId: seriesId),
+      query: _db.seriesDao.seriesCover(
+        serverInstanceId: _serverInstanceId,
+        seriesId: seriesId,
+      ),
       fetch: () => _seriesClient.getSeriesCover(seriesId),
       upsert: (path, lastModified) => _db.seriesDao.upsertSeriesCover(
         SeriesCoversCompanion.insert(
-          seriesId: Value(seriesId),
+          serverInstanceId: _serverInstanceId,
+          seriesId: seriesId,
           path: path,
           lastModified: lastModified,
         ),
+        serverInstanceId: _serverInstanceId,
       ),
       cancellationToken: cancellationToken,
     );
@@ -319,7 +366,7 @@ class DownloadRepository({
   Future<void> _downloadCoverIfMissing({
     required CoverType type,
     required int id,
-    required SingleOrNullSelectable<Object?> query,
+    required Selectable<Object?> query,
     required Future<Uint8List?> Function() fetch,
     required Future<void> Function(String path, DateTime lastModified) upsert,
     CancellationToken? cancellationToken,
@@ -329,7 +376,10 @@ class DownloadRepository({
     try {
       if (await query.getSingleOrNull() == null ||
           !await _storage.exists(path)) {
-        final remoteCover = await fetch().timeout(_requestTimeout);
+        final remoteCover = await _awaitCancellable(
+          fetch(),
+          cancellationToken,
+        );
         cancellationToken?.throwIfCancelled();
         if (remoteCover != null) {
           await _storage.writeBytes(path, remoteCover);
@@ -357,7 +407,10 @@ class DownloadRepository({
 
   /// Removes all locally stored pages for [chapterId].
   Future<void> deleteChapter({required int chapterId}) async {
-    await _db.downloadDao.deleteChapter(chapterId: chapterId);
+    await _db.downloadDao.deleteChapter(
+      serverInstanceId: _serverInstanceId,
+      chapterId: chapterId,
+    );
     await _storage.deletePrefix(StorageAdapter.chapterDir(chapterId));
     if (!_deletedController.isClosed) _deletedController.add(null);
     log.info(
@@ -372,13 +425,17 @@ class DownloadRepository({
     required int volumeId,
   }) {
     return _db.downloadDao.watchDownloadedProgressByVolume(
+      serverInstanceId: _serverInstanceId,
       volumeId: volumeId,
     );
   }
 
   /// Cancels and deletes all downloaded pages for the chapters in [volumeId].
   Future<void> deleteVolume(int volumeId) async {
-    final chapterIds = await _db.downloadDao.deleteVolume(volumeId: volumeId);
+    final chapterIds = await _db.downloadDao.deleteVolume(
+      serverInstanceId: _serverInstanceId,
+      volumeId: volumeId,
+    );
     for (final id in chapterIds) {
       await _storage.deletePrefix(StorageAdapter.chapterDir(id));
     }
@@ -389,16 +446,54 @@ class DownloadRepository({
   Stream<double> watchSeriesDownloadProgress({
     required int seriesId,
   }) {
-    return _db.downloadDao.watchDownloadedProgressBySeries(seriesId: seriesId);
+    return _db.downloadDao.watchDownloadedProgressBySeries(
+      serverInstanceId: _serverInstanceId,
+      seriesId: seriesId,
+    );
   }
 
   /// Cancels and deletes all downloaded pages for every chapter in [seriesId].
   Future<void> deleteSeries({required int seriesId}) async {
-    final chapterIds = await _db.downloadDao.deleteSeries(seriesId: seriesId);
+    final chapterIds = await _db.downloadDao.deleteSeries(
+      serverInstanceId: _serverInstanceId,
+      seriesId: seriesId,
+    );
     for (final id in chapterIds) {
       await _storage.deletePrefix(StorageAdapter.chapterDir(id));
     }
     if (!_deletedController.isClosed) _deletedController.add(null);
+  }
+
+  static Future<T> _awaitCancellable<T>(
+    Future<T> future,
+    CancellationToken? cancellationToken,
+  ) {
+    cancellationToken?.throwIfCancelled();
+    final timed = future.timeout(_requestTimeout);
+    if (cancellationToken == null) return timed;
+    final completer = Completer<T>();
+    late void Function() removeCancel;
+    final unregister = cancellationToken.onCancel(() {
+      if (!completer.isCompleted) {
+        completer.completeError(CancellationException());
+      }
+    });
+    removeCancel = unregister;
+    unawaited(
+      timed.then<void>(
+        (value) {
+          removeCancel();
+          if (!completer.isCompleted) completer.complete(value);
+        },
+        onError: (Object error, StackTrace stacktrace) {
+          removeCancel();
+          if (!completer.isCompleted) {
+            completer.completeError(error, stacktrace);
+          }
+        },
+      ),
+    );
+    return completer.future;
   }
 
   static Stream<List<int>> _withChunkTimeout(Stream<List<int>> source) {

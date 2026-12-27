@@ -5,11 +5,11 @@ import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/mapping/dto/smart_filter_dto_mappings.dart';
 
-class SmartFiltersSyncOperations {
-  final Openapi _client;
-
-  const new({required this._client});
-
+class const SmartFiltersSyncOperations({
+  required final Openapi _client,
+  required final int _serverInstanceId,
+  required final int _userId,
+}) {
   /// Fetch all smart filters.
   Future<Iterable<SmartFiltersCompanion>> getSmartFilters() async {
     final res = await _client.apiFilterGet();
@@ -18,7 +18,12 @@ class SmartFiltersSyncOperations {
       throw Exception('Failed to load smart filters: ${res.error}');
     }
 
-    return res.body!.map((dto) => dto.toSmartFiltersCompanion());
+    return res.body!.map(
+      (dto) => dto.toSmartFiltersCompanion(
+        serverInstanceId: _serverInstanceId,
+        userId: _userId,
+      ),
+    );
   }
 
   /// Fetches the ids of all entities matching [smartFilter]'s decoded filter.

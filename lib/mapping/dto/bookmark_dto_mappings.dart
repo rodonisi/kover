@@ -2,9 +2,14 @@ import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
 
 extension BookmarkDtoMappings on BookmarkDto {
-  BookmarksCompanion toBookmarkCompanion() {
+  BookmarksCompanion toBookmarkCompanion({
+    required int serverInstanceId,
+    required int userId,
+  }) {
     return BookmarksCompanion.insert(
-      serverId: .absentIfNull(id),
+      serverInstanceId: serverInstanceId,
+      userId: userId,
+      remoteId: .absentIfNull(id),
       seriesId: seriesId,
       volumeId: volumeId,
       chapterId: chapterId,
@@ -18,7 +23,7 @@ extension BookmarkDtoMappings on BookmarkDto {
 extension BookmarkDataMappings on BookmarkData {
   BookmarkDto toBookmarkDto() {
     return BookmarkDto(
-      id: serverId,
+      id: remoteId,
       page: page,
       volumeId: volumeId,
       seriesId: seriesId,

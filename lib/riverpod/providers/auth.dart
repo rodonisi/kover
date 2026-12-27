@@ -1,22 +1,17 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:freezed_annotation/freezed_annotation.dart';
-import 'package:hooks_riverpod/experimental/persist.dart';
 import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/models/auth_exceptions.dart';
 import 'package:kover/models/user_model.dart';
 import 'package:kover/riverpod/providers/client.dart';
-import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/repository/annotation_repository.dart';
-import 'package:kover/riverpod/repository/storage_repository.dart';
 import 'package:kover/utils/logging.dart';
-import 'package:riverpod_annotation/experimental/json_persist.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 export 'package:kover/models/auth_exceptions.dart';
 
-part 'auth.freezed.dart';
 part 'auth.g.dart';
 
 Duration? _retry(int retryCount, Object error) {
@@ -40,76 +35,33 @@ Duration? _retry(int retryCount, Object error) {
   return Duration(milliseconds: 200 * (1 << retryCount));
 }
 
-@freezed
-sealed class CredentialModel with _$CredentialModel {
-  factory CredentialModel({
-    required String apiKey,
-  }) = _CredentialModel;
-
-  factory fromJson(Map<String, dynamic> json) =>
-      _$CredentialModelFromJson(json);
-}
-
-@freezed
-sealed class AuthModel with _$AuthModel {
-  factory AuthModel({
-    required int currentUserId,
-    @Default({}) Map<int, CredentialModel> userCredentials,
-  }) = _AuthModel;
-
-  factory fromJson(Map<String, dynamic> json) => _$AuthModelFromJson(json);
-}
-
+/// Validates the active account's session with `/Account`.
+///
+/// The session is keyed implicitly by the watched active local account and
+/// credential providers: switching account/server or changing the URL,
+/// transport settings or API key rebuilds this provider and awaits fresh
+/// validation instead of reusing a cached user from another context.
 @Riverpod(retry: _retry, keepAlive: true)
-@JsonPersist()
-class CurrentUser extends _$CurrentUser {
+class ActiveSession extends _$ActiveSession {
   @override
   Future<UserModel> build() async {
-    AuthModel(currentUserId: 0, userCredentials: {}).toJson();
-    await persist(
-      ref.watch(storageProvider.future),
-      options: const StorageOptions(cacheTime: StorageCacheTime.unsafe_forever),
-    ).future;
-
-    // Authentication also depends on transport options such as certificate
-    // validation, not just the API key. Watching the complete credentials
-    // state ensures saving any of these settings refreshes the connection.
-    final credentials = ref.watch(credentialsProvider).value;
-    final apiKey = credentials?.apiKey;
-    if (apiKey == null || apiKey.isEmpty) throw NoCredentialsException();
-
-    if (state.hasValue) {
-      unawaited(_refreshUser());
-      return state.requireValue;
+    await ref.watch(serverRegistryProvider.future);
+    final account = ref.watch(activeAccountProvider);
+    final credential = ref.watch(activeCredentialProvider);
+    if (account == null || credential == null || credential.apiKey.isEmpty) {
+      throw NoCredentialsException();
     }
 
-    return await _fetchUser();
+    return await _fetchUser(
+      accountId: account.id,
+      serverInstanceId: account.serverInstanceId,
+    );
   }
 
-  Future<void> _refreshUser() async {
-    try {
-      final user = await _fetchUser();
-      state = AsyncValue.data(user);
-    } catch (error, stackTrace) {
-      log.warning(
-        'Failed to refresh user',
-        attributes: {
-          'error': error,
-        },
-      );
-
-      // A refresh normally keeps the last known user visible if the network
-      // or server is temporarily unavailable. A rejected TLS certificate or
-      // invalid API key is actionable, though: surface it so the user can
-      // correct their settings.
-      if (isCertificateValidationError(error) ||
-          error is InvalidCredentialsException) {
-        state = AsyncValue.error(error, stackTrace);
-      }
-    }
-  }
-
-  Future<UserModel> _fetchUser() async {
+  Future<UserModel> _fetchUser({
+    required int accountId,
+    required int serverInstanceId,
+  }) async {
     final client = ref.read(restClientProvider);
     try {
       final res = await client.apiAccountGet();
@@ -124,9 +76,13 @@ class CurrentUser extends _$CurrentUser {
           final error => Exception('Failed to authenticate: $error'),
         };
       }
-      final user = res.body!;
-      await _storeHighlightSlots(user);
-      return UserModel.fromUserDto(user);
+      final userDto = res.body!;
+      await _storeHighlightSlots(
+        userDto,
+        accountId: accountId,
+        serverInstanceId: serverInstanceId,
+      );
+      return UserModel.fromUserDto(userDto);
     } catch (error) {
       if (error is CertificateValidationException) rethrow;
       if (isCertificateValidationError(error)) {
@@ -138,9 +94,19 @@ class CurrentUser extends _$CurrentUser {
 
   /// Store the user's book reader highlight slots locally. Slot storage is a
   /// convenience for rendering annotations and must never prevent login.
-  Future<void> _storeHighlightSlots(UserDto user) async {
+  Future<void> _storeHighlightSlots(
+    UserDto user, {
+    required int accountId,
+    required int serverInstanceId,
+  }) async {
     final slots = user.preferences?.bookReaderHighlightSlots;
     if (slots == null) return;
+    if (!ref.mounted) return;
+    final current = ref.read(activeAccountProvider);
+    if (current?.id != accountId ||
+        current?.serverInstanceId != serverInstanceId) {
+      return;
+    }
 
     try {
       await ref.read(annotationRepositoryProvider).replaceHighlightSlots(slots);
@@ -151,4 +117,46 @@ class CurrentUser extends _$CurrentUser {
       );
     }
   }
+}
+
+enum LoginStatus {
+  noCredentials,
+  loading,
+  loggedIn,
+  invalidCredentials,
+  certificateError,
+  registryError,
+  error,
+}
+
+@Riverpod(keepAlive: true)
+LoginStatus loginStatus(Ref ref) {
+  final registry = ref.watch(serverRegistryProvider);
+  if (registry.isLoading) return .loading;
+  if (registry.hasError) return .registryError;
+
+  final account = ref.watch(activeAccountProvider);
+  final credential = ref.watch(activeCredentialProvider);
+  if (account == null ||
+      credential == null ||
+      credential.url.isEmpty ||
+      credential.apiKey.isEmpty) {
+    return .noCredentials;
+  }
+
+  final session = ref.watch(activeSessionProvider);
+  if (session.isLoading) return .loading;
+  if (session.hasError) {
+    final error = session.error;
+    if (error is InvalidCredentialsException) return .invalidCredentials;
+    if (error is CertificateValidationException ||
+        isCertificateValidationError(error)) {
+      return .certificateError;
+    }
+    if (error is NoCredentialsException) return .noCredentials;
+    return .error;
+  }
+  if (session.hasValue) return .loggedIn;
+
+  return .loading;
 }

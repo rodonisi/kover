@@ -8,13 +8,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/generated/l10n/app_localizations.dart';
 import 'package:kover/models/annotation_draft.dart';
 import 'package:kover/models/annotation_model.dart';
+import 'package:kover/models/server_registry.dart';
 import 'package:kover/models/book_chapter_model.dart';
 import 'package:kover/models/highlight_slot_model.dart';
-import 'package:kover/models/user_model.dart';
 import 'package:kover/pages/reader/epub_reader/annotations/epub_annotation_draft_sheet.dart';
 import 'package:kover/pages/reader/epub_reader/annotations/epub_annotation_sheet.dart';
 import 'package:kover/riverpod/providers/annotations.dart';
-import 'package:kover/riverpod/providers/auth.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/book.dart';
 import 'package:kover/riverpod/repository/annotation_repository.dart';
 import 'package:kover/utils/annotation_comment.dart';
@@ -26,7 +26,6 @@ import 'epub_annotation_sheet_test.mocks.dart';
 
 const _chapterId = 1;
 const _ownerUserId = 1;
-const _currentUser = UserModel(id: _ownerUserId, username: 'dev');
 const _yellow = Color(0xFFFFFF00);
 const _blue = Color(0xFF0000FF);
 final _annotation = AnnotationModel(
@@ -129,7 +128,7 @@ void main() {
     testWidgets('hides edit and delete when current user is unknown', (
       tester,
     ) async {
-      await _pumpSheet(tester, currentUser: null);
+      await _pumpSheet(tester, remoteUserId: null);
 
       expect(find.text('Edit'), findsNothing);
       expect(find.text('Delete'), findsNothing);
@@ -556,24 +555,13 @@ Future<void> _setEditorDocument(
   await tester.pump();
 }
 
-class _FakeCurrentUser(final UserModel? _user) extends CurrentUser {
-  @override
-  Future<UserModel> build() {
-    final user = _user;
-    if (user == null) {
-      return Future<UserModel>.error(NoCredentialsException());
-    }
-    return Future.value(user);
-  }
-}
-
 Future<MockAnnotationRepository> _pumpSheet(
   WidgetTester tester, {
   AnnotationModel? annotation,
   bool exists = true,
   List<HighlightSlotModel>? slots,
   List<BookChapterModel>? toc,
-  UserModel? currentUser = _currentUser,
+  int? remoteUserId = _ownerUserId,
   Stream<AnnotationModel?>? annotationStream,
   Stream<List<HighlightSlotModel>>? slotsStream,
 }) async {
@@ -592,7 +580,20 @@ Future<MockAnnotationRepository> _pumpSheet(
       key: UniqueKey(),
       overrides: [
         annotationRepositoryProvider.overrideWithValue(repository),
-        currentUserProvider.overrideWith(() => _FakeCurrentUser(currentUser)),
+        activeRemoteUserIdProvider.overrideWithValue(remoteUserId),
+        activeAccountProvider.overrideWithValue(
+          remoteUserId == null
+              ? null
+              : AccountRecord(
+                  id: 1,
+                  serverInstanceId: 1,
+                  remoteUserId: remoteUserId,
+                  username: 'dev',
+                  apiKey: 'secret',
+                  createdAt: DateTime.utc(2026),
+                  lastModified: DateTime.utc(2026),
+                ),
+        ),
         bookChaptersProvider(chapterId: _chapterId).overrideWith(
           (_) => Stream.value(toc ?? _toc),
         ),

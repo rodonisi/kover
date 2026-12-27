@@ -5,7 +5,10 @@ import 'package:kover/database/app_database.dart';
 import 'package:kover/mapping/dto/reading_list_dto_mappings.dart';
 import 'package:kover/utils/logging.dart';
 
-class const ReadingListSyncOperations({required final Openapi _client}) {
+class const ReadingListSyncOperations({
+  required final Openapi _client,
+  required final int _serverInstanceId,
+}) {
   /// Fetch all collections
   Future<Iterable<ReadingListsCompanion>> getReadingLists() async {
     final res = await _client.apiReadingListAllPost(
@@ -33,7 +36,9 @@ class const ReadingListSyncOperations({required final Openapi _client}) {
     }
 
     return res.body?.map(
-          (readingList) => readingList.toReadingListCompanion(),
+          (readingList) => readingList.toReadingListCompanion(
+            serverInstanceId: _serverInstanceId,
+          ),
         ) ??
         [];
   }
@@ -52,6 +57,7 @@ class const ReadingListSyncOperations({required final Openapi _client}) {
 
     return res.body?.map(
           (item) => ReadingListsChaptersCompanion.insert(
+            serverInstanceId: _serverInstanceId,
             readingListId: readingListId,
             chapterId: item.chapterId!,
             order: item.order!,

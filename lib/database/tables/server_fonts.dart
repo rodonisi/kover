@@ -1,7 +1,13 @@
 import 'package:drift/drift.dart';
+import 'package:kover/database/tables/servers.dart';
 import 'package:kover/models/enums/font_provider.dart';
 
 class ServerFonts extends Table {
+  IntColumn get serverInstanceId => integer().references(
+    Servers,
+    #id,
+    onDelete: .cascade,
+  )();
   IntColumn get id => integer()();
   TextColumn get family => text()();
   TextColumn get name => text().nullable()();
@@ -12,5 +18,5 @@ class ServerFonts extends Table {
   TextColumn get path => text()();
 
   @override
-  Set<Column<Object>>? get primaryKey => {id};
+  Set<Column<Object>>? get primaryKey => {serverInstanceId, id};
 }

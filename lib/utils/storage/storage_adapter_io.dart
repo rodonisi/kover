@@ -94,10 +94,16 @@ class IoStorageAdapter({final String? baseDir}) implements StorageAdapter {
   Future<void> clear() async => _deleteChildren(await _openRoot());
 
   @override
-  Future<int> totalSizeBytes() async {
+  Future<int> totalSizeBytes({String? prefix}) async {
     final root = await _openRoot();
+    final target = prefix == null || prefix.isEmpty
+        ? root
+        : Directory(_pathFor(root, prefix));
+    if (prefix != null && prefix.isNotEmpty && !await target.exists()) {
+      return 0;
+    }
     var total = 0;
-    await for (final entity in _listSafe(root, recursive: true)) {
+    await for (final entity in _listSafe(target, recursive: true)) {
       if (entity is! File) continue;
       try {
         total += await entity.length();

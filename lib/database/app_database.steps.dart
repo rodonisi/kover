@@ -11645,6 +11645,7 @@ final class Schema19 extends i0.VersionedSchema {
   @override
   late final List<i1.DatabaseSchemaEntity> entities = [
     riverpodStorage,
+    servers,
     users,
     libraries,
     userLibraries,
@@ -11690,6 +11691,45 @@ final class Schema19 extends i0.VersionedSchema {
     smartFilterReadingList,
     smartFilterPerson,
     serverFonts,
+    userLibrariesServerInstanceLibraryIdx,
+    seriesServerInstanceLibraryIdx,
+    userSeriesServerInstanceSeriesIdx,
+    userCollectionsServerInstanceCollectionIdx,
+    userReadingListsServerInstanceListIdx,
+    seriesPeopleRolesServerInstancePersonIdx,
+    seriesGenresServerInstanceGenreIdx,
+    seriesTagsServerInstanceTagIdx,
+    volumesServerInstanceSeriesIdx,
+    chaptersServerInstanceVolumeIdx,
+    chaptersServerInstanceSeriesIdx,
+    userChaptersServerInstanceChapterIdx,
+    chapterPeopleRolesServerInstancePersonIdx,
+    chapterGenresServerInstanceGenreIdx,
+    chapterTagsServerInstanceTagIdx,
+    readingProgressServerInstanceChapterIdx,
+    readingProgressServerInstanceVolumeIdx,
+    readingProgressServerInstanceSeriesIdx,
+    readingProgressServerInstanceLibraryIdx,
+    wantToReadServerInstanceSeriesIdx,
+    bookmarksServerInstanceSeriesIdx,
+    bookmarksServerInstanceVolumeIdx,
+    bookmarksServerInstanceChapterIdx,
+    annotationsServerInstanceSeriesIdx,
+    annotationsServerInstanceVolumeIdx,
+    annotationsServerInstanceChapterIdx,
+    annotationsServerInstanceLibraryIdx,
+    collectionSeriesServerInstanceSeriesIdx,
+    readingListsChaptersServerInstanceChapterIdx,
+    sidenavServerInstanceLibraryIdx,
+    dashboardSmartFilterIdx,
+    onDeckRemovalServerInstanceSeriesIdx,
+    smartFiltersServerInstanceIdx,
+    smartFilterSeriesServerInstanceSeriesIdx,
+    smartFilterSeriesSmartFilterIdx,
+    smartFilterReadingListServerInstanceListIdx,
+    smartFilterReadingListSmartFilterIdx,
+    smartFilterPersonServerInstancePersonIdx,
+    smartFilterPersonSmartFilterIdx,
   ];
   late final Shape0 riverpodStorage = Shape0(
     source: i0.VersionedTable(
@@ -11702,24 +11742,43 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape63 users = Shape63(
+  late final Shape63 servers = Shape63(
     source: i0.VersionedTable(
-      entityName: 'users',
+      entityName: 'servers',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)'],
-      columns: [_column_4, _column_135, _column_62, _column_63],
+      tableConstraints: [],
+      columns: [_column_96, _column_40, _column_62, _column_63],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape22 libraries = Shape22(
+  late final Shape64 users = Shape64(
+    source: i0.VersionedTable(
+      entityName: 'users',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['UNIQUE (server_instance_id, remote_id)'],
+      columns: [
+        _column_96,
+        _column_135,
+        _column_136,
+        _column_137,
+        _column_62,
+        _column_63,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape65 libraries = Shape65(
     source: i0.VersionedTable(
       entityName: 'libraries',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)'],
+      tableConstraints: ['PRIMARY KEY (server_instance_id, id)'],
       columns: [
+        _column_135,
         _column_4,
         _column_5,
         _column_6,
@@ -11733,26 +11792,33 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape64 userLibraries = Shape64(
+  late final Shape66 userLibraries = Shape66(
     source: i0.VersionedTable(
       entityName: 'user_libraries',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (user_id, library_id)'],
-      columns: [_column_136, _column_7],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, library_id)',
+        'FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_138, _column_135, _column_139],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape57 series = Shape57(
+  late final Shape67 series = Shape67(
     source: i0.VersionedTable(
       entityName: 'series',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)', 'UNIQUE (id, library_id)'],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, id)',
+        'FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE',
+      ],
       columns: [
+        _column_135,
         _column_4,
-        _column_7,
+        _column_139,
         _column_5,
         _column_8,
         _column_9,
@@ -11764,40 +11830,48 @@ final class Schema19 extends i0.VersionedSchema {
         _column_15,
         _column_16,
         _column_19,
-        _column_20,
-        _column_21,
         _column_22,
         _column_23,
-        _column_24,
-        _column_88,
       ],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape65 userSeries = Shape65(
+  late final Shape68 userSeries = Shape68(
     source: i0.VersionedTable(
       entityName: 'user_series',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (user_id, series_id)'],
-      columns: [_column_136, _column_25, _column_24, _column_88],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, series_id)',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [
+        _column_138,
+        _column_135,
+        _column_140,
+        _column_24,
+        _column_88,
+        _column_20,
+        _column_21,
+      ],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape66 collections = Shape66(
+  late final Shape69 collections = Shape69(
     source: i0.VersionedTable(
       entityName: 'collections',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)'],
+      tableConstraints: ['PRIMARY KEY (server_instance_id, id)'],
       columns: [
+        _column_135,
         _column_4,
         _column_65,
         _column_26,
         _column_74,
-        _column_137,
+        _column_141,
         _column_75,
         _column_62,
         _column_63,
@@ -11806,29 +11880,33 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape67 userCollections = Shape67(
+  late final Shape70 userCollections = Shape70(
     source: i0.VersionedTable(
       entityName: 'user_collections',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (user_id, collection_id)'],
-      columns: [_column_136, _column_76],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, collection_id)',
+        'FOREIGN KEY (server_instance_id, collection_id) REFERENCES collections(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_138, _column_135, _column_142],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape68 readingLists = Shape68(
+  late final Shape71 readingLists = Shape71(
     source: i0.VersionedTable(
       entityName: 'reading_lists',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)'],
+      tableConstraints: ['PRIMARY KEY (server_instance_id, id)'],
       columns: [
+        _column_135,
         _column_4,
         _column_65,
         _column_26,
         _column_74,
-        _column_137,
+        _column_141,
         _column_82,
         _column_24,
         _column_62,
@@ -11838,26 +11916,34 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape69 userReadingLists = Shape69(
+  late final Shape72 userReadingLists = Shape72(
     source: i0.VersionedTable(
       entityName: 'user_reading_lists',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (user_id, reading_list_id)'],
-      columns: [_column_136, _column_83],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, reading_list_id)',
+        'FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_138, _column_135, _column_143],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape30 seriesMetadata = Shape30(
+  late final Shape73 seriesMetadata = Shape73(
     source: i0.VersionedTable(
       entityName: 'series_metadata',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)', 'UNIQUE (series_id)'],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, id)',
+        'UNIQUE (server_instance_id, series_id)',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+      ],
       columns: [
+        _column_135,
         _column_4,
-        _column_25,
+        _column_140,
         _column_26,
         _column_89,
         _column_90,
@@ -11872,92 +11958,111 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape50 seriesCovers = Shape50(
+  late final Shape74 seriesCovers = Shape74(
     source: i0.VersionedTable(
       entityName: 'series_covers',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (series_id)'],
-      columns: [_column_25, _column_134, _column_42],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, series_id)',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_140, _column_134, _column_42],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape58 people = Shape58(
+  late final Shape75 people = Shape75(
     source: i0.VersionedTable(
       entityName: 'people',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)'],
-      columns: [_column_4, _column_5, _column_47, _column_95],
+      tableConstraints: ['PRIMARY KEY (server_instance_id, id)'],
+      columns: [_column_135, _column_4, _column_5, _column_47, _column_95],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape6 genres = Shape6(
+  late final Shape76 genres = Shape76(
     source: i0.VersionedTable(
       entityName: 'genres',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)'],
-      columns: [_column_4, _column_32],
+      tableConstraints: ['PRIMARY KEY (server_instance_id, id)'],
+      columns: [_column_135, _column_4, _column_32],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape6 tags = Shape6(
+  late final Shape76 tags = Shape76(
     source: i0.VersionedTable(
       entityName: 'tags',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)'],
-      columns: [_column_4, _column_32],
+      tableConstraints: ['PRIMARY KEY (server_instance_id, id)'],
+      columns: [_column_135, _column_4, _column_32],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape7 seriesPeopleRoles = Shape7(
+  late final Shape77 seriesPeopleRoles = Shape77(
     source: i0.VersionedTable(
       entityName: 'series_people_roles',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (series_metadata_id, person_id, role)'],
-      columns: [_column_138, _column_105, _column_35],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, series_metadata_id, person_id, role)',
+        'FOREIGN KEY (server_instance_id, series_metadata_id) REFERENCES series_metadata(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, person_id) REFERENCES people(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_144, _column_145, _column_35],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape8 seriesGenres = Shape8(
+  late final Shape78 seriesGenres = Shape78(
     source: i0.VersionedTable(
       entityName: 'series_genres',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (series_metadata_id, genre_id)'],
-      columns: [_column_138, _column_139],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, series_metadata_id, genre_id)',
+        'FOREIGN KEY (server_instance_id, series_metadata_id) REFERENCES series_metadata(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, genre_id) REFERENCES genres(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_144, _column_146],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape9 seriesTags = Shape9(
+  late final Shape79 seriesTags = Shape79(
     source: i0.VersionedTable(
       entityName: 'series_tags',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (series_metadata_id, tag_id)'],
-      columns: [_column_138, _column_140],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, series_metadata_id, tag_id)',
+        'FOREIGN KEY (server_instance_id, series_metadata_id) REFERENCES series_metadata(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, tag_id) REFERENCES tags(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_144, _column_147],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape59 volumes = Shape59(
+  late final Shape80 volumes = Shape80(
     source: i0.VersionedTable(
       entityName: 'volumes',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)', 'UNIQUE (id, series_id)'],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, id)',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+      ],
       columns: [
+        _column_135,
         _column_4,
-        _column_25,
+        _column_140,
         _column_38,
         _column_39,
         _column_40,
@@ -11973,30 +12078,35 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape51 volumeCovers = Shape51(
+  late final Shape81 volumeCovers = Shape81(
     source: i0.VersionedTable(
       entityName: 'volume_covers',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (volume_id)'],
-      columns: [_column_43, _column_134, _column_42],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, volume_id)',
+        'FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_148, _column_134, _column_42],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape70 chapters = Shape70(
+  late final Shape82 chapters = Shape82(
     source: i0.VersionedTable(
       entityName: 'chapters',
       withoutRowId: false,
       isStrict: false,
       tableConstraints: [
-        'PRIMARY KEY (id)',
-        'UNIQUE (id, volume_id, series_id)',
+        'PRIMARY KEY (server_instance_id, id)',
+        'FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
       ],
       columns: [
+        _column_135,
         _column_4,
-        _column_43,
-        _column_25,
+        _column_148,
+        _column_140,
         _column_45,
         _column_46,
         _column_47,
@@ -12026,73 +12136,98 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape71 userChapters = Shape71(
+  late final Shape83 userChapters = Shape83(
     source: i0.VersionedTable(
       entityName: 'user_chapters',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (user_id, chapter_id)'],
-      columns: [_column_136, _column_56, _column_110, _column_88],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, chapter_id)',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_138, _column_135, _column_149, _column_110, _column_88],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape52 chapterCovers = Shape52(
+  late final Shape84 chapterCovers = Shape84(
     source: i0.VersionedTable(
       entityName: 'chapter_covers',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (chapter_id)'],
-      columns: [_column_56, _column_134, _column_42],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, chapter_id)',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_149, _column_134, _column_42],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape33 chapterPeopleRoles = Shape33(
+  late final Shape85 chapterPeopleRoles = Shape85(
     source: i0.VersionedTable(
       entityName: 'chapter_people_roles',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (chapter_id, person_id, role)'],
-      columns: [_column_56, _column_105, _column_35],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, chapter_id, person_id, role)',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, person_id) REFERENCES people(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_149, _column_145, _column_35],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape34 chapterGenres = Shape34(
+  late final Shape86 chapterGenres = Shape86(
     source: i0.VersionedTable(
       entityName: 'chapter_genres',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (chapter_id, genre_id)'],
-      columns: [_column_56, _column_139],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, chapter_id, genre_id)',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, genre_id) REFERENCES genres(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_149, _column_146],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape35 chapterTags = Shape35(
+  late final Shape87 chapterTags = Shape87(
     source: i0.VersionedTable(
       entityName: 'chapter_tags',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (chapter_id, tag_id)'],
-      columns: [_column_56, _column_140],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, chapter_id, tag_id)',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, tag_id) REFERENCES tags(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_149, _column_147],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape72 readingProgress = Shape72(
+  late final Shape88 readingProgress = Shape88(
     source: i0.VersionedTable(
       entityName: 'reading_progress',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (user_id, chapter_id)'],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, chapter_id)',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE',
+      ],
       columns: [
-        _column_136,
-        _column_56,
-        _column_43,
-        _column_25,
-        _column_7,
+        _column_138,
+        _column_135,
+        _column_149,
+        _column_148,
+        _column_140,
+        _column_139,
         _column_59,
         _column_60,
         _column_61,
@@ -12104,43 +12239,53 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape15 bookChapters = Shape15(
+  late final Shape89 bookChapters = Shape89(
     source: i0.VersionedTable(
       entityName: 'book_chapters',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (chapter_id, page, title)'],
-      columns: [_column_56, _column_65, _column_66, _column_67],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, chapter_id, page, title)',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_149, _column_65, _column_66, _column_67],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape73 wantToRead = Shape73(
+  late final Shape90 wantToRead = Shape90(
     source: i0.VersionedTable(
       entityName: 'want_to_read',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (user_id, series_id)'],
-      columns: [_column_136, _column_25, _column_68, _column_64],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, series_id)',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_138, _column_135, _column_140, _column_68, _column_64],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape74 bookmarks = Shape74(
+  late final Shape91 bookmarks = Shape91(
     source: i0.VersionedTable(
       entityName: 'bookmarks',
       withoutRowId: false,
       isStrict: false,
       tableConstraints: [
-        'UNIQUE (user_id, chapter_id, page, x_path, image_offset)',
+        'UNIQUE (user_id, server_instance_id, chapter_id, page, x_path, image_offset)',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
       ],
       columns: [
         _column_96,
-        _column_136,
-        _column_111,
-        _column_25,
-        _column_43,
-        _column_56,
+        _column_138,
+        _column_135,
+        _column_150,
+        _column_140,
+        _column_148,
+        _column_149,
         _column_66,
         _column_112,
         _column_113,
@@ -12152,19 +12297,27 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape48 annotations = Shape48(
+  late final Shape92 annotations = Shape92(
     source: i0.VersionedTable(
       entityName: 'annotations',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['UNIQUE (server_id)'],
+      tableConstraints: [
+        'UNIQUE (user_id, server_instance_id, remote_id)',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE',
+      ],
       columns: [
         _column_96,
-        _column_111,
-        _column_25,
-        _column_43,
-        _column_56,
-        _column_7,
+        _column_138,
+        _column_135,
+        _column_150,
+        _column_140,
+        _column_148,
+        _column_149,
+        _column_139,
         _column_116,
         _column_117,
         _column_118,
@@ -12188,14 +12341,14 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape75 highlightSlots = Shape75(
+  late final Shape93 highlightSlots = Shape93(
     source: i0.VersionedTable(
       entityName: 'highlight_slots',
       withoutRowId: false,
       isStrict: false,
       tableConstraints: ['PRIMARY KEY (user_id, slot_number)'],
       columns: [
-        _column_136,
+        _column_138,
         _column_129,
         _column_130,
         _column_131,
@@ -12206,80 +12359,108 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape53 downloadedPages = Shape53(
+  late final Shape94 downloadedPages = Shape94(
     source: i0.VersionedTable(
       entityName: 'downloaded_pages',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (chapter_id, page)'],
-      columns: [_column_56, _column_66, _column_134, _column_62, _column_70],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, chapter_id, page)',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [
+        _column_135,
+        _column_149,
+        _column_66,
+        _column_134,
+        _column_62,
+        _column_70,
+      ],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape76 userSettings = Shape76(
+  late final Shape95 userSettings = Shape95(
     source: i0.VersionedTable(
       entityName: 'user_settings',
       withoutRowId: false,
       isStrict: false,
       tableConstraints: ['PRIMARY KEY (user_id)'],
-      columns: [_column_136, _column_71, _column_141, _column_142],
+      columns: [_column_138, _column_71, _column_151, _column_152],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape20 collectionSeries = Shape20(
+  late final Shape96 collectionSeries = Shape96(
     source: i0.VersionedTable(
       entityName: 'collection_series',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (collection_id, series_id)'],
-      columns: [_column_76, _column_25],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, collection_id, series_id)',
+        'FOREIGN KEY (server_instance_id, collection_id) REFERENCES collections(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_142, _column_140],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape54 collectionCovers = Shape54(
+  late final Shape97 collectionCovers = Shape97(
     source: i0.VersionedTable(
       entityName: 'collection_covers',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (collection_id)'],
-      columns: [_column_76, _column_134, _column_42],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, collection_id)',
+        'FOREIGN KEY (server_instance_id, collection_id) REFERENCES collections(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_142, _column_134, _column_42],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape24 readingListsChapters = Shape24(
+  late final Shape98 readingListsChapters = Shape98(
     source: i0.VersionedTable(
       entityName: 'reading_lists_chapters',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (reading_list_id, chapter_id)'],
-      columns: [_column_83, _column_56, _column_84],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, reading_list_id, chapter_id)',
+        'FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE',
+        'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_143, _column_149, _column_84],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape55 readingListCovers = Shape55(
+  late final Shape99 readingListCovers = Shape99(
     source: i0.VersionedTable(
       entityName: 'reading_list_covers',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (reading_list_id)'],
-      columns: [_column_83, _column_134, _column_42],
+      tableConstraints: [
+        'PRIMARY KEY (server_instance_id, reading_list_id)',
+        'FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_135, _column_143, _column_134, _column_42],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape77 sidenav = Shape77(
+  late final Shape100 sidenav = Shape100(
     source: i0.VersionedTable(
       entityName: 'sidenav',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (user_id, id)'],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, id)',
+        'FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE',
+      ],
       columns: [
-        _column_136,
+        _column_138,
+        _column_135,
         _column_4,
         _column_40,
         _column_84,
@@ -12291,15 +12472,16 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape78 smartFilters = Shape78(
+  late final Shape101 smartFilters = Shape101(
     source: i0.VersionedTable(
       entityName: 'smart_filters',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['UNIQUE (user_id, server_id)'],
+      tableConstraints: ['UNIQUE (user_id, server_instance_id, remote_id)'],
       columns: [
         _column_96,
-        _column_143,
+        _column_138,
+        _column_135,
         _column_136,
         _column_40,
         _column_101,
@@ -12311,14 +12493,14 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape79 dashboard = Shape79(
+  late final Shape102 dashboard = Shape102(
     source: i0.VersionedTable(
       entityName: 'dashboard',
       withoutRowId: false,
       isStrict: false,
       tableConstraints: ['PRIMARY KEY (user_id, id)'],
       columns: [
-        _column_136,
+        _column_138,
         _column_4,
         _column_40,
         _column_84,
@@ -12330,57 +12512,88 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
-  late final Shape80 onDeckRemoval = Shape80(
+  late final Shape103 onDeckRemoval = Shape103(
     source: i0.VersionedTable(
       entityName: 'on_deck_removal',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (user_id, series_id)'],
-      columns: [_column_136, _column_25, _column_64, _column_62],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, series_id)',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [_column_138, _column_135, _column_140, _column_64, _column_62],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape45 smartFilterSeries = Shape45(
+  late final Shape104 smartFilterSeries = Shape104(
     source: i0.VersionedTable(
       entityName: 'smart_filter_series',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (smart_filter_id, series_id)'],
-      columns: [_column_104, _column_25, _column_115],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, smart_filter_id, series_id)',
+        'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [
+        _column_138,
+        _column_135,
+        _column_104,
+        _column_140,
+        _column_115,
+      ],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape46 smartFilterReadingList = Shape46(
+  late final Shape105 smartFilterReadingList = Shape105(
     source: i0.VersionedTable(
       entityName: 'smart_filter_reading_list',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (smart_filter_id, reading_list_id)'],
-      columns: [_column_104, _column_83, _column_115],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, smart_filter_id, reading_list_id)',
+        'FOREIGN KEY (server_instance_id, reading_list_id) REFERENCES reading_lists(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [
+        _column_138,
+        _column_135,
+        _column_104,
+        _column_143,
+        _column_115,
+      ],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape47 smartFilterPerson = Shape47(
+  late final Shape106 smartFilterPerson = Shape106(
     source: i0.VersionedTable(
       entityName: 'smart_filter_person',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (smart_filter_id, person_id)'],
-      columns: [_column_104, _column_105, _column_115],
+      tableConstraints: [
+        'PRIMARY KEY (user_id, server_instance_id, smart_filter_id, person_id)',
+        'FOREIGN KEY (server_instance_id, person_id) REFERENCES people(server_instance_id, id) ON DELETE CASCADE',
+      ],
+      columns: [
+        _column_138,
+        _column_135,
+        _column_104,
+        _column_145,
+        _column_115,
+      ],
       attachedDatabase: database,
     ),
     alias: null,
   );
-  late final Shape56 serverFonts = Shape56(
+  late final Shape107 serverFonts = Shape107(
     source: i0.VersionedTable(
       entityName: 'server_fonts',
       withoutRowId: false,
       isStrict: false,
-      tableConstraints: ['PRIMARY KEY (id)'],
+      tableConstraints: ['PRIMARY KEY (server_instance_id, id)'],
       columns: [
+        _column_135,
         _column_4,
         _column_97,
         _column_40,
@@ -12394,12 +12607,184 @@ final class Schema19 extends i0.VersionedSchema {
     ),
     alias: null,
   );
+  final i1.Index userLibrariesServerInstanceLibraryIdx = i1.Index(
+    'user_libraries_server_instance_library_idx',
+    'CREATE INDEX user_libraries_server_instance_library_idx ON user_libraries (server_instance_id, library_id)',
+  );
+  final i1.Index seriesServerInstanceLibraryIdx = i1.Index(
+    'series_server_instance_library_idx',
+    'CREATE INDEX series_server_instance_library_idx ON series (server_instance_id, library_id)',
+  );
+  final i1.Index userSeriesServerInstanceSeriesIdx = i1.Index(
+    'user_series_server_instance_series_idx',
+    'CREATE INDEX user_series_server_instance_series_idx ON user_series (server_instance_id, series_id)',
+  );
+  final i1.Index userCollectionsServerInstanceCollectionIdx = i1.Index(
+    'user_collections_server_instance_collection_idx',
+    'CREATE INDEX user_collections_server_instance_collection_idx ON user_collections (server_instance_id, collection_id)',
+  );
+  final i1.Index userReadingListsServerInstanceListIdx = i1.Index(
+    'user_reading_lists_server_instance_list_idx',
+    'CREATE INDEX user_reading_lists_server_instance_list_idx ON user_reading_lists (server_instance_id, reading_list_id)',
+  );
+  final i1.Index seriesPeopleRolesServerInstancePersonIdx = i1.Index(
+    'series_people_roles_server_instance_person_idx',
+    'CREATE INDEX series_people_roles_server_instance_person_idx ON series_people_roles (server_instance_id, person_id)',
+  );
+  final i1.Index seriesGenresServerInstanceGenreIdx = i1.Index(
+    'series_genres_server_instance_genre_idx',
+    'CREATE INDEX series_genres_server_instance_genre_idx ON series_genres (server_instance_id, genre_id)',
+  );
+  final i1.Index seriesTagsServerInstanceTagIdx = i1.Index(
+    'series_tags_server_instance_tag_idx',
+    'CREATE INDEX series_tags_server_instance_tag_idx ON series_tags (server_instance_id, tag_id)',
+  );
+  final i1.Index volumesServerInstanceSeriesIdx = i1.Index(
+    'volumes_server_instance_series_idx',
+    'CREATE INDEX volumes_server_instance_series_idx ON volumes (server_instance_id, series_id)',
+  );
+  final i1.Index chaptersServerInstanceVolumeIdx = i1.Index(
+    'chapters_server_instance_volume_idx',
+    'CREATE INDEX chapters_server_instance_volume_idx ON chapters (server_instance_id, volume_id)',
+  );
+  final i1.Index chaptersServerInstanceSeriesIdx = i1.Index(
+    'chapters_server_instance_series_idx',
+    'CREATE INDEX chapters_server_instance_series_idx ON chapters (server_instance_id, series_id)',
+  );
+  final i1.Index userChaptersServerInstanceChapterIdx = i1.Index(
+    'user_chapters_server_instance_chapter_idx',
+    'CREATE INDEX user_chapters_server_instance_chapter_idx ON user_chapters (server_instance_id, chapter_id)',
+  );
+  final i1.Index chapterPeopleRolesServerInstancePersonIdx = i1.Index(
+    'chapter_people_roles_server_instance_person_idx',
+    'CREATE INDEX chapter_people_roles_server_instance_person_idx ON chapter_people_roles (server_instance_id, person_id)',
+  );
+  final i1.Index chapterGenresServerInstanceGenreIdx = i1.Index(
+    'chapter_genres_server_instance_genre_idx',
+    'CREATE INDEX chapter_genres_server_instance_genre_idx ON chapter_genres (server_instance_id, genre_id)',
+  );
+  final i1.Index chapterTagsServerInstanceTagIdx = i1.Index(
+    'chapter_tags_server_instance_tag_idx',
+    'CREATE INDEX chapter_tags_server_instance_tag_idx ON chapter_tags (server_instance_id, tag_id)',
+  );
+  final i1.Index readingProgressServerInstanceChapterIdx = i1.Index(
+    'reading_progress_server_instance_chapter_idx',
+    'CREATE INDEX reading_progress_server_instance_chapter_idx ON reading_progress (server_instance_id, chapter_id)',
+  );
+  final i1.Index readingProgressServerInstanceVolumeIdx = i1.Index(
+    'reading_progress_server_instance_volume_idx',
+    'CREATE INDEX reading_progress_server_instance_volume_idx ON reading_progress (server_instance_id, volume_id)',
+  );
+  final i1.Index readingProgressServerInstanceSeriesIdx = i1.Index(
+    'reading_progress_server_instance_series_idx',
+    'CREATE INDEX reading_progress_server_instance_series_idx ON reading_progress (server_instance_id, series_id)',
+  );
+  final i1.Index readingProgressServerInstanceLibraryIdx = i1.Index(
+    'reading_progress_server_instance_library_idx',
+    'CREATE INDEX reading_progress_server_instance_library_idx ON reading_progress (server_instance_id, library_id)',
+  );
+  final i1.Index wantToReadServerInstanceSeriesIdx = i1.Index(
+    'want_to_read_server_instance_series_idx',
+    'CREATE INDEX want_to_read_server_instance_series_idx ON want_to_read (server_instance_id, series_id)',
+  );
+  final i1.Index bookmarksServerInstanceSeriesIdx = i1.Index(
+    'bookmarks_server_instance_series_idx',
+    'CREATE INDEX bookmarks_server_instance_series_idx ON bookmarks (server_instance_id, series_id)',
+  );
+  final i1.Index bookmarksServerInstanceVolumeIdx = i1.Index(
+    'bookmarks_server_instance_volume_idx',
+    'CREATE INDEX bookmarks_server_instance_volume_idx ON bookmarks (server_instance_id, volume_id)',
+  );
+  final i1.Index bookmarksServerInstanceChapterIdx = i1.Index(
+    'bookmarks_server_instance_chapter_idx',
+    'CREATE INDEX bookmarks_server_instance_chapter_idx ON bookmarks (server_instance_id, chapter_id)',
+  );
+  final i1.Index annotationsServerInstanceSeriesIdx = i1.Index(
+    'annotations_server_instance_series_idx',
+    'CREATE INDEX annotations_server_instance_series_idx ON annotations (server_instance_id, series_id)',
+  );
+  final i1.Index annotationsServerInstanceVolumeIdx = i1.Index(
+    'annotations_server_instance_volume_idx',
+    'CREATE INDEX annotations_server_instance_volume_idx ON annotations (server_instance_id, volume_id)',
+  );
+  final i1.Index annotationsServerInstanceChapterIdx = i1.Index(
+    'annotations_server_instance_chapter_idx',
+    'CREATE INDEX annotations_server_instance_chapter_idx ON annotations (server_instance_id, chapter_id)',
+  );
+  final i1.Index annotationsServerInstanceLibraryIdx = i1.Index(
+    'annotations_server_instance_library_idx',
+    'CREATE INDEX annotations_server_instance_library_idx ON annotations (server_instance_id, library_id)',
+  );
+  final i1.Index collectionSeriesServerInstanceSeriesIdx = i1.Index(
+    'collection_series_server_instance_series_idx',
+    'CREATE INDEX collection_series_server_instance_series_idx ON collection_series (server_instance_id, series_id)',
+  );
+  final i1.Index readingListsChaptersServerInstanceChapterIdx = i1.Index(
+    'reading_lists_chapters_server_instance_chapter_idx',
+    'CREATE INDEX reading_lists_chapters_server_instance_chapter_idx ON reading_lists_chapters (server_instance_id, chapter_id)',
+  );
+  final i1.Index sidenavServerInstanceLibraryIdx = i1.Index(
+    'sidenav_server_instance_library_idx',
+    'CREATE INDEX sidenav_server_instance_library_idx ON sidenav (server_instance_id, library_id)',
+  );
+  final i1.Index dashboardSmartFilterIdx = i1.Index(
+    'dashboard_smart_filter_idx',
+    'CREATE INDEX dashboard_smart_filter_idx ON dashboard (smart_filter_id)',
+  );
+  final i1.Index onDeckRemovalServerInstanceSeriesIdx = i1.Index(
+    'on_deck_removal_server_instance_series_idx',
+    'CREATE INDEX on_deck_removal_server_instance_series_idx ON on_deck_removal (server_instance_id, series_id)',
+  );
+  final i1.Index smartFiltersServerInstanceIdx = i1.Index(
+    'smart_filters_server_instance_idx',
+    'CREATE INDEX smart_filters_server_instance_idx ON smart_filters (server_instance_id)',
+  );
+  final i1.Index smartFilterSeriesServerInstanceSeriesIdx = i1.Index(
+    'smart_filter_series_server_instance_series_idx',
+    'CREATE INDEX smart_filter_series_server_instance_series_idx ON smart_filter_series (server_instance_id, series_id)',
+  );
+  final i1.Index smartFilterSeriesSmartFilterIdx = i1.Index(
+    'smart_filter_series_smart_filter_idx',
+    'CREATE INDEX smart_filter_series_smart_filter_idx ON smart_filter_series (smart_filter_id)',
+  );
+  final i1.Index smartFilterReadingListServerInstanceListIdx = i1.Index(
+    'smart_filter_reading_list_server_instance_list_idx',
+    'CREATE INDEX smart_filter_reading_list_server_instance_list_idx ON smart_filter_reading_list (server_instance_id, reading_list_id)',
+  );
+  final i1.Index smartFilterReadingListSmartFilterIdx = i1.Index(
+    'smart_filter_reading_list_smart_filter_idx',
+    'CREATE INDEX smart_filter_reading_list_smart_filter_idx ON smart_filter_reading_list (smart_filter_id)',
+  );
+  final i1.Index smartFilterPersonServerInstancePersonIdx = i1.Index(
+    'smart_filter_person_server_instance_person_idx',
+    'CREATE INDEX smart_filter_person_server_instance_person_idx ON smart_filter_person (server_instance_id, person_id)',
+  );
+  final i1.Index smartFilterPersonSmartFilterIdx = i1.Index(
+    'smart_filter_person_smart_filter_idx',
+    'CREATE INDEX smart_filter_person_smart_filter_idx ON smart_filter_person (smart_filter_id)',
+  );
 }
 
 class Shape63 extends i0.VersionedTable {
   Shape63({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get id =>
       columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get created =>
+      columnsByName['created']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get lastModified =>
+      columnsByName['last_modified']! as i1.GeneratedColumn<int>;
+}
+
+class Shape64 extends i0.VersionedTable {
+  Shape64({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get remoteId =>
+      columnsByName['remote_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get username =>
       columnsByName['username']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<int> get created =>
@@ -12408,7 +12793,23 @@ class Shape63 extends i0.VersionedTable {
       columnsByName['last_modified']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<String> _column_135(String aliasedName) =>
+i1.GeneratedColumn<int> _column_135(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'server_instance_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL REFERENCES servers(id) ON DELETE CASCADE',
+    );
+i1.GeneratedColumn<int> _column_136(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'remote_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_137(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'username',
       aliasedName,
@@ -12417,15 +12818,39 @@ i1.GeneratedColumn<String> _column_135(String aliasedName) =>
       $customConstraints: 'NOT NULL',
     );
 
-class Shape64 extends i0.VersionedTable {
-  Shape64({required super.source, required super.alias}) : super.aliased();
+class Shape65 extends i0.VersionedTable {
+  Shape65({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get type =>
+      columnsByName['type']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get includeInDashboard =>
+      columnsByName['include_in_dashboard']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get includeInRecommended =>
+      columnsByName['include_in_recommended']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get includeInSearch =>
+      columnsByName['include_in_search']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get defaultLanguage =>
+      columnsByName['default_language']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get lastScanned =>
+      columnsByName['last_scanned']! as i1.GeneratedColumn<int>;
+}
+
+class Shape66 extends i0.VersionedTable {
+  Shape66({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get libraryId =>
       columnsByName['library_id']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<int> _column_136(String aliasedName) =>
+i1.GeneratedColumn<int> _column_138(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'user_id',
       aliasedName,
@@ -12434,21 +12859,82 @@ i1.GeneratedColumn<int> _column_136(String aliasedName) =>
       $customConstraints:
           'NOT NULL REFERENCES users(id) ON UPDATE CASCADE ON DELETE CASCADE',
     );
+i1.GeneratedColumn<int> _column_139(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'library_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
 
-class Shape65 extends i0.VersionedTable {
-  Shape65({required super.source, required super.alias}) : super.aliased();
+class Shape67 extends i0.VersionedTable {
+  Shape67({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get libraryId =>
+      columnsByName['library_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get originalName =>
+      columnsByName['original_name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get localizedName =>
+      columnsByName['localized_name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get sortName =>
+      columnsByName['sort_name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get format =>
+      columnsByName['format']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get pages =>
+      columnsByName['pages']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get wordCount =>
+      columnsByName['word_count']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get minHoursToRead =>
+      columnsByName['min_hours_to_read']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get maxHoursToRead =>
+      columnsByName['max_hours_to_read']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<double> get avgHoursToRead =>
+      columnsByName['avg_hours_to_read']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<int> get isBlacklisted =>
+      columnsByName['is_blacklisted']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get created =>
+      columnsByName['created']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get lastChapterAdded =>
+      columnsByName['last_chapter_added']! as i1.GeneratedColumn<int>;
+}
+
+class Shape68 extends i0.VersionedTable {
+  Shape68({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get seriesId =>
       columnsByName['series_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get lastSynced =>
       columnsByName['last_synced']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get remoteLastRead =>
       columnsByName['remote_last_read']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get isRecentlyAdded =>
+      columnsByName['is_recently_added']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get isRecentlyUpdated =>
+      columnsByName['is_recently_updated']! as i1.GeneratedColumn<int>;
 }
 
-class Shape66 extends i0.VersionedTable {
-  Shape66({required super.source, required super.alias}) : super.aliased();
+i1.GeneratedColumn<int> _column_140(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'series_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape69 extends i0.VersionedTable {
+  Shape69({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get id =>
       columnsByName['id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get title =>
@@ -12467,7 +12953,7 @@ class Shape66 extends i0.VersionedTable {
       columnsByName['last_modified']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<int> _column_137(String aliasedName) =>
+i1.GeneratedColumn<int> _column_141(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'promoted',
       aliasedName,
@@ -12477,16 +12963,29 @@ i1.GeneratedColumn<int> _column_137(String aliasedName) =>
       defaultValue: const i1.CustomExpression('0'),
     );
 
-class Shape67 extends i0.VersionedTable {
-  Shape67({required super.source, required super.alias}) : super.aliased();
+class Shape70 extends i0.VersionedTable {
+  Shape70({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get collectionId =>
       columnsByName['collection_id']! as i1.GeneratedColumn<int>;
 }
 
-class Shape68 extends i0.VersionedTable {
-  Shape68({required super.source, required super.alias}) : super.aliased();
+i1.GeneratedColumn<int> _column_142(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'collection_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape71 extends i0.VersionedTable {
+  Shape71({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get id =>
       columnsByName['id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get title =>
@@ -12507,42 +13006,211 @@ class Shape68 extends i0.VersionedTable {
       columnsByName['last_modified']! as i1.GeneratedColumn<int>;
 }
 
-class Shape69 extends i0.VersionedTable {
-  Shape69({required super.source, required super.alias}) : super.aliased();
+class Shape72 extends i0.VersionedTable {
+  Shape72({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get readingListId =>
       columnsByName['reading_list_id']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<int> _column_138(String aliasedName) =>
+i1.GeneratedColumn<int> _column_143(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'reading_list_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape73 extends i0.VersionedTable {
+  Shape73({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get seriesId =>
+      columnsByName['series_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get summary =>
+      columnsByName['summary']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get ageRating =>
+      columnsByName['age_rating']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get releaseYear =>
+      columnsByName['release_year']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get language =>
+      columnsByName['language']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get maxCount =>
+      columnsByName['max_count']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get totalCount =>
+      columnsByName['total_count']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get publicationStatus =>
+      columnsByName['publication_status']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get webLinks =>
+      columnsByName['web_links']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get lastUpdated =>
+      columnsByName['last_updated']! as i1.GeneratedColumn<int>;
+}
+
+class Shape74 extends i0.VersionedTable {
+  Shape74({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get seriesId =>
+      columnsByName['series_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get path =>
+      columnsByName['path']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get lastModified =>
+      columnsByName['last_modified']! as i1.GeneratedColumn<int>;
+}
+
+class Shape75 extends i0.VersionedTable {
+  Shape75({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get description =>
+      columnsByName['description']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get aliases =>
+      columnsByName['aliases']! as i1.GeneratedColumn<String>;
+}
+
+class Shape76 extends i0.VersionedTable {
+  Shape76({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get label =>
+      columnsByName['label']! as i1.GeneratedColumn<String>;
+}
+
+class Shape77 extends i0.VersionedTable {
+  Shape77({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get seriesMetadataId =>
+      columnsByName['series_metadata_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get personId =>
+      columnsByName['person_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get role =>
+      columnsByName['role']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<int> _column_144(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'series_metadata_id',
       aliasedName,
       false,
       type: i1.DriftSqlType.int,
-      $customConstraints:
-          'NOT NULL REFERENCES series_metadata(id) ON DELETE CASCADE',
+      $customConstraints: 'NOT NULL',
     );
-i1.GeneratedColumn<int> _column_139(String aliasedName) =>
+i1.GeneratedColumn<int> _column_145(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'person_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape78 extends i0.VersionedTable {
+  Shape78({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get seriesMetadataId =>
+      columnsByName['series_metadata_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get genreId =>
+      columnsByName['genre_id']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_146(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'genre_id',
       aliasedName,
       false,
       type: i1.DriftSqlType.int,
-      $customConstraints: 'NOT NULL REFERENCES genres(id) ON DELETE CASCADE',
+      $customConstraints: 'NOT NULL',
     );
-i1.GeneratedColumn<int> _column_140(String aliasedName) =>
+
+class Shape79 extends i0.VersionedTable {
+  Shape79({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get seriesMetadataId =>
+      columnsByName['series_metadata_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get tagId =>
+      columnsByName['tag_id']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_147(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'tag_id',
       aliasedName,
       false,
       type: i1.DriftSqlType.int,
-      $customConstraints: 'NOT NULL REFERENCES tags(id) ON DELETE CASCADE',
+      $customConstraints: 'NOT NULL',
     );
 
-class Shape70 extends i0.VersionedTable {
-  Shape70({required super.source, required super.alias}) : super.aliased();
+class Shape80 extends i0.VersionedTable {
+  Shape80({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get seriesId =>
+      columnsByName['series_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<double> get minNumber =>
+      columnsByName['min_number']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get maxNumber =>
+      columnsByName['max_number']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get wordCount =>
+      columnsByName['word_count']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get pages =>
+      columnsByName['pages']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get minHoursToRead =>
+      columnsByName['min_hours_to_read']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get maxHoursToRead =>
+      columnsByName['max_hours_to_read']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<double> get avgHoursToRead =>
+      columnsByName['avg_hours_to_read']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<int> get created =>
+      columnsByName['created']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get lastModified =>
+      columnsByName['last_modified']! as i1.GeneratedColumn<int>;
+}
+
+class Shape81 extends i0.VersionedTable {
+  Shape81({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get volumeId =>
+      columnsByName['volume_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get path =>
+      columnsByName['path']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get lastModified =>
+      columnsByName['last_modified']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_148(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'volume_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape82 extends i0.VersionedTable {
+  Shape82({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get id =>
       columnsByName['id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get volumeId =>
@@ -12599,10 +13267,12 @@ class Shape70 extends i0.VersionedTable {
       columnsByName['last_modified']! as i1.GeneratedColumn<int>;
 }
 
-class Shape71 extends i0.VersionedTable {
-  Shape71({required super.source, required super.alias}) : super.aliased();
+class Shape83 extends i0.VersionedTable {
+  Shape83({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get chapterId =>
       columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get remotePagesRead =>
@@ -12611,10 +13281,65 @@ class Shape71 extends i0.VersionedTable {
       columnsByName['remote_last_read']! as i1.GeneratedColumn<int>;
 }
 
-class Shape72 extends i0.VersionedTable {
-  Shape72({required super.source, required super.alias}) : super.aliased();
+i1.GeneratedColumn<int> _column_149(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'chapter_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape84 extends i0.VersionedTable {
+  Shape84({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get chapterId =>
+      columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get path =>
+      columnsByName['path']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get lastModified =>
+      columnsByName['last_modified']! as i1.GeneratedColumn<int>;
+}
+
+class Shape85 extends i0.VersionedTable {
+  Shape85({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get chapterId =>
+      columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get personId =>
+      columnsByName['person_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get role =>
+      columnsByName['role']! as i1.GeneratedColumn<String>;
+}
+
+class Shape86 extends i0.VersionedTable {
+  Shape86({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get chapterId =>
+      columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get genreId =>
+      columnsByName['genre_id']! as i1.GeneratedColumn<int>;
+}
+
+class Shape87 extends i0.VersionedTable {
+  Shape87({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get chapterId =>
+      columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get tagId =>
+      columnsByName['tag_id']! as i1.GeneratedColumn<int>;
+}
+
+class Shape88 extends i0.VersionedTable {
+  Shape88({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get chapterId =>
       columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get volumeId =>
@@ -12637,10 +13362,26 @@ class Shape72 extends i0.VersionedTable {
       columnsByName['dirty']! as i1.GeneratedColumn<int>;
 }
 
-class Shape73 extends i0.VersionedTable {
-  Shape73({required super.source, required super.alias}) : super.aliased();
+class Shape89 extends i0.VersionedTable {
+  Shape89({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get chapterId =>
+      columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get title =>
+      columnsByName['title']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get page =>
+      columnsByName['page']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get parentPage =>
+      columnsByName['parent_page']! as i1.GeneratedColumn<int>;
+}
+
+class Shape90 extends i0.VersionedTable {
+  Shape90({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get seriesId =>
       columnsByName['series_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get isWantToRead =>
@@ -12649,14 +13390,16 @@ class Shape73 extends i0.VersionedTable {
       columnsByName['dirty']! as i1.GeneratedColumn<int>;
 }
 
-class Shape74 extends i0.VersionedTable {
-  Shape74({required super.source, required super.alias}) : super.aliased();
+class Shape91 extends i0.VersionedTable {
+  Shape91({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get id =>
       columnsByName['id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
-  i1.GeneratedColumn<int> get serverId =>
-      columnsByName['server_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get remoteId =>
+      columnsByName['remote_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get seriesId =>
       columnsByName['series_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get volumeId =>
@@ -12677,8 +13420,73 @@ class Shape74 extends i0.VersionedTable {
       columnsByName['removed']! as i1.GeneratedColumn<int>;
 }
 
-class Shape75 extends i0.VersionedTable {
-  Shape75({required super.source, required super.alias}) : super.aliased();
+i1.GeneratedColumn<int> _column_150(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'remote_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+
+class Shape92 extends i0.VersionedTable {
+  Shape92({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get userId =>
+      columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get remoteId =>
+      columnsByName['remote_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get seriesId =>
+      columnsByName['series_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get volumeId =>
+      columnsByName['volume_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get chapterId =>
+      columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get libraryId =>
+      columnsByName['library_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get pageNumber =>
+      columnsByName['page_number']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get ownerUserId =>
+      columnsByName['owner_user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get ownerUsername =>
+      columnsByName['owner_username']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get xPath =>
+      columnsByName['x_path']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get endingXPath =>
+      columnsByName['ending_x_path']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get selectedText =>
+      columnsByName['selected_text']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get comment =>
+      columnsByName['comment']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get commentHtml =>
+      columnsByName['comment_html']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get context =>
+      columnsByName['context']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get highlightCount =>
+      columnsByName['highlight_count']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get containsSpoiler =>
+      columnsByName['contains_spoiler']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get selectedSlotIndex =>
+      columnsByName['selected_slot_index']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get likes =>
+      columnsByName['likes']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get ageRating =>
+      columnsByName['age_rating']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get created =>
+      columnsByName['created']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get lastModified =>
+      columnsByName['last_modified']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get dirty =>
+      columnsByName['dirty']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get removed =>
+      columnsByName['removed']! as i1.GeneratedColumn<int>;
+}
+
+class Shape93 extends i0.VersionedTable {
+  Shape93({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get slotNumber =>
@@ -12693,8 +13501,24 @@ class Shape75 extends i0.VersionedTable {
       columnsByName['alpha']! as i1.GeneratedColumn<double>;
 }
 
-class Shape76 extends i0.VersionedTable {
-  Shape76({required super.source, required super.alias}) : super.aliased();
+class Shape94 extends i0.VersionedTable {
+  Shape94({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get chapterId =>
+      columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get page =>
+      columnsByName['page']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get path =>
+      columnsByName['path']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get created =>
+      columnsByName['created']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get lastSync =>
+      columnsByName['last_sync']! as i1.GeneratedColumn<int>;
+}
+
+class Shape95 extends i0.VersionedTable {
+  Shape95({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get installVersion =>
@@ -12705,7 +13529,7 @@ class Shape76 extends i0.VersionedTable {
       columnsByName['on_deck_update_days']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<int> _column_141(String aliasedName) =>
+i1.GeneratedColumn<int> _column_151(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'on_deck_progress_days',
       aliasedName,
@@ -12714,7 +13538,7 @@ i1.GeneratedColumn<int> _column_141(String aliasedName) =>
       $customConstraints: 'NOT NULL DEFAULT 30',
       defaultValue: const i1.CustomExpression('30'),
     );
-i1.GeneratedColumn<int> _column_142(String aliasedName) =>
+i1.GeneratedColumn<int> _column_152(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'on_deck_update_days',
       aliasedName,
@@ -12724,10 +13548,58 @@ i1.GeneratedColumn<int> _column_142(String aliasedName) =>
       defaultValue: const i1.CustomExpression('7'),
     );
 
-class Shape77 extends i0.VersionedTable {
-  Shape77({required super.source, required super.alias}) : super.aliased();
+class Shape96 extends i0.VersionedTable {
+  Shape96({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get collectionId =>
+      columnsByName['collection_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get seriesId =>
+      columnsByName['series_id']! as i1.GeneratedColumn<int>;
+}
+
+class Shape97 extends i0.VersionedTable {
+  Shape97({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get collectionId =>
+      columnsByName['collection_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get path =>
+      columnsByName['path']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get lastModified =>
+      columnsByName['last_modified']! as i1.GeneratedColumn<int>;
+}
+
+class Shape98 extends i0.VersionedTable {
+  Shape98({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get readingListId =>
+      columnsByName['reading_list_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get chapterId =>
+      columnsByName['chapter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get order =>
+      columnsByName['order']! as i1.GeneratedColumn<int>;
+}
+
+class Shape99 extends i0.VersionedTable {
+  Shape99({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get readingListId =>
+      columnsByName['reading_list_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get path =>
+      columnsByName['path']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get lastModified =>
+      columnsByName['last_modified']! as i1.GeneratedColumn<int>;
+}
+
+class Shape100 extends i0.VersionedTable {
+  Shape100({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get id =>
       columnsByName['id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get name =>
@@ -12742,14 +13614,16 @@ class Shape77 extends i0.VersionedTable {
       columnsByName['library_id']! as i1.GeneratedColumn<int>;
 }
 
-class Shape78 extends i0.VersionedTable {
-  Shape78({required super.source, required super.alias}) : super.aliased();
+class Shape101 extends i0.VersionedTable {
+  Shape101({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get id =>
       columnsByName['id']! as i1.GeneratedColumn<int>;
-  i1.GeneratedColumn<int> get serverId =>
-      columnsByName['server_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get remoteId =>
+      columnsByName['remote_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<String> get name =>
       columnsByName['name']! as i1.GeneratedColumn<String>;
   i1.GeneratedColumn<String> get filter =>
@@ -12762,17 +13636,8 @@ class Shape78 extends i0.VersionedTable {
       columnsByName['created']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<int> _column_143(String aliasedName) =>
-    i1.GeneratedColumn<int>(
-      'server_id',
-      aliasedName,
-      false,
-      type: i1.DriftSqlType.int,
-      $customConstraints: 'NOT NULL',
-    );
-
-class Shape79 extends i0.VersionedTable {
-  Shape79({required super.source, required super.alias}) : super.aliased();
+class Shape102 extends i0.VersionedTable {
+  Shape102({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get id =>
@@ -12789,16 +13654,82 @@ class Shape79 extends i0.VersionedTable {
       columnsByName['smart_filter_id']! as i1.GeneratedColumn<int>;
 }
 
-class Shape80 extends i0.VersionedTable {
-  Shape80({required super.source, required super.alias}) : super.aliased();
+class Shape103 extends i0.VersionedTable {
+  Shape103({required super.source, required super.alias}) : super.aliased();
   i1.GeneratedColumn<int> get userId =>
       columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get seriesId =>
       columnsByName['series_id']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get dirty =>
       columnsByName['dirty']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get created =>
       columnsByName['created']! as i1.GeneratedColumn<int>;
+}
+
+class Shape104 extends i0.VersionedTable {
+  Shape104({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get userId =>
+      columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get smartFilterId =>
+      columnsByName['smart_filter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get seriesId =>
+      columnsByName['series_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get sortOrder =>
+      columnsByName['sort_order']! as i1.GeneratedColumn<int>;
+}
+
+class Shape105 extends i0.VersionedTable {
+  Shape105({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get userId =>
+      columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get smartFilterId =>
+      columnsByName['smart_filter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get readingListId =>
+      columnsByName['reading_list_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get sortOrder =>
+      columnsByName['sort_order']! as i1.GeneratedColumn<int>;
+}
+
+class Shape106 extends i0.VersionedTable {
+  Shape106({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get userId =>
+      columnsByName['user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get smartFilterId =>
+      columnsByName['smart_filter_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get personId =>
+      columnsByName['person_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get sortOrder =>
+      columnsByName['sort_order']! as i1.GeneratedColumn<int>;
+}
+
+class Shape107 extends i0.VersionedTable {
+  Shape107({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get serverInstanceId =>
+      columnsByName['server_instance_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get family =>
+      columnsByName['family']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get name =>
+      columnsByName['name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get provider =>
+      columnsByName['provider']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get fileName =>
+      columnsByName['file_name']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get style =>
+      columnsByName['style']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get weight =>
+      columnsByName['weight']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get path =>
+      columnsByName['path']! as i1.GeneratedColumn<String>;
 }
 
 i0.MigrationStepWithVersion migrationSteps({

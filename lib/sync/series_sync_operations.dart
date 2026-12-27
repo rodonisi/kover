@@ -11,11 +11,29 @@ import 'package:kover/mapping/dto/series_metadata_dto_mappings.dart';
 import 'package:kover/mapping/dto/volume_dto_mappings.dart';
 import 'package:kover/utils/logging.dart';
 
-class const SeriesSyncOperations({required final Openapi _client}) {
-  Future<Iterable<SeriesCompanion>> getAllSeries({int? libraryId}) async {
+class const SyncedSeries({
+  required final SeriesCompanion series,
+  final DateTime? remoteLastRead,
+  final bool isRecentlyAdded = false,
+  final bool isRecentlyUpdated = false,
+});
+
+class const SeriesSyncOperations({
+  required final Openapi _client,
+  required final int _serverInstanceId,
+  required final int _userId,
+}) {
+  Future<Iterable<SyncedSeries>> getAllSeries({int? libraryId}) async {
     final res = await _fetchAllSeries(libraryId: libraryId);
 
-    return res.map((dto) => dto.toSeriesCompanion());
+    return res.map(
+      (dto) => SyncedSeries(
+        series: dto.toSeriesCompanion(
+          serverInstanceId: _serverInstanceId,
+        ),
+        remoteLastRead: dto.remoteLastRead,
+      ),
+    );
   }
 
   /// Fetch the ids of all chapters belonging to [seriesId] from the server.
@@ -29,14 +47,21 @@ class const SeriesSyncOperations({required final Openapi _client}) {
     return res.body!.map((dto) => dto.id).whereType<int>().toList();
   }
 
-  Future<Iterable<SeriesCompanion>> getOnDeck() async {
+  Future<Iterable<SyncedSeries>> getOnDeck() async {
     final res = await _client.apiSeriesOnDeckPost();
 
     if (!res.isSuccessful || res.body == null) {
       throw Exception('Failed to load on deck series: ${res.error}');
     }
 
-    return res.body!.map((dto) => dto.toSeriesCompanion());
+    return res.body!.map(
+      (dto) => SyncedSeries(
+        series: dto.toSeriesCompanion(
+          serverInstanceId: _serverInstanceId,
+        ),
+        remoteLastRead: dto.remoteLastRead,
+      ),
+    );
   }
 
   Future<bool> removeFromOnDeck({required int seriesId}) async {
@@ -54,7 +79,7 @@ class const SeriesSyncOperations({required final Openapi _client}) {
     return res.isSuccessful;
   }
 
-  Future<Iterable<SeriesCompanion>> getRecentlyAdded() async {
+  Future<Iterable<SyncedSeries>> getRecentlyAdded() async {
     final res = await _client.apiSeriesRecentlyAddedV2Post(
       body: const SeriesFilterV2Dto(
         id: 0,
@@ -73,29 +98,46 @@ class const SeriesSyncOperations({required final Openapi _client}) {
     }
 
     return res.body!.map(
-      (dto) =>
-          dto.toSeriesCompanion().copyWith(isRecentlyAdded: const Value(true)),
+      (dto) => SyncedSeries(
+        series: dto.toSeriesCompanion(serverInstanceId: _serverInstanceId),
+        remoteLastRead: dto.remoteLastRead,
+        isRecentlyAdded: true,
+      ),
     );
   }
 
-  Future<Iterable<SeriesCompanion>> getRecentlyUpdated() async {
+  Future<Iterable<SyncedSeries>> getRecentlyUpdated() async {
     final res = await _client.apiSeriesRecentlyUpdatedSeriesPost();
 
     if (!res.isSuccessful || res.body == null) {
       throw Exception('Failed to load recently updated: ${res.error}');
     }
 
-    return res.body!.map((dto) => dto.toSeriesCompanion());
+    return res.body!.map(
+      (dto) => SyncedSeries(
+        series: dto.toSeriesCompanion(
+          serverInstanceId: _serverInstanceId,
+        ),
+        remoteLastRead: null,
+        isRecentlyUpdated: true,
+      ),
+    );
   }
 
-  Future<SeriesCompanion> getSeries(int seriesId) async {
+  Future<SyncedSeries> getSeries(int seriesId) async {
     final res = await _client.apiSeriesSeriesIdGet(seriesId: seriesId);
 
     if (!res.isSuccessful || res.body == null) {
       throw Exception('Failed to load series: ${res.error}');
     }
 
-    return res.body!.toSeriesCompanion();
+    final dto = res.body!;
+    return SyncedSeries(
+      series: dto.toSeriesCompanion(
+        serverInstanceId: _serverInstanceId,
+      ),
+      remoteLastRead: dto.remoteLastRead,
+    );
   }
 
   Future<Uint8List?> getSeriesCover(int seriesId) async {
@@ -125,7 +167,9 @@ class const SeriesSyncOperations({required final Openapi _client}) {
 
     final dto = res.body!;
 
-    return dto.toSeriesMetadataCompanions();
+    return dto.toSeriesMetadataCompanions(
+      serverInstanceId: _serverInstanceId,
+    );
   }
 
   /// Get volume [volumeId] with its chapters
@@ -136,7 +180,10 @@ class const SeriesSyncOperations({required final Openapi _client}) {
       throw Exception('Failed to load volume: ${res.error}');
     }
 
-    return res.body!.toVolumeCompanion();
+    return res.body!.toVolumeCompanion(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
   }
 
   Future<SeriesDetailCompanions> getSeriesDetail(
@@ -151,24 +198,44 @@ class const SeriesSyncOperations({required final Openapi _client}) {
     final dto = res.body!;
 
     final storyline = (dto.storylineChapters ?? []).map(
-      (c) => c.toChapterCompanions().replace(
-        seriesId: Value(seriesId),
-        isStoryline: const Value(true),
-      ),
+      (c) => c
+          .toChapterCompanions(
+            serverInstanceId: _serverInstanceId,
+            userId: _userId,
+          )
+          .replace(
+            seriesId: Value(seriesId),
+            isStoryline: const Value(true),
+          ),
     );
     final specials = (dto.specials ?? []).map(
-      (c) => c.toChapterCompanions().replace(
-        seriesId: Value(seriesId),
-        isSpecial: const Value(true),
-      ),
+      (c) => c
+          .toChapterCompanions(
+            serverInstanceId: _serverInstanceId,
+            userId: _userId,
+          )
+          .replace(
+            seriesId: Value(seriesId),
+            isSpecial: const Value(true),
+          ),
     );
     final chapters = (dto.chapters ?? []).map(
-      (c) => c.toChapterCompanions().replace(
-        seriesId: Value(seriesId),
-      ),
+      (c) => c
+          .toChapterCompanions(
+            serverInstanceId: _serverInstanceId,
+            userId: _userId,
+          )
+          .replace(
+            seriesId: Value(seriesId),
+          ),
     );
     final volumes = <VolumeWithChaptersCompanion>[
-      ...(dto.volumes ?? []).map((v) => v.toVolumeCompanion()),
+      ...(dto.volumes ?? []).map(
+        (v) => v.toVolumeCompanion(
+          serverInstanceId: _serverInstanceId,
+          userId: _userId,
+        ),
+      ),
     ];
 
     // Kavita leaves loose-leaf and special volumes out of the series detail

@@ -9,11 +9,13 @@ import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
+import '../../helpers/database_scope.dart';
 import '../../utils/storage/memory_storage_adapter.dart';
 import 'server_fonts_repository_test.mocks.dart';
 
 @GenerateNiceMocks([MockSpec<FontSyncOperations>()])
 void main() {
+  const server = 1;
   late AppDatabase database;
   late MemoryStorageAdapter storage;
   late MockFontSyncOperations client;
@@ -21,6 +23,7 @@ void main() {
 
   ServerFontsCompanion companion(int id, {String name = 'Inter'}) {
     return ServerFontsCompanion(
+      serverInstanceId: const Value(server),
       id: Value(id),
       family: const Value('Inter'),
       name: Value(name),
@@ -45,19 +48,21 @@ void main() {
     });
   }
 
-  setUp(() {
+  setUp(() async {
     database = AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
         closeStreamsSynchronously: true,
       ),
     );
+    await seedScope(database);
     storage = MemoryStorageAdapter();
     client = MockFontSyncOperations();
     repository = ServerFontsRepository(
       db: database,
       storage: storage,
       client: client,
+      serverInstanceId: server,
     );
   });
 
@@ -113,7 +118,10 @@ void main() {
         Uint8List.fromList([7, 1, 2]),
       ]);
       verifyNever(client.getServerFontBytes(any));
-      expect(await database.serverFontsDao.getAllIds(), [7, 8]);
+      expect(
+        await database.serverFontsDao.getAllIds(serverInstanceId: server),
+        [7, 8],
+      );
     },
   );
 
@@ -128,7 +136,10 @@ void main() {
       isEmpty,
     );
     verifyNever(client.getServerFontBytes(any));
-    expect(await database.serverFontsDao.getAllIds(), [7, 8]);
+    expect(await database.serverFontsDao.getAllIds(serverInstanceId: server), [
+      7,
+      8,
+    ]);
   });
 
   test('throws offline without deleting missing font rows', () async {
@@ -139,7 +150,10 @@ void main() {
     offline = true;
 
     await expectLater(repository.getBytesByFamily('Inter'), throwsStateError);
-    expect(await database.serverFontsDao.getAllIds(), [7, 8]);
+    expect(await database.serverFontsDao.getAllIds(serverInstanceId: server), [
+      7,
+      8,
+    ]);
   });
 
   test('refresh skips failed font faces and heals missing files', () async {
@@ -147,11 +161,16 @@ void main() {
     stubFonts(shouldFail: (id) => failBold && id == 8);
 
     await repository.refreshServerFonts();
-    expect(await database.serverFontsDao.getAllIds(), [7]);
+    expect(await database.serverFontsDao.getAllIds(serverInstanceId: server), [
+      7,
+    ]);
 
     failBold = false;
     await repository.refreshServerFonts();
-    expect(await database.serverFontsDao.getAllIds(), [7, 8]);
+    expect(await database.serverFontsDao.getAllIds(serverInstanceId: server), [
+      7,
+      8,
+    ]);
 
     await storage.writeBytes(StorageAdapter.serverFontKey(7), Uint8List(0));
     await storage.delete(StorageAdapter.serverFontKey(8));
@@ -175,7 +194,9 @@ void main() {
     stubFonts(ids: const [7]);
     await repository.refreshServerFonts();
 
-    expect(await database.serverFontsDao.getAllIds(), [7]);
+    expect(await database.serverFontsDao.getAllIds(serverInstanceId: server), [
+      7,
+    ]);
     expect(await storage.exists(StorageAdapter.serverFontKey(7)), isTrue);
     expect(await storage.exists(StorageAdapter.serverFontKey(8)), isFalse);
   });

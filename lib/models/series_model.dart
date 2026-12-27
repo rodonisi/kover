@@ -30,7 +30,10 @@ sealed class SeriesModel with _$SeriesModel {
   factory SeriesModel.fromJson(Map<String, Object?> json) =>
       _$SeriesModelFromJson(json);
 
-  factory SeriesModel.fromDatabaseModel(SeriesData table) {
+  factory SeriesModel.fromDatabaseModel(
+    SeriesData table, {
+    DateTime? lastSynced,
+  }) {
     return SeriesModel(
       id: table.id,
       libraryId: table.libraryId,
@@ -39,7 +42,7 @@ sealed class SeriesModel with _$SeriesModel {
       pages: table.pages,
       avgHoursToRead: table.avgHoursToRead ?? 0,
       wordCount: table.wordCount,
-      lastSynced: table.lastSynced,
+      lastSynced: lastSynced,
     );
   }
 }

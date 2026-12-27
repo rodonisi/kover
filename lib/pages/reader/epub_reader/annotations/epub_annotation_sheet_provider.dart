@@ -1,10 +1,9 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:kover/models/annotation_model.dart';
 import 'package:kover/models/book_chapter_model.dart';
 import 'package:kover/models/highlight_slot_model.dart';
 import 'package:kover/riverpod/providers/annotations.dart';
-import 'package:kover/riverpod/providers/auth.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/book.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -38,9 +37,7 @@ Future<EpubAnnotationSheetModel?> epubAnnotationSheet(
   final chaptersFuture = ref.watch(
     bookChaptersProvider(chapterId: chapterId).future,
   );
-  final currentUserId = ref.watch(
-    currentUserProvider.select((user) => user.value?.id),
-  );
+  final currentUserId = ref.watch(activeRemoteUserIdProvider);
 
   final (annotation, slots, chapters) = await (
     annotationFuture,

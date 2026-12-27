@@ -1,15 +1,20 @@
 import 'package:drift/drift.dart';
-import 'package:kover/database/tables/libraries.dart';
+import 'package:kover/database/tables/servers.dart';
 import 'package:kover/models/enums/format.dart';
 
 @DataClassName('SeriesData')
+@TableIndex(
+  name: 'series_server_instance_library_idx',
+  columns: {#serverInstanceId, #libraryId},
+)
 class Series extends Table {
-  IntColumn get id => integer()();
-  IntColumn get libraryId => integer().references(
-    Libraries,
+  IntColumn get serverInstanceId => integer().references(
+    Servers,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
+  IntColumn get id => integer()();
+  IntColumn get libraryId => integer()();
   TextColumn get name => text()();
   TextColumn get originalName => text().nullable()();
   TextColumn get localizedName => text().nullable()();
@@ -24,21 +29,14 @@ class Series extends Table {
   BoolColumn get isBlacklisted =>
       boolean().withDefault(const Constant(false))();
 
-  BoolColumn get isRecentlyAdded =>
-      boolean().withDefault(const Constant(false))();
-  BoolColumn get isRecentlyUpdated =>
-      boolean().withDefault(const Constant(false))();
-
   DateTimeColumn get created => dateTime()();
   DateTimeColumn get lastChapterAdded => dateTime().nullable()();
-  DateTimeColumn get lastSynced => dateTime().nullable()();
-  DateTimeColumn get remoteLastRead => dateTime().nullable()();
 
   @override
-  Set<Column> get primaryKey => {id};
+  Set<Column> get primaryKey => {serverInstanceId, id};
 
   @override
-  List<Set<Column>> get uniqueKeys => [
-    {id, libraryId},
+  List<String> get customConstraints => const [
+    'FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE',
   ];
 }

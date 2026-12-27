@@ -15,6 +15,8 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   /// Whether a bookmark exists for [page] of [chapterId] and is not marked as
   /// removed.
   Stream<bool> watchPageBookmark({
+    required int serverInstanceId,
+    required int userId,
     required int chapterId,
     required int page,
     int pageOffset = 0,
@@ -23,7 +25,9 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
     final query = selectOnly(bookmarks)
       ..addColumns([bookmarks.id])
       ..where(
-        bookmarks.chapterId.equals(chapterId) &
+        bookmarks.serverInstanceId.equals(serverInstanceId) &
+            bookmarks.userId.equals(userId) &
+            bookmarks.chapterId.equals(chapterId) &
             bookmarks.page.equals(page) &
             bookmarks.removed.equals(false) &
             bookmarks.imageOffset.equals(pageOffset) &
@@ -35,15 +39,23 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
   /// Every non-removed bookmark in the given scope, restricted to image
   /// chapters and ordered by chapter sort order then page.
   Stream<List<BookmarkData>> watchBookmarks({
+    required int serverInstanceId,
+    required int userId,
     int? seriesId,
     int? volumeId,
     int? chapterId,
   }) {
     final q =
         select(bookmarks).join([
-          innerJoin(chapters, chapters.id.equalsExp(bookmarks.chapterId)),
+          innerJoin(
+            chapters,
+            chapters.serverInstanceId.equalsExp(bookmarks.serverInstanceId) &
+                chapters.id.equalsExp(bookmarks.chapterId),
+          ),
         ])..where(
-          bookmarks.removed.equals(false) &
+          bookmarks.serverInstanceId.equals(serverInstanceId) &
+              bookmarks.userId.equals(userId) &
+              bookmarks.removed.equals(false) &
               isBookmarkableChapterFormat(chapters.format),
         );
 
@@ -67,12 +79,23 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
 
   /// Get every locally stored bookmark row that has been modified since the
   /// last sync.
-  Future<List<BookmarkData>> getDirtyBookmarks() {
-    return (select(bookmarks)..where((b) => b.dirty.equals(true))).get();
+  Future<List<BookmarkData>> getDirtyBookmarks({
+    required int serverInstanceId,
+    required int userId,
+  }) {
+    return (select(bookmarks)..where(
+          (b) =>
+              b.serverInstanceId.equals(serverInstanceId) &
+              b.userId.equals(userId) &
+              b.dirty.equals(true),
+        ))
+        .get();
   }
 
   /// Get the bookmark for [page] of [chapterId].
   Future<BookmarkData?> getBookmark({
+    required int serverInstanceId,
+    required int userId,
     required int chapterId,
     required int page,
     int imageOffset = 0,
@@ -81,6 +104,8 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
     return (select(bookmarks)
           ..where(
             (b) =>
+                b.serverInstanceId.equals(serverInstanceId) &
+                b.userId.equals(userId) &
                 b.chapterId.equals(chapterId) &
                 b.page.equals(page) &
                 b.imageOffset.equals(imageOffset) &
@@ -93,47 +118,100 @@ class BookmarkDao extends DatabaseAccessor<AppDatabase>
 
   /// Every locally stored, non-removed bookmark row, dirty and clean alike.
   /// Used to reconcile against the remote set during a full refresh.
-  Future<List<BookmarkData>> getBookmarks() {
-    return (select(bookmarks)..where((b) => b.removed.equals(false))).get();
+  Future<List<BookmarkData>> getBookmarks({
+    required int serverInstanceId,
+    required int userId,
+  }) {
+    return (select(bookmarks)..where(
+          (b) =>
+              b.serverInstanceId.equals(serverInstanceId) &
+              b.userId.equals(userId) &
+              b.removed.equals(false),
+        ))
+        .get();
   }
 
   /// Mark the bookmark with [id] as removed.
-  Future<void> markRemoved(int id) {
-    return (update(bookmarks)..where((b) => b.id.equals(id))).write(
-      const BookmarksCompanion(dirty: Value(true), removed: Value(true)),
-    );
+  Future<void> markRemoved(
+    int id, {
+    required int serverInstanceId,
+    required int userId,
+  }) {
+    return (update(bookmarks)..where(
+          (b) =>
+              b.id.equals(id) &
+              b.serverInstanceId.equals(serverInstanceId) &
+              b.userId.equals(userId),
+        ))
+        .write(
+          const BookmarksCompanion(dirty: Value(true), removed: Value(true)),
+        );
   }
 
   /// Delete the bookmarks with the given [ids] from the local database.
-  Future<void> deleteByIds(Iterable<int> ids) async {
-    await (delete(bookmarks)..where((b) => b.id.isIn(ids))).go();
+  Future<void> deleteByIds(
+    Iterable<int> ids, {
+    required int serverInstanceId,
+    required int userId,
+  }) async {
+    await (delete(bookmarks)..where(
+          (b) =>
+              b.serverInstanceId.equals(serverInstanceId) &
+              b.userId.equals(userId) &
+              b.id.isIn(ids),
+        ))
+        .go();
   }
 
   /// Mark the bookmarks with the given [ids] as clean, indicating that they have
   /// been successfully synced with the server.
-  Future<void> clearDirtyFlags(Iterable<int> ids) async {
-    await (update(bookmarks)..where((b) => b.id.isIn(ids))).write(
-      const BookmarksCompanion(dirty: Value(false)),
-    );
+  Future<void> clearDirtyFlags(
+    Iterable<int> ids, {
+    required int serverInstanceId,
+    required int userId,
+  }) async {
+    await (update(bookmarks)..where(
+          (b) =>
+              b.serverInstanceId.equals(serverInstanceId) &
+              b.userId.equals(userId) &
+              b.id.isIn(ids),
+        ))
+        .write(const BookmarksCompanion(dirty: Value(false)));
   }
 
-  /// Add or update a bookmark entry.
-  Future<BookmarkData> upsert(BookmarksCompanion entry) {
+  /// Add or update a bookmark entry in the given scope.
+  Future<BookmarkData> upsert(
+    BookmarksCompanion entry, {
+    required int serverInstanceId,
+    required int userId,
+  }) {
+    final scoped = entry.copyWith(
+      serverInstanceId: Value(serverInstanceId),
+      userId: Value(userId),
+    );
     return transaction(() async {
       final existing = await getBookmark(
-        chapterId: entry.chapterId.value,
-        page: entry.page.value,
-        imageOffset: entry.imageOffset.value,
-        xPath: entry.xPath.present ? entry.xPath.value : null,
+        serverInstanceId: serverInstanceId,
+        userId: userId,
+        chapterId: scoped.chapterId.value,
+        page: scoped.page.value,
+        imageOffset: scoped.imageOffset.present ? scoped.imageOffset.value : 0,
+        xPath: scoped.xPath.present ? scoped.xPath.value : null,
       );
-      final id = entry.id.present ? entry.id.value : existing?.id;
+      final id = scoped.id.present ? scoped.id.value : existing?.id;
       if (id != null) {
-        final rows = await (update(bookmarks)..where((b) => b.id.equals(id)))
-            .writeReturning(entry.copyWith(id: Value(id)));
+        final rows =
+            await (update(bookmarks)..where(
+                  (b) =>
+                      b.id.equals(id) &
+                      b.serverInstanceId.equals(serverInstanceId) &
+                      b.userId.equals(userId),
+                ))
+                .writeReturning(scoped.copyWith(id: Value(id)));
         return rows.single;
       }
       return into(bookmarks)
-          .insertReturning(entry.copyWith(id: const Value.absent()));
+          .insertReturning(scoped.copyWith(id: const Value.absent()));
     });
   }
 }

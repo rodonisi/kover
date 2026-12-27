@@ -5,8 +5,9 @@ import 'package:kover/models/enums/format.dart';
 import 'package:kover/utils/extensions/date_time.dart';
 
 extension SeriesDtoMappings on SeriesDto {
-  SeriesCompanion toSeriesCompanion() {
+  SeriesCompanion toSeriesCompanion({required int serverInstanceId}) {
     return SeriesCompanion(
+      serverInstanceId: Value(serverInstanceId),
       id: Value(id!),
       name: Value(name!),
       originalName: Value(originalName),
@@ -22,7 +23,8 @@ extension SeriesDtoMappings on SeriesDto {
       isBlacklisted: Value.absentIfNull(isBlacklisted),
       created: Value.absentIfNull(created?.normalizeUtc()),
       lastChapterAdded: Value.absentIfNull(lastChapterAddedUtc?.normalizeUtc()),
-      remoteLastRead: Value.absentIfNull(latestReadDate?.normalizeUtc()),
     );
   }
+
+  DateTime? get remoteLastRead => latestReadDate?.normalizeUtc();
 }

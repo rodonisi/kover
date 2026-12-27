@@ -17,6 +17,8 @@ import 'package:mockito/mockito.dart';
 import 'bookmark_repository_test.mocks.dart';
 
 void main() {
+  const server = 1;
+  const user = 1;
   late MockAppDatabase mockDb;
   late MockBookmarkDao mockDao;
   late MockChaptersDao mockChapterDao;
@@ -30,7 +32,12 @@ void main() {
     mockClient = MockBookmarkSyncOperations();
     when(mockDb.bookmarkDao).thenReturn(mockDao);
     when(mockDb.chaptersDao).thenReturn(mockChapterDao);
-    repo = BookmarkRepository(mockDb, mockClient);
+    repo = BookmarkRepository(
+      mockDb,
+      mockClient,
+      serverInstanceId: server,
+      userId: user,
+    );
   });
 
   BookmarkData storedBookmark({
@@ -44,7 +51,9 @@ void main() {
   }) {
     return BookmarkData(
       id: id,
-      serverId: serverId,
+      userId: user,
+      serverInstanceId: server,
+      remoteId: serverId,
       seriesId: 1,
       volumeId: 1,
       chapterId: 1,
@@ -59,14 +68,17 @@ void main() {
 
   test('addBookmark pushes and clears dirty on success', () async {
     final stored = storedBookmark(dirty: true);
-    when(mockDao.upsert(any)).thenAnswer((_) async => stored);
+    when(mockDao.upsert(any, serverInstanceId: server, userId: user))
+        .thenAnswer((_) async => stored);
     when(mockClient.add(any)).thenAnswer((_) async {});
 
     await repo.addBookmark(seriesId: 1, volumeId: 1, chapterId: 1, page: 2);
 
-    verify(mockDao.upsert(any)).called(1);
+    verify(mockDao.upsert(any, serverInstanceId: server, userId: user))
+        .called(1);
     verify(mockClient.add(any)).called(1);
-    verify(mockDao.clearDirtyFlags([1])).called(1);
+    verify(mockDao.clearDirtyFlags([1], serverInstanceId: server, userId: user))
+        .called(1);
   });
 
   test(
@@ -74,12 +86,19 @@ void main() {
     () async {
       final stored = storedBookmark(dirty: true);
       when(
-        mockDao.getBookmark(chapterId: 1, page: 2, imageOffset: 0),
+        mockDao.getBookmark(
+          serverInstanceId: server,
+          userId: user,
+          chapterId: 1,
+          page: 2,
+          imageOffset: 0,
+        ),
       ).thenAnswer((_) async => stored);
 
       await repo.removeBookmark(chapterId: 1, page: 2);
 
-      verify(mockDao.deleteByIds([1])).called(1);
+      verify(mockDao.deleteByIds([1], serverInstanceId: server, userId: user))
+          .called(1);
       verifyNever(mockClient.remove(any));
     },
   );
@@ -87,28 +106,49 @@ void main() {
   test('removeBookmark tombstones a synced row and pushes', () async {
     final stored = storedBookmark(serverId: 9);
     when(
-      mockDao.getBookmark(chapterId: 1, page: 2, imageOffset: 0),
+      mockDao.getBookmark(
+        serverInstanceId: server,
+        userId: user,
+        chapterId: 1,
+        page: 2,
+        imageOffset: 0,
+      ),
     ).thenAnswer((_) async => stored);
     when(mockClient.remove(any)).thenAnswer((_) async {});
 
     await repo.removeBookmark(chapterId: 1, page: 2);
 
-    verify(mockDao.markRemoved(1)).called(1);
+    verify(mockDao.markRemoved(1, serverInstanceId: server, userId: user))
+        .called(1);
     verify(mockClient.remove(any)).called(1);
-    verify(mockDao.deleteByIds([1])).called(1);
+    verify(mockDao.deleteByIds([1], serverInstanceId: server, userId: user))
+        .called(1);
   });
 
   test('removeBookmark failed push leaves tombstone intact', () async {
     final stored = storedBookmark(serverId: 9);
     when(
-      mockDao.getBookmark(chapterId: 1, page: 2, imageOffset: 0),
+      mockDao.getBookmark(
+        serverInstanceId: server,
+        userId: user,
+        chapterId: 1,
+        page: 2,
+        imageOffset: 0,
+      ),
     ).thenAnswer((_) async => stored);
     when(mockClient.remove(any)).thenThrow(Exception('boom'));
 
     await repo.removeBookmark(chapterId: 1, page: 2);
 
-    verify(mockDao.markRemoved(1)).called(1);
-    verifyNever(mockDao.deleteByIds(any));
+    verify(mockDao.markRemoved(1, serverInstanceId: server, userId: user))
+        .called(1);
+    verifyNever(
+      mockDao.deleteByIds(
+        any,
+        serverInstanceId: anyNamed('serverInstanceId'),
+        userId: anyNamed('userId'),
+      ),
+    );
   });
 
   test(
@@ -122,7 +162,7 @@ void main() {
         dirty: true,
         removed: true,
       );
-      when(mockDao.getDirtyBookmarks())
+      when(mockDao.getDirtyBookmarks(serverInstanceId: server, userId: user))
           .thenAnswer((_) async => [toAdd, toRemove]);
       when(mockClient.add(any)).thenAnswer((_) async {});
       when(mockClient.remove(any)).thenAnswer((_) async {});
@@ -131,8 +171,11 @@ void main() {
 
       verify(mockClient.add(any)).called(1);
       verify(mockClient.remove(any)).called(1);
-      verify(mockDao.deleteByIds([2])).called(1);
-      verify(mockDao.clearDirtyFlags([1])).called(1);
+      verify(mockDao.deleteByIds([2], serverInstanceId: server, userId: user))
+          .called(1);
+      verify(
+        mockDao.clearDirtyFlags([1], serverInstanceId: server, userId: user),
+      ).called(1);
     },
   );
 
@@ -157,12 +200,20 @@ void main() {
           ),
         ],
       );
-      when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
-      when(mockDao.getBookmarks()).thenAnswer((_) async => []);
+      when(
+        mockChapterDao.getExistingChapterIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).thenAnswer((_) async => {1});
+      when(mockDao.getBookmarks(serverInstanceId: server, userId: user))
+          .thenAnswer((_) async => []);
 
       await repo.refreshAllBookmarks();
 
-      final captured = verify(mockDao.upsert(captureAny)).captured;
+      final captured = verify(
+        mockDao.upsert(captureAny, serverInstanceId: server, userId: user),
+      ).captured;
       expect(captured, hasLength(1));
       expect((captured.single as BookmarksCompanion).chapterId.value, 1);
     },
@@ -181,15 +232,27 @@ void main() {
         ),
       ],
     );
-    when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
     when(
-      mockDao.getBookmark(chapterId: 1, page: 2, imageOffset: 0),
+      mockChapterDao.getExistingChapterIds(
+        serverInstanceId: server,
+        userId: user,
+      ),
+    ).thenAnswer((_) async => {1});
+    when(
+      mockDao.getBookmark(
+        serverInstanceId: server,
+        userId: user,
+        chapterId: 1,
+        page: 2,
+        imageOffset: 0,
+      ),
     ).thenAnswer((_) async => tombstone);
-    when(mockDao.getBookmarks()).thenAnswer((_) async => []);
+    when(mockDao.getBookmarks(serverInstanceId: server, userId: user))
+        .thenAnswer((_) async => []);
 
     await repo.refreshAllBookmarks();
 
-    verifyNever(mockDao.upsert(any));
+    verifyNever(mockDao.upsert(any, serverInstanceId: server, userId: user));
   });
 
   test(
@@ -207,12 +270,19 @@ void main() {
           ),
         ],
       );
-      when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
-      when(mockDao.getBookmarks()).thenAnswer((_) async => [stale]);
+      when(
+        mockChapterDao.getExistingChapterIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).thenAnswer((_) async => {1});
+      when(mockDao.getBookmarks(serverInstanceId: server, userId: user))
+          .thenAnswer((_) async => [stale]);
 
       await repo.refreshAllBookmarks();
 
-      verify(mockDao.deleteByIds([7])).called(1);
+      verify(mockDao.deleteByIds([7], serverInstanceId: server, userId: user))
+          .called(1);
     },
   );
 
@@ -222,13 +292,26 @@ void main() {
       final clean = storedBookmark(id: 7, serverId: 7, page: 5);
       final dirty = storedBookmark(id: 8, page: 9, dirty: true);
       when(mockClient.getAllBookmarks()).thenAnswer((_) async => []);
-      when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
-      when(mockDao.getBookmarks()).thenAnswer((_) async => [clean, dirty]);
+      when(
+        mockChapterDao.getExistingChapterIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).thenAnswer((_) async => {1});
+      when(mockDao.getBookmarks(serverInstanceId: server, userId: user))
+          .thenAnswer((_) async => [clean, dirty]);
 
       await repo.refreshAllBookmarks();
 
-      verify(mockDao.deleteByIds([7])).called(1);
-      verifyNever(mockDao.deleteByIds(argThat(contains(8))));
+      verify(mockDao.deleteByIds([7], serverInstanceId: server, userId: user))
+          .called(1);
+      verifyNever(
+        mockDao.deleteByIds(
+          argThat(contains(8)),
+          serverInstanceId: anyNamed('serverInstanceId'),
+          userId: anyNamed('userId'),
+        ),
+      );
     },
   );
 
@@ -249,19 +332,38 @@ void main() {
           ),
         ],
       );
-      when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
-      when(mockDao.getBookmarks()).thenAnswer((_) async => [epub, image]);
+      when(
+        mockChapterDao.getExistingChapterIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).thenAnswer((_) async => {1});
+      when(mockDao.getBookmarks(serverInstanceId: server, userId: user))
+          .thenAnswer((_) async => [epub, image]);
 
       await repo.refreshAllBookmarks();
 
-      verify(mockDao.deleteByIds([8])).called(1);
-      verifyNever(mockDao.deleteByIds(argThat(contains(7))));
+      verify(mockDao.deleteByIds([8], serverInstanceId: server, userId: user))
+          .called(1);
+      verifyNever(
+        mockDao.deleteByIds(
+          argThat(contains(7)),
+          serverInstanceId: anyNamed('serverInstanceId'),
+          userId: anyNamed('userId'),
+        ),
+      );
     },
   );
 
   test('watchBookmarks maps rows and forwards the scope', () async {
     when(
-      mockDao.watchBookmarks(seriesId: 1, volumeId: 2, chapterId: null),
+      mockDao.watchBookmarks(
+        serverInstanceId: server,
+        userId: user,
+        seriesId: 1,
+        volumeId: 2,
+        chapterId: null,
+      ),
     ).thenAnswer(
       (_) => Stream.value([storedBookmark(id: 3, page: 4)]),
     );
@@ -272,7 +374,13 @@ void main() {
     expect(list.single.id, 3);
     expect(list.single.page, 4);
     verify(
-      mockDao.watchBookmarks(seriesId: 1, volumeId: 2, chapterId: null),
+      mockDao.watchBookmarks(
+        serverInstanceId: server,
+        userId: user,
+        seriesId: 1,
+        volumeId: 2,
+        chapterId: null,
+      ),
     ).called(1);
   });
 }

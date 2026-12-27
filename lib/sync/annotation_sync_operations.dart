@@ -22,14 +22,6 @@ class AnnotationSyncOperations(final Openapi _client) {
     return res.body!;
   }
 
-  Future<UserDto> getCurrentUser() async {
-    final res = await _client.apiAccountGet();
-    if (!res.isSuccessful || res.body == null) {
-      throw Exception('Failed to load current user: ${res.error}');
-    }
-    return res.body!;
-  }
-
   /// Get all annotations for [chapterId].
   Future<List<AnnotationDto>> getChapterAnnotations(int chapterId) async {
     final res = await _client.apiAnnotationAllGet(chapterId: chapterId);

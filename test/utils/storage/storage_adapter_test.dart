@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
+import 'package:path/path.dart' as p;
 
 import 'memory_storage_adapter.dart';
 
@@ -125,6 +127,191 @@ void main() {
 
       await adapter.writeStream(streamKey, mutatedStream());
       expect(await adapter.readBytes(streamKey), [4, 5, 6]);
+    });
+  });
+
+  group('server namespaces', () {
+    test('scope relative keys under per-server physical keys', () async {
+      final base = MemoryStorageAdapter();
+      final server1 = StorageAdapter.scoped(base: base, serverInstanceId: 1);
+      final server2 = StorageAdapter.scoped(base: base, serverInstanceId: 2);
+      final key = StorageAdapter.chapterPageKey(4, 1);
+
+      await server1.writeBytes(key, Uint8List.fromList([1, 2, 3]));
+      await server2.writeBytes(key, Uint8List.fromList([4, 5]));
+
+      expect(await base.exists('servers/1/chapters/4/1'), isTrue);
+      expect(await base.exists('servers/2/chapters/4/1'), isTrue);
+      expect(await server1.readBytes(key), [1, 2, 3]);
+      expect(await server2.readBytes(key), [4, 5]);
+      expect(await server1.totalSizeBytes(), 3);
+      expect(await server2.totalSizeBytes(), 2);
+      expect(await base.totalSizeBytes(), 5);
+    });
+
+    test('isolates prefix deletes, clears and total size per server', () async {
+      final base = MemoryStorageAdapter();
+      final server1 = StorageAdapter.scoped(base: base, serverInstanceId: 1);
+      final server2 = StorageAdapter.scoped(base: base, serverInstanceId: 2);
+      final pageKey = StorageAdapter.chapterPageKey(4, 1);
+      final coverKey = StorageAdapter.coverKey(.series, 4);
+
+      await server1.writeBytes(pageKey, Uint8List.fromList([1, 2]));
+      await server1.writeBytes(coverKey, Uint8List.fromList([3]));
+      await server2.writeBytes(pageKey, Uint8List.fromList([4, 5]));
+      await server2.writeBytes(coverKey, Uint8List.fromList([6]));
+
+      await server1.deletePrefix(StorageAdapter.chapterDir(4));
+      expect(await server1.exists(pageKey), isFalse);
+      expect(await server1.exists(coverKey), isTrue);
+      expect(await server2.exists(pageKey), isTrue);
+
+      await server1.clear();
+      expect(await server1.exists(coverKey), isFalse);
+      expect(await server1.totalSizeBytes(), 0);
+      expect(await server2.exists(pageKey), isTrue);
+      expect(await server2.exists(coverKey), isTrue);
+      expect(await server2.totalSizeBytes(), 3);
+    });
+
+    test(
+      'removing a server namespace leaves other server files intact',
+      () async {
+        final base = MemoryStorageAdapter();
+        final server1 = StorageAdapter.scoped(base: base, serverInstanceId: 1);
+        final server2 = StorageAdapter.scoped(base: base, serverInstanceId: 2);
+        final key = StorageAdapter.serverFontKey(7);
+
+        await server1.writeBytes(key, Uint8List.fromList([1]));
+        await server2.writeBytes(key, Uint8List.fromList([2]));
+
+        await base.deletePrefix(StorageAdapter.serverNamespace(1));
+
+        expect(await base.exists('servers/1/fonts/server/7'), isFalse);
+        expect(await base.exists('servers/2/fonts/server/7'), isTrue);
+        expect(await server2.readBytes(key), [2]);
+      },
+    );
+
+    test(
+      'io adapter stores namespaced keys on disk and isolates deletes',
+      () async {
+        final dir = await Directory.systemTemp.createTemp(
+          'kover_storage_namespace_test',
+        );
+        addTearDown(() async {
+          if (await dir.exists()) await dir.delete(recursive: true);
+        });
+
+        final base = StorageAdapter(baseDir: dir.path);
+        final server1 = StorageAdapter.scoped(base: base, serverInstanceId: 1);
+        final server2 = StorageAdapter.scoped(base: base, serverInstanceId: 2);
+        final pageKey = StorageAdapter.chapterPageKey(12, 3);
+        final coverKey = StorageAdapter.coverKey(.series, 5);
+
+        await server1.writeBytes(pageKey, Uint8List.fromList([1, 2, 3]));
+        await server2.writeBytes(pageKey, Uint8List.fromList([9]));
+        await server1.writeBytes(coverKey, Uint8List.fromList([7]));
+
+        final physicalPage = File(
+          p.join(dir.path, 'servers', '1', 'chapters', '12', '3'),
+        );
+        expect(await physicalPage.readAsBytes(), [1, 2, 3]);
+        expect(
+          await server1.resolveFilePath(pageKey),
+          physicalPage.path,
+        );
+        expect(await server1.totalSizeBytes(), 4);
+        expect(await server2.totalSizeBytes(), 1);
+
+        await server1.deletePrefix(StorageAdapter.chaptersDir);
+        expect(await physicalPage.exists(), isFalse);
+        expect(
+          await File(
+            p.join(dir.path, 'servers', '1', 'covers', 'series', '5'),
+          ).exists(),
+          isTrue,
+        );
+        expect(
+          await File(
+            p.join(dir.path, 'servers', '2', 'chapters', '12', '3'),
+          ).exists(),
+          isTrue,
+        );
+
+        await base.deletePrefix(StorageAdapter.serverNamespace(1));
+        expect(
+          await Directory(p.join(dir.path, 'servers', '1')).exists(),
+          isFalse,
+        );
+        expect(
+          await File(
+            p.join(dir.path, 'servers', '2', 'chapters', '12', '3'),
+          ).exists(),
+          isTrue,
+        );
+      },
+    );
+
+    test('rejects unsafe keys, prefixes and namespaces', () async {
+      final base = MemoryStorageAdapter();
+      final adapter = StorageAdapter.scoped(base: base, serverInstanceId: 1);
+      final invalid = <String>[
+        '',
+        '/absolute',
+        '../escape',
+        'chapters/../escape',
+        './relative',
+        'chapters//1',
+        r'chapters\1',
+        'C:/absolute',
+        '.',
+        'chapters/.',
+      ];
+
+      for (final key in invalid) {
+        expect(
+          () => adapter.writeBytes(key, Uint8List.fromList([1])),
+          throwsArgumentError,
+          reason: key,
+        );
+        expect(
+          () => adapter.readBytes(key),
+          throwsArgumentError,
+          reason: key,
+        );
+        expect(
+          () => adapter.exists(key),
+          throwsArgumentError,
+          reason: key,
+        );
+        expect(
+          () => adapter.delete(key),
+          throwsArgumentError,
+          reason: key,
+        );
+        if (key.isNotEmpty) {
+          await expectLater(
+            adapter.deletePrefix(key),
+            throwsArgumentError,
+            reason: key,
+          );
+        }
+      }
+      await adapter.deletePrefix('');
+      expect(await base.totalSizeBytes(), 0);
+
+      for (final namespace in invalid) {
+        expect(
+          () => StorageAdapter.scoped(
+            base: base,
+            serverInstanceId: 1,
+            namespace: namespace,
+          ),
+          throwsArgumentError,
+          reason: namespace,
+        );
+      }
     });
   });
 }

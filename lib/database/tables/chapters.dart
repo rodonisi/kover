@@ -1,22 +1,26 @@
 import 'package:drift/drift.dart';
-import 'package:kover/database/tables/series.dart';
-import 'package:kover/database/tables/volumes.dart';
+import 'package:kover/database/tables/servers.dart';
 import 'package:kover/models/enums/age_rating.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:kover/models/enums/publication_status.dart';
 
+@TableIndex(
+  name: 'chapters_server_instance_volume_idx',
+  columns: {#serverInstanceId, #volumeId},
+)
+@TableIndex(
+  name: 'chapters_server_instance_series_idx',
+  columns: {#serverInstanceId, #seriesId},
+)
 class Chapters extends Table {
+  IntColumn get serverInstanceId => integer().references(
+    Servers,
+    #id,
+    onDelete: .cascade,
+  )();
   IntColumn get id => integer()();
-  IntColumn get volumeId => integer().references(
-    Volumes,
-    #id,
-    onDelete: .cascade,
-  )();
-  IntColumn get seriesId => integer().references(
-    Series,
-    #id,
-    onDelete: .cascade,
-  )();
+  IntColumn get volumeId => integer()();
+  IntColumn get seriesId => integer()();
   TextColumn get title => text().nullable()();
   TextColumn get titleName => text().nullable()();
   TextColumn get description => text().nullable()();
@@ -44,10 +48,11 @@ class Chapters extends Table {
   DateTimeColumn get lastModified => dateTime()();
 
   @override
-  Set<Column<Object>>? get primaryKey => {id};
+  Set<Column<Object>>? get primaryKey => {serverInstanceId, id};
 
   @override
-  List<Set<Column<Object>>>? get uniqueKeys => [
-    {id, volumeId, seriesId},
+  List<String> get customConstraints => const [
+    'FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE',
+    'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
   ];
 }

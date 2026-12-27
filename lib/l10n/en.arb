@@ -134,7 +134,7 @@
     },
     "dataManagement": "Data Management",
     "@dataManagement": {
-        "description": "Label for the data management section"
+        "description": "Title for the data management section containing device download settings and active server data actions"
     },
     "downloadAllCovers": "Download All Covers",
     "@downloadAllCovers": {
@@ -182,27 +182,58 @@
     },
     "reclaimSpace": "Reclaim Space",
     "@reclaimSpace": {
-        "description": "Label for the reclaim space button"
+        "description": "Label for the button that compacts the shared local database used by all servers to reclaim disk space"
     },
-    "clearDownloads": "Clear Downloads",
+    "reclaimSpaceDescription": "Compacts the shared database file used by all servers and reclaims unused disk space.",
+    "@reclaimSpaceDescription": {
+        "description": "Explanation that reclaiming space affects the shared database used by all servers"
+    },
+    "sharedDatabaseActions": "Shared Database (All Servers)",
+    "@sharedDatabaseActions": {
+        "description": "Heading separating shared database maintenance from active server data actions"
+    },
+    "clearDownloads": "Clear Active Server Downloads",
     "@clearDownloads": {
-        "description": "Label for the clear downloads button"
+        "description": "Label for clearing downloaded files and download queues of all accounts on the active server"
     },
-    "clearCovers": "Clear Covers",
+    "clearDownloadsDialogTitle": "Clear active server downloads?",
+    "@clearDownloadsDialogTitle": {
+        "description": "Title for the confirmation dialog when clearing downloads of the active server"
+    },
+    "clearDownloadsDialogContent": "This clears downloaded files and download queues for all accounts on the active server. Covers and fonts for the active server, and all data for other servers, are kept. This cannot be undone.",
+    "@clearDownloadsDialogContent": {
+        "description": "Warning shown when confirming clearing downloads and queues for every account on the active server while covers and fonts are kept"
+    },
+    "clearCovers": "Clear Active Server Covers",
     "@clearCovers": {
-        "description": "Label for the clear covers button"
+        "description": "Label for clearing cached covers of the active server"
     },
-    "clearDatabase": "Clear Database",
+    "clearDatabase": "Clear Active Server Data",
     "@clearDatabase": {
-        "description": "Label for the clear database button"
+        "description": "Label for clearing all local data of the active server"
     },
-    "clearDatabaseDialogTitle": "Are you sure?",
+    "clearDatabaseDialogTitle": "Clear active server data?",
     "@clearDatabaseDialogTitle": {
-        "description": "Title for the clear database confirmation dialog"
+        "description": "Title for the confirmation dialog when clearing all local data of the active server"
     },
-    "clearDatabaseDialogContent": "This will clear the entire local database, including any unsynced progress and downloaded data. This action cannot be undone.",
+    "clearDatabaseDialogContent": "This clears all local data for the active server, including catalog data, covers, downloaded files, and unsynced progress, bookmarks, annotations, settings and download queues for every account on this server. Other servers and device settings are kept. This cannot be undone.",
     "@clearDatabaseDialogContent": {
-        "description": "Content for the clear database confirmation dialog"
+        "description": "Warning shown when confirming clearing all local data of the active server"
+    },
+    "dataManagementForServer": "Data actions apply to the active server: {server}",
+    "@dataManagementForServer": {
+        "description": "Shows which active server the data management actions below apply to",
+        "placeholders": {
+            "server": {
+                "description": "Display name of the active server",
+                "type": "String",
+                "example": "Home"
+            }
+        }
+    },
+    "noActiveServer": "No active server selected. Add or switch to a server in Settings to manage its data.",
+    "@noActiveServer": {
+        "description": "Message shown when data management actions cannot run because no server account is active"
     },
     "cancel": "Cancel",
     "@cancel": {
@@ -212,25 +243,37 @@
     "@databaseBusy": {
         "description": "Message shown when the database is busy with an operation"
     },
-    "databaseSize": "Database Size",
+    "databaseSize": "Storage Size",
     "@databaseSize": {
-        "description": "Label for the database size information"
+        "description": "Label for the combined shared database and active server storage size"
     },
-    "credentials": "Credentials",
-    "@credentials": {
-        "description": "Label for the credentials section in settings"
+    "databaseSizeDescription": "Includes the shared database file for all servers plus files stored for the active server.",
+    "@databaseSizeDescription": {
+        "description": "Explanation of what the storage size value includes"
     },
     "baseUrl": "Base URL",
     "@baseUrl": {
         "description": "Label for the base URL input field"
     },
     "apiKey": "API Key",
+    "apiKeyKeepCurrentHint": "Leave blank to keep current",
+    "@apiKeyKeepCurrentHint": {
+        "description": "Hint shown in the API key field when editing an account to keep the existing key"
+    },
     "@apiKey": {
         "description": "Label for the API key input field"
     },
+    "showApiKey": "Show API key",
+    "@showApiKey": {
+        "description": "Tooltip and semantic label for revealing the API key input"
+    },
+    "hideApiKey": "Hide API key",
+    "@hideApiKey": {
+        "description": "Tooltip and semantic label for hiding the API key input"
+    },
     "save": "Save",
     "@save": {
-        "description": "Label for the save credentials button"
+        "description": "Label for the save button in dialogs"
     },
     "sortBy": "Sort By",
     "@sortBy": {
@@ -410,9 +453,9 @@
     "@notSignedIn": {
         "description": "Heading text when user is not signed in"
     },
-    "noCredentialsDescription": "No credentials configured. Please add your server URL and API key in Settings.",
+    "noCredentialsDescription": "No active user. Add a user or choose one in Settings.",
     "@noCredentialsDescription": {
-        "description": "Description text when no credentials are configured"
+        "description": "Description text when no server account is active"
     },
     "openSettings": "Open Settings",
     "@openSettings": {
@@ -422,9 +465,9 @@
     "@connectionError": {
         "description": "Heading text when a connection error occurs"
     },
-    "connectionErrorDescription": "Failed to fetch user. Please check your credentials or try again.",
+    "connectionErrorDescription": "Failed to reach the server for the active account. Check the connection and API key, or try again.",
     "@connectionErrorDescription": {
-        "description": "Description text when a connection error occurs"
+        "description": "Description text when a connection error occurs for the active account"
     },
     "retry": "Retry",
     "@retry": {
@@ -644,10 +687,6 @@
     "summary": "Summary",
     "@summary": {
         "description": "Label for the summary section heading"
-    },
-    "showMore": "Show More",
-    "@showMore": {
-        "description": "Label for the show more button"
     },
     "showLess": "Show Less",
     "@showLess": {
@@ -939,13 +978,13 @@
     "@annotationSelectionUnsupported": {
         "description": "Error shown when the selected text cannot be turned into an annotation"
     },
-    "invalidCredentials": "Invalid Credentials",
+    "invalidCredentials": "Invalid API Key",
     "@invalidCredentials": {
-        "description": "User display error displayed when credentials are invalid"
+        "description": "Heading shown when the active account's API key is rejected"
     },
-    "invalidCredentialsDescription": "The server rejected the API key. Check your API key in Settings.",
+    "invalidCredentialsDescription": "The server rejected the active account's API key. Update the API key or switch to another account in Settings.",
     "@invalidCredentialsDescription": {
-        "description": "Instructions shown when the server rejected the API key"
+        "description": "Instructions shown when the server rejected the active account's API key"
     },
     "invalidCertificate": "Invalid Certificate",
     "@invalidCertificate": {
@@ -1201,5 +1240,145 @@
     "gotIt": "Got it",
     "@gotIt": {
         "description": "Label for the confirmation button in informational dialogs"
+    },
+    "servers": "Servers",
+    "@servers": {
+        "description": "Title of the servers and accounts section in settings"
+    },
+    "addServer": "Add Server",
+    "@addServer": {
+        "description": "Button label for adding a new Kavita server"
+    },
+    "editServer": "Edit Server",
+    "@editServer": {
+        "description": "Button label for editing a server's transport settings"
+    },
+    "removeServer": "Remove Server",
+    "@removeServer": {
+        "description": "Button label for removing a server"
+    },
+    "users": "Users",
+    "@users": {
+        "description": "Title of the saved users section in settings"
+    },
+    "noUsers": "No users added yet.",
+    "@noUsers": {
+        "description": "Empty state shown when no users are configured"
+    },
+    "addAccount": "Add User",
+    "@addAccount": {
+        "description": "Button label for adding a user"
+    },
+    "editAccount": "Edit User",
+    "@editAccount": {
+        "description": "Heading and action label for editing a user"
+    },
+    "switchAccount": "Switch",
+    "@switchAccount": {
+        "description": "Button label for switching to an account"
+    },
+    "active": "Active",
+    "@active": {
+        "description": "Label for the currently active server or account"
+    },
+    "noServers": "No servers added yet.",
+    "@noServers": {
+        "description": "Empty state shown when no servers are configured"
+    },
+    "noAccounts": "No accounts",
+    "@noAccounts": {
+        "description": "Label shown when a server has no saved accounts"
+    },
+    "removeAccount": "Remove User",
+    "@removeAccount": {
+        "description": "Button label for removing a local user"
+    },
+    "removeAccountDialogTitle": "Remove user?",
+    "@removeAccountDialogTitle": {
+        "description": "Title of the confirmation dialog for removing a user"
+    },
+    "removeAccountDialogContent": "This removes the user and its local data on this server, including unsynced reading progress, bookmarks, annotations, settings and its download queue. Downloaded files and catalog data for the server are kept. This cannot be undone.",
+    "@removeAccountDialogContent": {
+        "description": "Warning shown when confirming removal of a local user while other users remain on the server"
+    },
+    "removeLastAccountDialogContent": "This removes the user and all local data for its server, including unsynced reading progress, bookmarks, annotations, settings, downloads and cached files. Other servers are not affected. This cannot be undone.",
+    "@removeLastAccountDialogContent": {
+        "description": "Warning shown when confirming removal of the last user on a server, which also removes the server data"
+    },
+    "removeServerDialogTitle": "Remove server?",
+    "@removeServerDialogTitle": {
+        "description": "Title of the confirmation dialog for removing a server"
+    },
+    "removeServerDialogContent": "This removes the server, all of its accounts and all local data for it, including downloaded files, covers, fonts and unsynced reading progress, bookmarks, annotations, settings and download queues. Other servers and device settings are not affected. This cannot be undone.",
+    "@removeServerDialogContent": {
+        "description": "Warning shown when confirming removal of a server and all its accounts"
+    },
+    "serverName": "Server name (optional)",
+    "@serverName": {
+        "description": "Label for the optional display name field when adding or editing a server"
+    },
+    "invalidServerUrl": "Enter a valid server URL starting with http:// or https://.",
+    "@invalidServerUrl": {
+        "description": "Validation error shown when a server URL is not valid"
+    },
+    "serverUrlExists": "A server with this URL already exists.",
+    "@serverUrlExists": {
+        "description": "Validation error shown when the server URL is already configured"
+    },
+    "updateApiKey": "Update API Key",
+    "@updateApiKey": {
+        "description": "Action shown for updating the API key of an account"
+    },
+    "accountActions": "Account actions",
+    "@accountActions": {
+        "description": "Tooltip for the overflow menu with actions for a saved account"
+    },
+    "removalQueueCleanupFailed": "Removed, but its saved download queue could not be deleted.",
+    "@removalQueueCleanupFailed": {
+        "description": "Warning shown when removal completed but persisted download queues could not be cleaned up"
+    },
+    "removalStorageCleanupFailed": "Removed, but some local files could not be deleted.",
+    "@removalStorageCleanupFailed": {
+        "description": "Warning shown when removal completed but local server storage files could not be cleaned up"
+    },
+    "removalCleanupRetrySucceeded": "Cleanup completed.",
+    "@removalCleanupRetrySucceeded": {
+        "description": "Confirmation shown after retrying failed removal cleanup succeeded"
+    },
+    "serverRegistryErrorTitle": "Servers Unavailable",
+    "@serverRegistryErrorTitle": {
+        "description": "Title shown when the saved server registry could not be loaded"
+    },
+    "serverRegistryErrorDescription": "The saved server list could not be loaded. Retry, or check local storage and try again.",
+    "@serverRegistryErrorDescription": {
+        "description": "Description shown when the saved server registry could not be loaded"
+    },
+    "corruptServerRegistryTitle": "Server List Corrupted",
+    "@corruptServerRegistryTitle": {
+        "description": "Title shown when the saved server registry could not be decoded"
+    },
+    "corruptServerRegistryDescription": "The saved server list is corrupted and could not be read. Retry. If the problem persists, reset app data and add your servers again.",
+    "@corruptServerRegistryDescription": {
+        "description": "Description shown when the saved server registry is corrupted"
+    },
+    "switchServer": "Switch Server",
+    "@switchServer": {
+        "description": "Action shown for switching to another server's last active account"
+    },
+    "accountNotFound": "Account not found.",
+    "@accountNotFound": {
+        "description": "Error shown when an account no longer exists in the registry"
+    },
+    "apiKeyAccountMismatch": "This API key belongs to a different account on this server.",
+    "@apiKeyAccountMismatch": {
+        "description": "Error shown when updating an account's API key with a key for a different remote user"
+    },
+    "serverSettings": "Server Settings",
+    "@serverSettings": {
+        "description": "Action shown for editing the active server's transport settings"
+    },
+    "serverNotFound": "Server not found.",
+    "@serverNotFound": {
+        "description": "Error shown when a server no longer exists in the registry"
     }
 }

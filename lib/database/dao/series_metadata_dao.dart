@@ -4,10 +4,12 @@ import 'package:kover/database/dao/series_dao.dart';
 import 'package:kover/database/tables/genres.dart';
 import 'package:kover/database/tables/people.dart';
 import 'package:kover/database/tables/series_genres.dart';
+import 'package:kover/database/tables/series.dart';
 import 'package:kover/database/tables/series_metadata.dart';
 import 'package:kover/database/tables/series_people_roles.dart';
 import 'package:kover/database/tables/series_tags.dart';
 import 'package:kover/database/tables/tags.dart';
+import 'package:kover/database/tables/user_series.dart';
 import 'package:kover/models/enums/person_role.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -22,44 +24,103 @@ part 'series_metadata_dao.g.dart';
     SeriesPeopleRoles,
     SeriesGenres,
     SeriesTags,
+    Series,
+    UserSeries,
   ],
 )
 class SeriesMetadataDao extends DatabaseAccessor<AppDatabase>
     with _$SeriesMetadataDaoMixin {
   SeriesMetadataDao(super.attachedDatabase);
 
-  /// Get series metadata for series [seriesId]
-  Stream<SeriesMetadataWithRelations> watchSeriesMetadata(int seriesId) {
-    final metadataQuery = select(seriesMetadata)
-      ..where((t) => t.seriesId.equals(seriesId));
+  /// Get series metadata for series [seriesId] visible to the active user.
+  Stream<SeriesMetadataWithRelations> watchSeriesMetadata(
+    int seriesId, {
+    required int serverInstanceId,
+    required int userId,
+  }) {
+    final metadataQuery =
+        select(seriesMetadata).join([
+          innerJoin(
+            series,
+            series.serverInstanceId.equalsExp(
+                  seriesMetadata.serverInstanceId,
+                ) &
+                series.id.equalsExp(seriesMetadata.seriesId),
+          ),
+          innerJoin(
+            userSeries,
+            userSeries.serverInstanceId.equalsExp(series.serverInstanceId) &
+                userSeries.seriesId.equalsExp(series.id),
+          ),
+        ])..where(
+          seriesMetadata.serverInstanceId.equals(serverInstanceId) &
+              seriesMetadata.seriesId.equals(seriesId) &
+              userSeries.userId.equals(userId) &
+              series.id.isInQuery(
+                db.seriesDao.visibleSeriesIds(
+                  serverInstanceId: serverInstanceId,
+                  userId: userId,
+                ),
+              ),
+        );
 
-    return metadataQuery.watchSingleOrNull().whereNotNull().switchMap((
-      metadata,
-    ) {
+    return metadataQuery.watchSingleOrNull().whereNotNull().switchMap((row) {
+      final metadata = row.readTable(seriesMetadata);
       final tagsStream =
           (select(tags).join([
-                innerJoin(seriesTags, seriesTags.tagId.equalsExp(tags.id)),
-              ])..where(seriesTags.seriesMetadataId.equals(metadata.id)))
+                innerJoin(
+                  seriesTags,
+                  seriesTags.serverInstanceId.equalsExp(
+                        tags.serverInstanceId,
+                      ) &
+                      seriesTags.tagId.equalsExp(tags.id),
+                ),
+              ])..where(
+                seriesTags.serverInstanceId.equals(
+                      metadata.serverInstanceId,
+                    ) &
+                    seriesTags.seriesMetadataId.equals(metadata.id),
+              ))
               .watch()
-              .map((rows) => rows.map((r) => r.readTable(tags)).toList());
+              .map(
+                (rows) => rows.map((r) => r.readTable(tags)).toList(),
+              );
 
       final genresStream =
           (select(genres).join([
                 innerJoin(
                   seriesGenres,
-                  seriesGenres.genreId.equalsExp(genres.id),
+                  seriesGenres.serverInstanceId.equalsExp(
+                        genres.serverInstanceId,
+                      ) &
+                      seriesGenres.genreId.equalsExp(genres.id),
                 ),
-              ])..where(seriesGenres.seriesMetadataId.equals(metadata.id)))
+              ])..where(
+                seriesGenres.serverInstanceId.equals(
+                      metadata.serverInstanceId,
+                    ) &
+                    seriesGenres.seriesMetadataId.equals(metadata.id),
+              ))
               .watch()
-              .map((rows) => rows.map((r) => r.readTable(genres)).toList());
+              .map(
+                (rows) => rows.map((r) => r.readTable(genres)).toList(),
+              );
 
       final peopleStream =
           (select(people).join([
                 innerJoin(
                   seriesPeopleRoles,
-                  seriesPeopleRoles.personId.equalsExp(people.id),
+                  seriesPeopleRoles.serverInstanceId.equalsExp(
+                        people.serverInstanceId,
+                      ) &
+                      seriesPeopleRoles.personId.equalsExp(people.id),
                 ),
-              ])..where(seriesPeopleRoles.seriesMetadataId.equals(metadata.id)))
+              ])..where(
+                seriesPeopleRoles.serverInstanceId.equals(
+                      metadata.serverInstanceId,
+                    ) &
+                    seriesPeopleRoles.seriesMetadataId.equals(metadata.id),
+              ))
               .watch()
               .map((rows) {
                 final map = <PersonRole, List<PeopleData>>{};
@@ -98,15 +159,36 @@ class SeriesMetadataDao extends DatabaseAccessor<AppDatabase>
     });
   }
 
-  /// Get the list of series ids without metadata
-  Future<List<int>> getMissingSeriesIds() async {
+  /// Get the list of series ids without metadata visible to the active user.
+  Future<List<int>> getMissingSeriesIds({
+    required int serverInstanceId,
+    required int userId,
+  }) async {
     final query =
         select(series).join([
+            innerJoin(
+              userSeries,
+              userSeries.serverInstanceId.equalsExp(series.serverInstanceId) &
+                  userSeries.seriesId.equalsExp(series.id),
+            ),
             leftOuterJoin(
               seriesMetadata,
-              seriesMetadata.seriesId.equalsExp(series.id),
+              seriesMetadata.serverInstanceId.equalsExp(
+                    series.serverInstanceId,
+                  ) &
+                  seriesMetadata.seriesId.equalsExp(series.id),
             ),
           ])
+          ..where(
+            series.serverInstanceId.equals(serverInstanceId) &
+                userSeries.userId.equals(userId) &
+                series.id.isInQuery(
+                  db.seriesDao.visibleSeriesIds(
+                    serverInstanceId: serverInstanceId,
+                    userId: userId,
+                  ),
+                ),
+          )
           ..where(
             seriesMetadata.seriesId.isNull() |
                 seriesMetadata.lastUpdated.isSmallerThan(
@@ -114,8 +196,7 @@ class SeriesMetadataDao extends DatabaseAccessor<AppDatabase>
                 ),
           )
           ..orderBy([
-            OrderingTerm.desc(series.remoteLastRead),
-            OrderingTerm.desc(series.isRecentlyAdded),
+            OrderingTerm.desc(userSeries.isRecentlyAdded),
             OrderingTerm.desc(series.lastChapterAdded),
           ]);
 
@@ -124,46 +205,109 @@ class SeriesMetadataDao extends DatabaseAccessor<AppDatabase>
 
   /// Upsert batch of [SeriesMetadataCompanions]
   Future<void> upsertMetadataBatch(
-    Iterable<SeriesMetadataCompanions> metadata,
-  ) async {
-    final items = metadata.toList();
+    Iterable<SeriesMetadataCompanions> metadata, {
+    required int serverInstanceId,
+  }) async {
+    final items = metadata
+        .map(
+          (m) => SeriesMetadataCompanions(
+            metadata: m.metadata.copyWith(
+              serverInstanceId: Value(serverInstanceId),
+            ),
+            genres: m.genres.map(
+              (g) => g.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            writers: m.writers.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            coverArtists: m.coverArtists.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            publishers: m.publishers.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            characters: m.characters.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            pencillers: m.pencillers.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            inkers: m.inkers.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            imprints: m.imprints.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            colorists: m.colorists.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            letterers: m.letterers.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            editors: m.editors.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            translators: m.translators.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            teams: m.teams.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            locations: m.locations.map(
+              (p) => p.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+            tags: m.tags.map(
+              (t) => t.copyWith(serverInstanceId: Value(serverInstanceId)),
+            ),
+          ),
+        )
+        .toList();
+    if (items.isEmpty) return;
     final meta = items.map((m) => m.metadata);
     final metadataIds = items.map((m) => m.metadata.id.value);
-    final ps = items.expand(
-      (m) => [
-        ...m.writers,
-        ...m.coverArtists,
-        ...m.publishers,
-        ...m.characters,
-        ...m.pencillers,
-        ...m.inkers,
-        ...m.imprints,
-        ...m.colorists,
-        ...m.letterers,
-        ...m.editors,
-        ...m.translators,
-        ...m.teams,
-        ...m.locations,
-      ],
-    );
-    final peopleLinks = items.expand((m) => m.seriesPeopleRoles);
-    final gs = items.expand((m) => m.genres);
-    final genresLinks = items.expand((m) => m.seriesGenres);
-    final ts = items.expand((m) => m.tags);
-    final tagsLinks = items.expand((m) => m.seriesTags);
+    final ps = items
+        .expand(
+          (m) => [
+            ...m.writers,
+            ...m.coverArtists,
+            ...m.publishers,
+            ...m.characters,
+            ...m.pencillers,
+            ...m.inkers,
+            ...m.imprints,
+            ...m.colorists,
+            ...m.letterers,
+            ...m.editors,
+            ...m.translators,
+            ...m.teams,
+            ...m.locations,
+          ],
+        )
+        .toList();
+    final peopleLinks = items.expand((m) => m.seriesPeopleRoles).toList();
+    final gs = items.expand((m) => m.genres).toList();
+    final genresLinks = items.expand((m) => m.seriesGenres).toList();
+    final ts = items.expand((m) => m.tags).toList();
+    final tagsLinks = items.expand((m) => m.seriesTags).toList();
 
     await batch((batch) {
       batch.deleteWhere(
         seriesPeopleRoles,
-        (t) => t.seriesMetadataId.isIn(metadataIds),
+        (t) =>
+            t.serverInstanceId.equals(serverInstanceId) &
+            t.seriesMetadataId.isIn(metadataIds),
       );
       batch.deleteWhere(
         seriesGenres,
-        (t) => t.seriesMetadataId.isIn(metadataIds),
+        (t) =>
+            t.serverInstanceId.equals(serverInstanceId) &
+            t.seriesMetadataId.isIn(metadataIds),
       );
       batch.deleteWhere(
         seriesTags,
-        (t) => t.seriesMetadataId.isIn(metadataIds),
+        (t) =>
+            t.serverInstanceId.equals(serverInstanceId) &
+            t.seriesMetadataId.isIn(metadataIds),
       );
       batch.insertAllOnConflictUpdate(seriesMetadata, meta);
       batch.insertAllOnConflictUpdate(people, ps);
@@ -176,12 +320,18 @@ class SeriesMetadataDao extends DatabaseAccessor<AppDatabase>
   }
 
   Future<void> upsertMetadataAndDetails({
+    required int serverInstanceId,
+    required int userId,
     required SeriesMetadataCompanions metadata,
     required SeriesDetailCompanions details,
   }) async {
     await transaction(() async {
-      await upsertMetadataBatch([metadata]);
-      await attachedDatabase.seriesDao.upsertDetailsBatch([details]);
+      await upsertMetadataBatch([metadata], serverInstanceId: serverInstanceId);
+      await attachedDatabase.seriesDao.upsertDetailsBatch(
+        [details],
+        serverInstanceId: serverInstanceId,
+        userId: userId,
+      );
     });
   }
 }
@@ -228,6 +378,7 @@ class const SeriesMetadataCompanions({
     PersonRole role,
   ) {
     return SeriesPeopleRolesCompanion.insert(
+      serverInstanceId: metadata.serverInstanceId.value,
       seriesMetadataId: metadata.id.value,
       personId: person.id.value,
       role: role,
@@ -257,6 +408,7 @@ extension on SeriesMetadataCompanions {
   Iterable<SeriesGenresCompanion> get seriesGenres {
     return genres.map(
       (g) => SeriesGenresCompanion.insert(
+        serverInstanceId: metadata.serverInstanceId.value,
         seriesMetadataId: metadata.id.value,
         genreId: g.id.value,
       ),
@@ -266,6 +418,7 @@ extension on SeriesMetadataCompanions {
   Iterable<SeriesTagsCompanion> get seriesTags {
     return tags.map(
       (t) => SeriesTagsCompanion.insert(
+        serverInstanceId: metadata.serverInstanceId.value,
         seriesMetadataId: metadata.id.value,
         tagId: t.id.value,
       ),

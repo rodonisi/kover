@@ -4,29 +4,31 @@ import 'package:flutter/painting.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:kover/database/app_database.dart';
+import 'package:kover/models/server_registry.dart';
+import 'package:kover/riverpod/managers/active_work_coordinator.dart';
 import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
-import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/storage.dart';
+import 'package:kover/riverpod/repository/database_provider.dart';
 import 'package:kover/riverpod/repository/download_repository.dart';
+import 'package:kover/utils/logging.dart';
 import 'package:kover/utils/safe_platform.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+export 'package:kover/riverpod/repository/database_provider.dart';
+
 part 'database.freezed.dart';
 part 'database.g.dart';
 
-@Riverpod(keepAlive: true)
-AppDatabase database(Ref ref) {
-  final db = AppDatabase();
-  ref.onDispose(() {
-    db.close();
-  });
-  return db;
-}
-
+/// Reports the shared SQLite database file size plus the active server's
+/// namespaced storage size.
+///
+/// The single database file contains all servers, so its size is reported in
+/// full; storage files are scoped to the active server namespace.
 @riverpod
 Future<int?> databaseSize(Ref ref) async {
   ref.listen(clearOperationProvider, (_, _) => ref.invalidateSelf());
@@ -37,13 +39,13 @@ Future<int?> databaseSize(Ref ref) async {
     return null;
   }
 
-  final storage = ref.watch(storageAdapterProvider);
-  final settings = ref.watch(credentialsProvider).value;
-  final url = settings?.url;
-  if (url != null &&
-      settings?.apiKey != null &&
-      ref.watch(apiKeyProvider) != null &&
-      Uri.tryParse(url) != null) {
+  final serverInstanceId = ref.watch(activeServerInstanceIdProvider);
+  final credential = ref.watch(activeCredentialProvider);
+  if (credential != null &&
+      credential.apiKey.isNotEmpty &&
+      credential.url.isNotEmpty &&
+      Uri.tryParse(credential.url) != null &&
+      serverInstanceId != null) {
     final deletedSub = ref.watch(downloadRepositoryProvider).onDeleted.listen((
       _,
     ) {
@@ -51,6 +53,9 @@ Future<int?> databaseSize(Ref ref) async {
     });
     ref.onDispose(deletedSub.cancel);
   }
+  final storage = serverInstanceId == null
+      ? null
+      : ref.watch(storageAdapterProvider);
 
   final applicationSubbportDir = await getApplicationSupportDirectory();
   final dbPath = p.join(
@@ -65,7 +70,8 @@ Future<int?> databaseSize(Ref ref) async {
       // Sidecar files only exist while WAL mode is active.
     }
   }
-  return dbBytes + await storage.totalSizeBytes();
+  final storageBytes = storage == null ? 0 : await storage.totalSizeBytes();
+  return dbBytes + storageBytes;
 }
 
 @riverpod
@@ -78,28 +84,49 @@ class ClearDatabase extends _$ClearDatabase {
       return state.status;
     }
 
-    if (state.status != .idle) {
+    if (state.status != .idle && state.status != .error) {
       return .busy;
     }
 
     return .idle;
   }
 
+  /// Clears active server rows/files and resets queues for all accounts on
+  /// the captured server. Other servers' data, queues and device settings stay.
   Future<void> clearDatabase() async {
+    final serverInstanceId = ref.read(activeServerInstanceIdProvider);
+    if (serverInstanceId == null) return;
     final downloadManager = ref.read(downloadManagerProvider.notifier);
     final db = ref.read(databaseProvider);
     final storage = ref.read(storageAdapterProvider);
-    await ref
-        .read(clearOperationProvider.notifier)
-        .performOperation(
-          type: .clearDatabase,
-          operation: () async {
-            await downloadManager.cancelAll();
-            PaintingBinding.instance.imageCache.clear();
-            await db.clearDb();
-            await storage.clear();
-          },
+    final coordinator = ref.read(activeWorkCoordinatorProvider);
+    final accountIds = await _serverAccountIds(ref, db, serverInstanceId);
+    var shouldResume = false;
+    try {
+      await ref
+          .read(clearOperationProvider.notifier)
+          .performOperation(
+            type: .clearDatabase,
+            operation: () async {
+              shouldResume = true;
+              await coordinator.quiesce(
+                serverInstanceId: serverInstanceId,
+                accountIds: accountIds,
+              );
+              await downloadManager.clearQueuesForAccounts(accountIds);
+              PaintingBinding.instance.imageCache.clear();
+              await db.clearDb(serverInstanceId: serverInstanceId);
+              await storage.clear();
+            },
+          );
+    } finally {
+      if (shouldResume) {
+        await coordinator.resume(
+          serverInstanceId: serverInstanceId,
+          accountIds: accountIds,
         );
+      }
+    }
   }
 }
 
@@ -113,28 +140,49 @@ class ClearDownloads extends _$ClearDownloads {
       return state.status;
     }
 
-    if (state.status != .idle) {
+    if (state.status != .idle && state.status != .error) {
       return .busy;
     }
 
     return .idle;
   }
 
+  /// Clears downloaded files for the captured server and resets queues for all
+  /// accounts on that server. Covers, fonts and other servers stay untouched.
   Future<void> clearDownloads() async {
+    final serverInstanceId = ref.read(activeServerInstanceIdProvider);
+    if (serverInstanceId == null) return;
     final downloadManager = ref.read(downloadManagerProvider.notifier);
     final db = ref.read(databaseProvider);
     final storage = ref.read(storageAdapterProvider);
-    await ref
-        .read(clearOperationProvider.notifier)
-        .performOperation(
-          type: .clearDownloads,
-          operation: () async {
-            await downloadManager.cancelAll();
-            PaintingBinding.instance.imageCache.clear();
-            await db.clearDownloads();
-            await storage.deletePrefix(StorageAdapter.chaptersDir);
-          },
+    final coordinator = ref.read(activeWorkCoordinatorProvider);
+    final accountIds = await _serverAccountIds(ref, db, serverInstanceId);
+    var shouldResume = false;
+    try {
+      await ref
+          .read(clearOperationProvider.notifier)
+          .performOperation(
+            type: .clearDownloads,
+            operation: () async {
+              shouldResume = true;
+              await coordinator.quiesce(
+                serverInstanceId: serverInstanceId,
+                accountIds: accountIds,
+              );
+              await downloadManager.clearQueuesForAccounts(accountIds);
+              PaintingBinding.instance.imageCache.clear();
+              await db.clearDownloads(serverInstanceId: serverInstanceId);
+              await storage.deletePrefix(StorageAdapter.chaptersDir);
+            },
+          );
+    } finally {
+      if (shouldResume) {
+        await coordinator.resume(
+          serverInstanceId: serverInstanceId,
+          accountIds: accountIds,
         );
+      }
+    }
   }
 }
 
@@ -148,27 +196,83 @@ class ClearCovers extends _$ClearCovers {
       return state.status;
     }
 
-    if (state.status != .idle) {
+    if (state.status != .idle && state.status != .error) {
       return .busy;
     }
 
     return .idle;
   }
 
+  /// Clears covers for the captured server. Download queues are preserved.
   Future<void> clearCovers() async {
+    final serverInstanceId = ref.read(activeServerInstanceIdProvider);
+    if (serverInstanceId == null) return;
     final db = ref.read(databaseProvider);
     final storage = ref.read(storageAdapterProvider);
-    await ref
-        .read(clearOperationProvider.notifier)
-        .performOperation(
-          type: .clearCovers,
-          operation: () async {
-            PaintingBinding.instance.imageCache.clear();
-            await db.clearCovers();
-            await storage.deletePrefix(StorageAdapter.coversDir);
-          },
+    final coordinator = ref.read(activeWorkCoordinatorProvider);
+    final accountIds = await _serverAccountIds(ref, db, serverInstanceId);
+    var shouldResume = false;
+    try {
+      await ref
+          .read(clearOperationProvider.notifier)
+          .performOperation(
+            type: .clearCovers,
+            operation: () async {
+              shouldResume = true;
+              await coordinator.quiesce(
+                serverInstanceId: serverInstanceId,
+                accountIds: accountIds,
+              );
+              PaintingBinding.instance.imageCache.clear();
+              await db.clearCovers(serverInstanceId: serverInstanceId);
+              await storage.deletePrefix(StorageAdapter.coversDir);
+            },
+          );
+    } finally {
+      if (shouldResume) {
+        await coordinator.resume(
+          serverInstanceId: serverInstanceId,
+          accountIds: accountIds,
         );
+      }
+    }
   }
+}
+
+/// Reads the registry only when it is already initialized, without triggering
+/// a load during data clearing. Async load failures are logged and skipped.
+ServerRegistryState? _readInitializedRegistry(Ref ref) {
+  // `exists` checks initialization without creating/mounting the provider.
+  if (!ref.read(serverRegistryProvider.exists)) return null;
+  final registry = ref.read(serverRegistryProvider);
+  if (registry.isLoading) return null;
+  if (registry.hasError) {
+    log.warning(
+      'could not read server registry during data clear',
+      attributes: {'error': registry.error},
+    );
+    return null;
+  }
+  return registry.value;
+}
+
+Future<Set<int>> _serverAccountIds(
+  Ref ref,
+  AppDatabase db,
+  int serverInstanceId,
+) async {
+  final users = await db.usersDao.getUsers();
+  final ids = <int>{
+    for (final user in users)
+      if (user.serverInstanceId == serverInstanceId) user.id,
+  };
+  final registry = _readInitializedRegistry(ref);
+  if (registry != null) {
+    ids.addAll(
+      registry.accountsForServer(serverInstanceId).map((account) => account.id),
+    );
+  }
+  return ids;
 }
 
 @riverpod
@@ -181,7 +285,7 @@ class ReclaimSpace extends _$ReclaimSpace {
       return state.status;
     }
 
-    if (state.status != .idle) {
+    if (state.status != .idle && state.status != .error) {
       return .busy;
     }
 
@@ -239,12 +343,12 @@ class ClearOperation extends _$ClearOperation {
     );
   }
 
-  Future<void> performOperation({
+  Future<bool> performOperation({
     required ClearOperationType type,
     Future<void> Function()? operation,
   }) async {
     final current = await future;
-    if (current.status != .idle) return;
+    if (current.status != .idle && current.status != .error) return false;
 
     final newState = ClearOperationState(
       status: .inProgress,
@@ -257,11 +361,18 @@ class ClearOperation extends _$ClearOperation {
         await operation();
       }
       state = AsyncData(newState.copyWith(status: .reclaimingSpace));
-      if (!ref.mounted) return;
+      if (!ref.mounted) return true;
       await ref.read(databaseProvider).vacuum();
       state = const AsyncData(ClearOperationState());
-    } catch (e) {
+    } catch (error, stacktrace) {
+      log.error(
+        'clear operation failed',
+        error: error,
+        stacktrace: stacktrace,
+        attributes: {'type': type.name},
+      );
       state = AsyncData(newState.copyWith(status: .error));
     }
+    return true;
   }
 }

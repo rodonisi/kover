@@ -4,13 +4,16 @@ import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/font_provider.dart' as provider_enum;
 
 extension EpubFontDtoMappings on EpubFontDto {
-  ServerFontsCompanion? toServerFontsCompanion() {
+  ServerFontsCompanion? toServerFontsCompanion({
+    required int serverInstanceId,
+  }) {
     final id = this.id;
     final family = this.family ?? name;
     if (id == null || family == null) return null;
 
     final provider = this.provider;
     return ServerFontsCompanion(
+      serverInstanceId: Value(serverInstanceId),
       id: Value(id),
       family: Value(family),
       name: Value.absentIfNull(name),

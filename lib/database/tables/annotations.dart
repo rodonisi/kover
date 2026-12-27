@@ -1,34 +1,43 @@
 import 'package:drift/drift.dart';
 import 'package:kover/database/converters/int_list_converter.dart';
-import 'package:kover/database/tables/chapters.dart';
-import 'package:kover/database/tables/libraries.dart';
-import 'package:kover/database/tables/series.dart';
-import 'package:kover/database/tables/volumes.dart';
+import 'package:kover/database/tables/servers.dart';
+import 'package:kover/database/tables/users.dart';
 import 'package:kover/models/enums/age_rating.dart';
 
+@TableIndex(
+  name: 'annotations_server_instance_series_idx',
+  columns: {#serverInstanceId, #seriesId},
+)
+@TableIndex(
+  name: 'annotations_server_instance_volume_idx',
+  columns: {#serverInstanceId, #volumeId},
+)
+@TableIndex(
+  name: 'annotations_server_instance_chapter_idx',
+  columns: {#serverInstanceId, #chapterId},
+)
+@TableIndex(
+  name: 'annotations_server_instance_library_idx',
+  columns: {#serverInstanceId, #libraryId},
+)
 class Annotations extends Table {
   IntColumn get id => integer().autoIncrement()();
-  IntColumn get serverId => integer().nullable()();
-  IntColumn get seriesId => integer().references(
-    Series,
+  IntColumn get userId => integer().references(
+    Users,
+    #id,
+    onDelete: .cascade,
+    onUpdate: .cascade,
+  )();
+  IntColumn get serverInstanceId => integer().references(
+    Servers,
     #id,
     onDelete: .cascade,
   )();
-  IntColumn get volumeId => integer().references(
-    Volumes,
-    #id,
-    onDelete: .cascade,
-  )();
-  IntColumn get chapterId => integer().references(
-    Chapters,
-    #id,
-    onDelete: .cascade,
-  )();
-  IntColumn get libraryId => integer().references(
-    Libraries,
-    #id,
-    onDelete: .cascade,
-  )();
+  IntColumn get remoteId => integer().nullable()();
+  IntColumn get seriesId => integer()();
+  IntColumn get volumeId => integer()();
+  IntColumn get chapterId => integer()();
+  IntColumn get libraryId => integer()();
   IntColumn get pageNumber => integer()();
   IntColumn get ownerUserId => integer()();
   TextColumn get ownerUsername => text().nullable()();
@@ -52,6 +61,14 @@ class Annotations extends Table {
 
   @override
   List<Set<Column<Object>>>? get uniqueKeys => [
-    {serverId},
+    {userId, serverInstanceId, remoteId},
+  ];
+
+  @override
+  List<String> get customConstraints => const [
+    'FOREIGN KEY (server_instance_id, series_id) REFERENCES series(server_instance_id, id) ON DELETE CASCADE',
+    'FOREIGN KEY (server_instance_id, volume_id) REFERENCES volumes(server_instance_id, id) ON DELETE CASCADE',
+    'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+    'FOREIGN KEY (server_instance_id, library_id) REFERENCES libraries(server_instance_id, id) ON DELETE CASCADE',
   ];
 }

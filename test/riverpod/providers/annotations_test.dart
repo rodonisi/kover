@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/models/annotation_draft.dart';
 import 'package:kover/models/chapter_model.dart';
 import 'package:kover/models/series_model.dart';
-import 'package:kover/models/user_model.dart';
 import 'package:kover/riverpod/providers/annotations.dart';
-import 'package:kover/riverpod/providers/auth.dart';
+import 'package:kover/models/server_registry.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/repository/annotation_repository.dart';
 import 'package:kover/riverpod/repository/chapters_repository.dart';
 import 'package:kover/riverpod/repository/series_repository.dart';
@@ -44,10 +44,15 @@ const _draft = AnnotationDraft(
   context: 'two and more',
 );
 
-class _FakeCurrentUser extends CurrentUser {
-  @override
-  Future<UserModel> build() async => const UserModel(id: 5, username: 'user');
-}
+final _account = AccountRecord(
+  id: 1,
+  serverInstanceId: 1,
+  remoteUserId: 5,
+  username: 'user',
+  apiKey: 'key',
+  createdAt: DateTime.utc(2026),
+  lastModified: DateTime.utc(2026),
+);
 
 void main() {
   provideDummy<ChapterModel>(_chapter);
@@ -69,7 +74,7 @@ void main() {
           annotationRepositoryProvider.overrideWithValue(annotations),
           chaptersRepositoryProvider.overrideWithValue(chapters),
           seriesRepositoryProvider.overrideWithValue(series),
-          currentUserProvider.overrideWith(_FakeCurrentUser.new),
+          activeAccountProvider.overrideWithValue(_account),
         ],
       );
     });

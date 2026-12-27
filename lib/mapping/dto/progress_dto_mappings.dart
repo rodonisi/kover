@@ -4,8 +4,13 @@ import 'package:kover/database/app_database.dart';
 import 'package:kover/utils/extensions/date_time.dart';
 
 extension ProgressDtoMappings on ProgressDto {
-  ReadingProgressCompanion toReadingProgressCompanion() {
+  ReadingProgressCompanion toReadingProgressCompanion({
+    required int serverInstanceId,
+    required int userId,
+  }) {
     return ReadingProgressCompanion(
+      serverInstanceId: Value(serverInstanceId),
+      userId: Value(userId),
       chapterId: Value(chapterId),
       volumeId: Value(volumeId),
       seriesId: Value(seriesId),

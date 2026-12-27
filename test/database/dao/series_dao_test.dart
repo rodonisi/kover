@@ -16,7 +16,11 @@ import 'package:kover/models/enums/publication_status.dart';
 import 'package:kover/utils/constants/data_constants.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 
+import '../../helpers/database_scope.dart';
+
 void main() {
+  const server = testServerInstanceId;
+  const user = testUserId;
   late AppDatabase database;
 
   setUp(() async {
@@ -26,6 +30,7 @@ void main() {
         closeStreamsSynchronously: true,
       ),
     );
+    await seedScope(database);
   });
 
   tearDown(() async {
@@ -37,9 +42,20 @@ void main() {
         .into(database.libraries)
         .insert(
           LibrariesCompanion.insert(
-            id: Value(id),
+            serverInstanceId: server,
+            id: id,
             name: 'lib$id',
             type: LibraryType.manga,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.userLibraries)
+        .insert(
+          UserLibrariesCompanion.insert(
+            userId: user,
+            serverInstanceId: server,
+            libraryId: id,
           ),
           mode: InsertMode.insertOrIgnore,
         );
@@ -57,6 +73,7 @@ void main() {
         .into(database.series)
         .insert(
           SeriesCompanion(
+            serverInstanceId: const Value(server),
             id: Value(id),
             libraryId: const Value(1),
             name: Value(name ?? 'name$id'),
@@ -65,9 +82,19 @@ void main() {
             created: Value(DateTime.now()),
             pages: Value(pages),
             lastChapterAdded: Value.absentIfNull(lastChapterAdded),
+          ),
+        );
+    await database
+        .into(database.userSeries)
+        .insert(
+          UserSeriesCompanion.insert(
+            userId: user,
+            serverInstanceId: server,
+            seriesId: id,
             lastSynced: Value.absentIfNull(lastSynced),
             remoteLastRead: Value.absentIfNull(remoteLastRead),
           ),
+          mode: InsertMode.insertOrIgnore,
         );
   }
 
@@ -77,9 +104,20 @@ void main() {
         .into(database.libraries)
         .insert(
           LibrariesCompanion.insert(
-            id: const Value(1),
+            serverInstanceId: server,
+            id: 1,
             name: 'L',
             type: LibraryType.manga,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.userLibraries)
+        .insert(
+          UserLibrariesCompanion.insert(
+            userId: user,
+            serverInstanceId: server,
+            libraryId: 1,
           ),
           mode: InsertMode.insertOrIgnore,
         );
@@ -87,7 +125,8 @@ void main() {
         .into(database.series)
         .insert(
           SeriesCompanion.insert(
-            id: Value(seriesId),
+            serverInstanceId: server,
+            id: seriesId,
             libraryId: 1,
             name: 'S$seriesId',
             format: Format.epub,
@@ -96,10 +135,21 @@ void main() {
           mode: InsertMode.insertOrIgnore,
         );
     await database
+        .into(database.userSeries)
+        .insert(
+          UserSeriesCompanion.insert(
+            userId: user,
+            serverInstanceId: server,
+            seriesId: seriesId,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
         .into(database.volumes)
         .insert(
           VolumesCompanion.insert(
-            id: Value(volumeId),
+            serverInstanceId: server,
+            id: volumeId,
             seriesId: seriesId,
             minNumber: 0,
             maxNumber: 0,
@@ -122,7 +172,8 @@ void main() {
         .into(database.chapters)
         .insert(
           ChaptersCompanion.insert(
-            id: Value(id),
+            serverInstanceId: server,
+            id: id,
             volumeId: volumeId,
             seriesId: seriesId,
             format: format,
@@ -138,6 +189,16 @@ void main() {
             pages: 3,
           ),
         );
+    await database
+        .into(database.userChapters)
+        .insert(
+          UserChaptersCompanion.insert(
+            userId: user,
+            serverInstanceId: server,
+            chapterId: id,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
   }
 
   Future<void> insertDownloadedPage(int chapterId) async {
@@ -145,6 +206,7 @@ void main() {
         .into(database.downloadedPages)
         .insert(
           DownloadedPagesCompanion.insert(
+            serverInstanceId: server,
             chapterId: chapterId,
             page: 0,
             path: StorageAdapter.chapterPageKey(chapterId, 0),
@@ -163,6 +225,8 @@ void main() {
         .into(database.bookmarks)
         .insert(
           BookmarksCompanion.insert(
+            serverInstanceId: server,
+            userId: user,
             seriesId: seriesId,
             volumeId: volumeId,
             chapterId: chapterId,
@@ -185,7 +249,9 @@ void main() {
         .into(database.readingProgress)
         .insert(
           ReadingProgressCompanion.insert(
-            chapterId: Value(chapterId),
+            userId: user,
+            serverInstanceId: server,
+            chapterId: chapterId,
             volumeId: volumeId,
             seriesId: seriesId,
             libraryId: 1,
@@ -205,6 +271,7 @@ void main() {
   }) {
     return ChapterWithRelationsCompanion(
       chapter: ChaptersCompanion(
+        serverInstanceId: const Value(server),
         id: Value(id),
         volumeId: Value(volumeId),
         seriesId: Value(seriesId),
@@ -219,6 +286,11 @@ void main() {
         publicationStatus: const Value(PublicationStatus.unknown),
         created: Value(DateTime.now()),
         lastModified: Value(DateTime.now()),
+      ),
+      userChapter: UserChaptersCompanion.insert(
+        userId: user,
+        serverInstanceId: server,
+        chapterId: id,
         remotePagesRead: Value(pagesRead),
         remoteLastRead: Value.absentIfNull(remoteLastRead),
       ),
@@ -281,12 +353,12 @@ void main() {
     int updateDays = DataConstants.onDeckUpdateDays,
   }) async {
     await database
-        .into(database.serverSettings)
+        .into(database.userSettings)
         .insertOnConflictUpdate(
-          ServerSettingsCompanion.insert(
-            key: DataConstants.serverSettingsKey,
-            onDeckProgressDays: progressDays,
-            onDeckUpdateDays: updateDays,
+          UserSettingsCompanion.insert(
+            userId: const Value(user),
+            onDeckProgressDays: Value(progressDays),
+            onDeckUpdateDays: Value(updateDays),
           ),
         );
   }
@@ -294,7 +366,13 @@ void main() {
   Future<void> insertOnDeckRemoval(int seriesId) async {
     await database
         .into(database.onDeckRemoval)
-        .insert(OnDeckRemovalCompanion.insert(seriesId: Value(seriesId)));
+        .insert(
+          OnDeckRemovalCompanion.insert(
+            userId: user,
+            serverInstanceId: server,
+            seriesId: seriesId,
+          ),
+        );
   }
 
   group('SeriesDao', () {
@@ -335,7 +413,10 @@ void main() {
             remoteLastRead: synced,
           );
 
-          final result = await database.seriesDao.getOutdatedDetailsSeriesIds();
+          final result = await database.seriesDao.getOutdatedDetailsSeriesIds(
+            serverInstanceId: server,
+            userId: user,
+          );
 
           expect(result.toSet(), equals({1, 3, 4}));
         },
@@ -356,7 +437,11 @@ void main() {
         await insertDownloadedPage(10);
 
         final result = await database.seriesDao
-            .allSeries(downloadedOnly: true)
+            .allSeries(
+              serverInstanceId: server,
+              userId: user,
+              downloadedOnly: true,
+            )
             .get();
 
         expect(result.map((s) => s.id).toSet(), equals({1}));
@@ -371,7 +456,11 @@ void main() {
         await insertChapter(20, seriesId: 2);
 
         final stream = database.seriesDao
-            .allSeries(downloadedOnly: true)
+            .allSeries(
+              serverInstanceId: server,
+              userId: user,
+              downloadedOnly: true,
+            )
             .watch()
             .map((rows) => rows.map((s) => s.id).toSet());
 
@@ -412,7 +501,11 @@ void main() {
           await insertBookmark(seriesId: 3, chapterId: 30, removed: true);
 
           final result = await database.seriesDao
-              .allSeries(bookmarkedOnly: true)
+              .allSeries(
+                serverInstanceId: server,
+                userId: user,
+                bookmarkedOnly: true,
+              )
               .get();
 
           expect(result.map((s) => s.id).toSet(), equals({1}));
@@ -444,7 +537,11 @@ void main() {
         await insertDownloadedPage(10);
 
         final result = await database.seriesDao
-            .watchOnDeck(downloadedOnly: true)
+            .watchOnDeck(
+              serverInstanceId: server,
+              userId: user,
+              downloadedOnly: true,
+            )
             .first;
 
         expect(result.map((s) => s.id).toSet(), equals({1}));
@@ -459,23 +556,27 @@ void main() {
 
         final remoteLastRead = DateTime(2024, 1, 1);
 
-        await database.seriesDao.upsertDetailsBatch([
-          detailWithChapters([
-            chapterWithProgress(
-              id: 10,
-              seriesId: 1,
-              pagesRead: 2,
-              remoteLastRead: remoteLastRead,
-            ),
-            chapterWithProgress(id: 20, seriesId: 1, pagesRead: 0),
-            chapterWithProgress(
-              id: 30,
-              seriesId: 1,
-              pagesRead: 3,
-              format: Format.image,
-            ),
-          ]),
-        ]);
+        await database.seriesDao.upsertDetailsBatch(
+          serverInstanceId: server,
+          userId: user,
+          [
+            detailWithChapters([
+              chapterWithProgress(
+                id: 10,
+                seriesId: 1,
+                pagesRead: 2,
+                remoteLastRead: remoteLastRead,
+              ),
+              chapterWithProgress(id: 20, seriesId: 1, pagesRead: 0),
+              chapterWithProgress(
+                id: 30,
+                seriesId: 1,
+                pagesRead: 3,
+                format: Format.image,
+              ),
+            ]),
+          ],
+        );
 
         final progress = await database.select(database.readingProgress).get();
 
@@ -501,11 +602,15 @@ void main() {
           pagesRead: 1,
         );
 
-        await database.seriesDao.upsertDetailsBatch([
-          detailWithChapters([
-            chapterWithProgress(id: 10, seriesId: 1, pagesRead: 2),
-          ]),
-        ]);
+        await database.seriesDao.upsertDetailsBatch(
+          serverInstanceId: server,
+          userId: user,
+          [
+            detailWithChapters([
+              chapterWithProgress(id: 10, seriesId: 1, pagesRead: 2),
+            ]),
+          ],
+        );
 
         final progress = await database
             .select(database.readingProgress)
@@ -526,6 +631,8 @@ void main() {
             .into(database.wantToRead)
             .insert(
               const WantToReadCompanion(
+                userId: Value(user),
+                serverInstanceId: Value(server),
                 seriesId: Value(1),
                 isWantToRead: Value(true),
               ),
@@ -534,6 +641,8 @@ void main() {
             .into(database.wantToRead)
             .insert(
               const WantToReadCompanion(
+                userId: Value(user),
+                serverInstanceId: Value(server),
                 seriesId: Value(2),
                 isWantToRead: Value(false),
                 dirty: Value(true),
@@ -543,35 +652,44 @@ void main() {
             .into(database.wantToRead)
             .insert(
               const WantToReadCompanion(
+                userId: Value(user),
+                serverInstanceId: Value(server),
                 seriesId: Value(3),
                 isWantToRead: Value(true),
                 dirty: Value(true),
               ),
             );
 
-        await database.seriesDao.reconcileWantToReadFromSeriesBatch([
-          SeriesCompanion(
-            id: const Value(2),
-            libraryId: const Value(1),
-            name: const Value('remote2'),
-            format: const Value(Format.epub),
-            created: Value(DateTime(2024)),
-          ),
-          SeriesCompanion(
-            id: const Value(3),
-            libraryId: const Value(1),
-            name: const Value('remote3'),
-            format: const Value(Format.epub),
-            created: Value(DateTime(2024)),
-          ),
-          SeriesCompanion(
-            id: const Value(4),
-            libraryId: const Value(1),
-            name: const Value('remote4'),
-            format: const Value(Format.epub),
-            created: Value(DateTime(2024)),
-          ),
-        ]);
+        await database.seriesDao.reconcileWantToReadFromSeriesBatch(
+          serverInstanceId: server,
+          userId: user,
+          [
+            SeriesCompanion(
+              serverInstanceId: const Value(server),
+              id: const Value(2),
+              libraryId: const Value(1),
+              name: const Value('remote2'),
+              format: const Value(Format.epub),
+              created: Value(DateTime(2024)),
+            ),
+            SeriesCompanion(
+              serverInstanceId: const Value(server),
+              id: const Value(3),
+              libraryId: const Value(1),
+              name: const Value('remote3'),
+              format: const Value(Format.epub),
+              created: Value(DateTime(2024)),
+            ),
+            SeriesCompanion(
+              serverInstanceId: const Value(server),
+              id: const Value(4),
+              libraryId: const Value(1),
+              name: const Value('remote4'),
+              format: const Value(Format.epub),
+              created: Value(DateTime(2024)),
+            ),
+          ],
+        );
 
         final rows = await database.select(database.wantToRead).get();
 
@@ -602,7 +720,8 @@ void main() {
             .into(database.volumes)
             .insert(
               VolumesCompanion.insert(
-                id: Value(id),
+                serverInstanceId: server,
+                id: id,
                 seriesId: seriesId,
                 minNumber: 1,
                 maxNumber: 1,
@@ -648,7 +767,8 @@ void main() {
             .into(database.seriesMetadata)
             .insert(
               SeriesMetadataCompanion.insert(
-                id: const Value(1),
+                serverInstanceId: server,
+                id: 1,
                 seriesId: 1,
                 ageRating: AgeRating.unknown,
                 maxCount: 1,
@@ -658,11 +778,18 @@ void main() {
             );
         await database
             .into(database.people)
-            .insert(PeopleCompanion.insert(id: const Value(1), name: 'p'));
+            .insert(
+              PeopleCompanion.insert(
+                serverInstanceId: server,
+                id: 1,
+                name: 'p',
+              ),
+            );
         await database
             .into(database.seriesPeopleRoles)
             .insert(
               SeriesPeopleRolesCompanion.insert(
+                serverInstanceId: server,
                 seriesMetadataId: 1,
                 personId: 1,
                 role: PersonRole.writer,
@@ -685,35 +812,40 @@ void main() {
         await insertLibrary(1);
         await insertSeries(1);
 
-        await database.seriesDao.upsertDetailsBatch([
-          SeriesDetailCompanions(
-            seriesId: 1,
-            storyline: const [],
-            specials: const [],
-            chapters: [
-              chapterWithProgress(
-                id: 10,
-                seriesId: 1,
-                pagesRead: 1,
-                volumeId: 112,
-              ),
-            ],
-            volumes: [
-              VolumeWithChaptersCompanion(
-                volume: VolumesCompanion.insert(
-                  id: const Value(112),
+        await database.seriesDao.upsertDetailsBatch(
+          serverInstanceId: server,
+          userId: user,
+          [
+            SeriesDetailCompanions(
+              seriesId: 1,
+              storyline: const [],
+              specials: const [],
+              chapters: [
+                chapterWithProgress(
+                  id: 10,
                   seriesId: 1,
-                  minNumber: -100000,
-                  maxNumber: -100000,
-                  pages: 10,
-                  created: DateTime.now(),
-                  lastModified: DateTime.now(),
+                  pagesRead: 1,
+                  volumeId: 112,
                 ),
-                chapters: const [],
-              ),
-            ],
-          ),
-        ]);
+              ],
+              volumes: [
+                VolumeWithChaptersCompanion(
+                  volume: VolumesCompanion.insert(
+                    serverInstanceId: server,
+                    id: 112,
+                    seriesId: 1,
+                    minNumber: -100000,
+                    maxNumber: -100000,
+                    pages: 10,
+                    created: DateTime.now(),
+                    lastModified: DateTime.now(),
+                  ),
+                  chapters: const [],
+                ),
+              ],
+            ),
+          ],
+        );
 
         final chapter = await database.select(database.chapters).getSingle();
         expect(chapter.volumeId, 112);
@@ -741,7 +873,8 @@ void main() {
             .into(database.seriesMetadata)
             .insert(
               SeriesMetadataCompanion.insert(
-                id: const Value(1),
+                serverInstanceId: server,
+                id: 1,
                 seriesId: 1,
                 ageRating: AgeRating.unknown,
                 maxCount: 1,
@@ -751,18 +884,25 @@ void main() {
             );
         await database
             .into(database.people)
-            .insert(PeopleCompanion.insert(id: const Value(1), name: 'p'));
+            .insert(
+              PeopleCompanion.insert(
+                serverInstanceId: server,
+                id: 1,
+                name: 'p',
+              ),
+            );
         await database
             .into(database.seriesPeopleRoles)
             .insert(
               SeriesPeopleRolesCompanion.insert(
+                serverInstanceId: server,
                 seriesMetadataId: 1,
                 personId: 1,
                 role: PersonRole.writer,
               ),
             );
 
-        await database.clearDb();
+        await database.clearDb(serverInstanceId: server);
 
         for (final table in <TableInfo<Table, Object>>[
           database.libraries,
@@ -792,9 +932,11 @@ void main() {
           await seedOnDeckSeries(1);
 
           final emissions = <List<int>>[];
-          final subscription = database.seriesDao.watchOnDeck().listen(
-            (rows) => emissions.add(rows.map((s) => s.id).toList()),
-          );
+          final subscription = database.seriesDao
+              .watchOnDeck(serverInstanceId: server, userId: user)
+              .listen(
+                (rows) => emissions.add(rows.map((s) => s.id).toList()),
+              );
           addTearDown(subscription.cancel);
 
           await pumpEventQueue();
@@ -805,7 +947,7 @@ void main() {
             ]),
           );
 
-          await database.clearDb();
+          await database.clearDb(serverInstanceId: server);
           await pumpEventQueue();
 
           expect(emissions.last, isEmpty);
@@ -865,10 +1007,15 @@ void main() {
 
           final expected = {2, 3, 5, 6};
 
-          final fetched = await dao.getOnDeck();
+          final fetched = await dao.getOnDeck(
+            serverInstanceId: server,
+            userId: user,
+          );
           expect(fetched.map((s) => s.id).toSet(), equals(expected));
 
-          final watched = await dao.watchOnDeck().first;
+          final watched = await dao
+              .watchOnDeck(serverInstanceId: server, userId: user)
+              .first;
           expect(watched.map((s) => s.id).toSet(), equals(expected));
         });
 
@@ -882,19 +1029,30 @@ void main() {
               lastChapterAdded: DateTime(2024),
             );
 
-            expect((await dao.getOnDeck()).map((s) => s.id), equals([1]));
+            expect(
+              (await dao.getOnDeck(
+                serverInstanceId: server,
+                userId: user,
+              )).map((s) => s.id),
+              equals([1]),
+            );
 
             final emissions = <List<int>>[];
-            final subscription = dao.watchOnDeck().listen(
-              (rows) => emissions.add(rows.map((s) => s.id).toList()),
-            );
+            final subscription = dao
+                .watchOnDeck(serverInstanceId: server, userId: user)
+                .listen(
+                  (rows) => emissions.add(rows.map((s) => s.id).toList()),
+                );
             addTearDown(subscription.cancel);
             await pumpEventQueue();
             expect(emissions.last, equals([1]));
 
             now = now.add(const Duration(days: 2));
 
-            expect(await dao.getOnDeck(), isEmpty);
+            expect(
+              await dao.getOnDeck(serverInstanceId: server, userId: user),
+              isEmpty,
+            );
 
             await (database.update(database.series)
                   ..where((tbl) => tbl.id.equals(1)))
@@ -902,7 +1060,12 @@ void main() {
             await pumpEventQueue();
             expect(emissions.last, isEmpty);
 
-            expect(await dao.watchOnDeck().first, isEmpty);
+            expect(
+              await dao
+                  .watchOnDeck(serverInstanceId: server, userId: user)
+                  .first,
+              isEmpty,
+            );
           },
         );
 
@@ -916,9 +1079,11 @@ void main() {
             );
 
             final emissions = <List<int>>[];
-            final subscription = dao.watchOnDeck().listen(
-              (rows) => emissions.add(rows.map((s) => s.id).toList()),
-            );
+            final subscription = dao
+                .watchOnDeck(serverInstanceId: server, userId: user)
+                .listen(
+                  (rows) => emissions.add(rows.map((s) => s.id).toList()),
+                );
             addTearDown(subscription.cancel);
 
             await pumpEventQueue();
@@ -936,10 +1101,9 @@ void main() {
             await pumpEventQueue();
             expect(emissions.last, isEmpty);
 
-            await (database.delete(database.serverSettings)..where(
-                  (tbl) => tbl.key.equals(DataConstants.serverSettingsKey),
-                ))
-                .go();
+            await (database.delete(
+              database.userSettings,
+            )..where((tbl) => tbl.userId.equals(user))).go();
             await pumpEventQueue();
             expect(emissions.last, equals([1]));
           },
@@ -953,9 +1117,11 @@ void main() {
           );
 
           final emissions = <List<int>>[];
-          final subscription = dao.watchOnDeck().listen(
-            (rows) => emissions.add(rows.map((s) => s.id).toList()),
-          );
+          final subscription = dao
+              .watchOnDeck(serverInstanceId: server, userId: user)
+              .listen(
+                (rows) => emissions.add(rows.map((s) => s.id).toList()),
+              );
           addTearDown(subscription.cancel);
 
           await pumpEventQueue();
@@ -965,10 +1131,9 @@ void main() {
           await pumpEventQueue();
           expect(emissions.last, equals([1]));
 
-          await (database.delete(database.serverSettings)..where(
-                (tbl) => tbl.key.equals(DataConstants.serverSettingsKey),
-              ))
-              .go();
+          await (database.delete(
+            database.userSettings,
+          )..where((tbl) => tbl.userId.equals(user))).go();
           await pumpEventQueue();
           expect(emissions.last, isEmpty);
         });
@@ -980,9 +1145,11 @@ void main() {
           await seedOnDeckSeries(1);
 
           final emissions = <List<int>>[];
-          final subscription = database.seriesDao.watchOnDeck().listen(
-            (rows) => emissions.add(rows.map((s) => s.id).toList()),
-          );
+          final subscription = database.seriesDao
+              .watchOnDeck(serverInstanceId: server, userId: user)
+              .listen(
+                (rows) => emissions.add(rows.map((s) => s.id).toList()),
+              );
           addTearDown(subscription.cancel);
 
           await pumpEventQueue();
@@ -1085,11 +1252,9 @@ void main() {
           );
 
           await expectEmission(
-            () =>
-                (database.delete(database.serverSettings)..where(
-                      (tbl) => tbl.key.equals(DataConstants.serverSettingsKey),
-                    ))
-                    .go(),
+            () => (database.delete(
+              database.userSettings,
+            )..where((tbl) => tbl.userId.equals(user))).go(),
             [1],
           );
 
@@ -1164,8 +1329,13 @@ void main() {
           );
           await insertDownloadedPage(60);
 
-          final fetched = await dao.getOnDeck();
-          final watched = await dao.watchOnDeck().first;
+          final fetched = await dao.getOnDeck(
+            serverInstanceId: server,
+            userId: user,
+          );
+          final watched = await dao
+              .watchOnDeck(serverInstanceId: server, userId: user)
+              .first;
 
           expect(fetched.map((s) => s.id).toList(), equals([6, 1, 3]));
           expect(
@@ -1177,25 +1347,52 @@ void main() {
             hasLength(1),
           );
 
-          final downloaded = await dao.watchOnDeck(downloadedOnly: true).first;
+          final downloaded = await dao
+              .watchOnDeck(
+                serverInstanceId: server,
+                userId: user,
+                downloadedOnly: true,
+              )
+              .first;
           expect(downloaded.map((s) => s.id).toList(), equals([6]));
 
-          final search = await dao.watchOnDeck(query: 'Alpha').first;
+          final search = await dao
+              .watchOnDeck(
+                serverInstanceId: server,
+                userId: user,
+                query: 'Alpha',
+              )
+              .first;
           expect(search.map((s) => s.id).toList(), equals([1]));
 
           final sorted = await dao
-              .watchOnDeck(orderBy: .name, direction: .ascending)
+              .watchOnDeck(
+                serverInstanceId: server,
+                userId: user,
+                orderBy: .name,
+                direction: .ascending,
+              )
               .first;
           expect(sorted.map((s) => s.id).toList(), equals([1, 3, 6]));
 
           final descending = await dao
-              .watchOnDeck(orderBy: .name, direction: .descending)
+              .watchOnDeck(
+                serverInstanceId: server,
+                userId: user,
+                orderBy: .name,
+                direction: .descending,
+              )
               .first;
           expect(descending.map((s) => s.id).toList(), equals([6, 3, 1]));
 
           await insertServerSettings(progressDays: 2, updateDays: 1);
-          final filtered = await dao.getOnDeck();
-          final filteredWatched = await dao.watchOnDeck().first;
+          final filtered = await dao.getOnDeck(
+            serverInstanceId: server,
+            userId: user,
+          );
+          final filteredWatched = await dao
+              .watchOnDeck(serverInstanceId: server, userId: user)
+              .first;
           expect(filtered.map((s) => s.id).toList(), equals([6, 1]));
           expect(
             filteredWatched.map((s) => s.id).toList(),
@@ -1209,7 +1406,9 @@ void main() {
         await seedOnDeckSeries(1);
 
         fakeAsync((async) {
-          final subscription = database.seriesDao.watchOnDeck().listen((_) {});
+          final subscription = database.seriesDao
+              .watchOnDeck(serverInstanceId: server, userId: user)
+              .listen((_) {});
           async.flushMicrotasks();
 
           expect(async.pendingTimers, isEmpty);

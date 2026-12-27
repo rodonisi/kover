@@ -9,7 +9,10 @@ import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/publication_status.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 
+import '../../helpers/database_scope.dart';
+
 void main() {
+  const server = testServerInstanceId;
   late AppDatabase database;
 
   setUp(() async {
@@ -21,13 +24,16 @@ void main() {
       ),
     );
 
+    await seedScope(database);
+
     // Parent rows referenced by the chapter fixtures below.
     final now = DateTime.now();
     await database
         .into(database.libraries)
         .insert(
           LibrariesCompanion.insert(
-            id: const Value(1),
+            serverInstanceId: server,
+            id: 1,
             name: 'L',
             type: LibraryType.manga,
           ),
@@ -37,7 +43,8 @@ void main() {
           .into(database.series)
           .insert(
             SeriesCompanion.insert(
-              id: Value(seriesId),
+              serverInstanceId: server,
+              id: seriesId,
               libraryId: 1,
               name: 'S$seriesId',
               format: Format.epub,
@@ -50,7 +57,8 @@ void main() {
           .into(database.volumes)
           .insert(
             VolumesCompanion.insert(
-              id: Value(volumeId),
+              serverInstanceId: server,
+              id: volumeId,
               seriesId: seriesId,
               minNumber: 0,
               maxNumber: 0,
@@ -64,7 +72,8 @@ void main() {
         .into(database.chapters)
         .insert(
           ChaptersCompanion.insert(
-            id: const Value(42),
+            serverInstanceId: server,
+            id: 42,
             volumeId: 0,
             seriesId: 0,
             format: .epub,
@@ -99,7 +108,8 @@ void main() {
                 .into(database.chapters)
                 .insert(
                   ChaptersCompanion.insert(
-                    id: const Value(chapterId),
+                    serverInstanceId: server,
+                    id: chapterId,
                     volumeId: 0,
                     seriesId: 0,
                     format: .epub,
@@ -121,6 +131,7 @@ void main() {
                   .into(database.downloadedPages)
                   .insert(
                     DownloadedPagesCompanion.insert(
+                      serverInstanceId: server,
                       chapterId: chapterId,
                       page: i,
                       path: StorageAdapter.chapterPageKey(chapterId, i),
@@ -129,7 +140,10 @@ void main() {
             }
 
             database.downloadDao
-                .isChapterDownloaded(chapterId: chapterId)
+                .isChapterDownloaded(
+                  serverInstanceId: server,
+                  chapterId: chapterId,
+                )
                 .getSingle()
                 .then((v) => result = v);
 
@@ -151,7 +165,8 @@ void main() {
                 .into(database.chapters)
                 .insert(
                   ChaptersCompanion.insert(
-                    id: const Value(chapterId),
+                    serverInstanceId: server,
+                    id: chapterId,
                     volumeId: 0,
                     seriesId: 0,
                     format: .pdf,
@@ -172,6 +187,7 @@ void main() {
                 .into(database.downloadedPages)
                 .insert(
                   DownloadedPagesCompanion.insert(
+                    serverInstanceId: server,
                     chapterId: chapterId,
                     page: 0,
                     path: StorageAdapter.chapterPageKey(chapterId, 0),
@@ -179,7 +195,10 @@ void main() {
                 );
 
             database.downloadDao
-                .isChapterDownloaded(chapterId: chapterId)
+                .isChapterDownloaded(
+                  serverInstanceId: server,
+                  chapterId: chapterId,
+                )
                 .getSingle()
                 .then((v) => result = v);
 
@@ -201,7 +220,8 @@ void main() {
                 .into(database.chapters)
                 .insert(
                   ChaptersCompanion.insert(
-                    id: const Value(chapterId),
+                    serverInstanceId: server,
+                    id: chapterId,
                     volumeId: 0,
                     seriesId: 0,
                     format: .epub,
@@ -223,6 +243,7 @@ void main() {
                   .into(database.downloadedPages)
                   .insert(
                     DownloadedPagesCompanion.insert(
+                      serverInstanceId: server,
                       chapterId: chapterId,
                       page: i,
                       path: StorageAdapter.chapterPageKey(chapterId, i),
@@ -231,7 +252,10 @@ void main() {
             }
 
             database.downloadDao
-                .isChapterDownloaded(chapterId: chapterId)
+                .isChapterDownloaded(
+                  serverInstanceId: server,
+                  chapterId: chapterId,
+                )
                 .getSingle()
                 .then((v) => result = v);
 
@@ -253,7 +277,8 @@ void main() {
                 .into(database.chapters)
                 .insert(
                   ChaptersCompanion.insert(
-                    id: const Value(chapterId),
+                    serverInstanceId: server,
+                    id: chapterId,
                     volumeId: 0,
                     seriesId: 0,
                     format: .pdf,
@@ -271,7 +296,10 @@ void main() {
                 );
 
             database.downloadDao
-                .isChapterDownloaded(chapterId: chapterId)
+                .isChapterDownloaded(
+                  serverInstanceId: server,
+                  chapterId: chapterId,
+                )
                 .getSingle()
                 .then((v) => result = v);
 
@@ -292,6 +320,7 @@ void main() {
               .into(database.downloadedPages)
               .insert(
                 DownloadedPagesCompanion.insert(
+                  serverInstanceId: server,
                   chapterId: chapterId,
                   page: page,
                   path: StorageAdapter.chapterPageKey(chapterId, page),
@@ -300,6 +329,7 @@ void main() {
         }
 
         final pages = await database.downloadDao.downloadedPageNumbers(
+          serverInstanceId: server,
           chapterId: chapterId,
         );
 
@@ -312,7 +342,10 @@ void main() {
         const chapterId = 42;
 
         final downloaded = await database.downloadDao
-            .isChapterDownloaded(chapterId: chapterId)
+            .isChapterDownloaded(
+              serverInstanceId: server,
+              chapterId: chapterId,
+            )
             .getSingle();
 
         expect(downloaded, isFalse);
@@ -322,7 +355,10 @@ void main() {
         const chapterId = 42;
 
         final percent = await database.downloadDao
-            .dowloadPercent(chapterId: chapterId)
+            .dowloadPercent(
+              serverInstanceId: server,
+              chapterId: chapterId,
+            )
             .getSingle();
 
         expect(percent, 0.0);
@@ -337,7 +373,8 @@ void main() {
               .into(database.chapters)
               .insert(
                 ChaptersCompanion.insert(
-                  id: Value(id),
+                  serverInstanceId: server,
+                  id: id,
                   volumeId: volId,
                   seriesId: serId,
                   format: .image,
@@ -354,7 +391,9 @@ void main() {
                 ),
               );
           await database.downloadDao.insertPage(
+            serverInstanceId: server,
             DownloadedPagesCompanion.insert(
+              serverInstanceId: server,
               chapterId: id,
               page: 0,
               path: StorageAdapter.chapterPageKey(id, 0),
@@ -362,25 +401,43 @@ void main() {
           );
         }
 
-        final volIds = await database.downloadDao.deleteVolume(volumeId: 1);
+        final volIds = await database.downloadDao.deleteVolume(
+          serverInstanceId: server,
+          volumeId: 1,
+        );
         expect(volIds, [10]);
         expect(
-          await database.downloadDao.downloadedPageNumbers(chapterId: 10),
+          await database.downloadDao.downloadedPageNumbers(
+            serverInstanceId: server,
+            chapterId: 10,
+          ),
           isEmpty,
         );
         expect(
-          await database.downloadDao.downloadedPageNumbers(chapterId: 11),
+          await database.downloadDao.downloadedPageNumbers(
+            serverInstanceId: server,
+            chapterId: 11,
+          ),
           {0},
         );
 
-        final serIds = await database.downloadDao.deleteSeries(seriesId: 1);
+        final serIds = await database.downloadDao.deleteSeries(
+          serverInstanceId: server,
+          seriesId: 1,
+        );
         expect(serIds.toSet(), {10, 11});
         expect(
-          await database.downloadDao.downloadedPageNumbers(chapterId: 11),
+          await database.downloadDao.downloadedPageNumbers(
+            serverInstanceId: server,
+            chapterId: 11,
+          ),
           isEmpty,
         );
         expect(
-          await database.downloadDao.downloadedPageNumbers(chapterId: 20),
+          await database.downloadDao.downloadedPageNumbers(
+            serverInstanceId: server,
+            chapterId: 20,
+          ),
           {0},
         );
       });

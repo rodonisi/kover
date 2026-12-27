@@ -2,34 +2,48 @@ import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/tables/chapters.dart';
 import 'package:kover/database/tables/download.dart';
+import 'package:kover/database/tables/series.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:rxdart/rxdart.dart';
 
 part 'download_dao.g.dart';
 
-@DriftAccessor(tables: [DownloadedPages, Chapters])
+@DriftAccessor(tables: [DownloadedPages, Chapters, Series])
 class DownloadDao extends DatabaseAccessor<AppDatabase>
     with _$DownloadDaoMixin {
   DownloadDao(super.attachedDatabase);
 
   JoinedSelectStatement<HasResultSet, dynamic> _downloadedPagesForChapterQuery({
+    required int serverInstanceId,
     required int chapterId,
   }) {
     final countColumn = downloadedPages.chapterId.count();
     return selectOnly(downloadedPages).join([
         leftOuterJoin(
           chapters,
-          chapters.id.equalsExp(downloadedPages.chapterId),
+          chapters.serverInstanceId.equalsExp(
+                downloadedPages.serverInstanceId,
+              ) &
+              chapters.id.equalsExp(downloadedPages.chapterId),
         ),
       ])
       ..addColumns([countColumn, chapters.pages, chapters.format])
-      ..where(downloadedPages.chapterId.equals(chapterId));
+      ..where(
+        downloadedPages.serverInstanceId.equals(serverInstanceId) &
+            downloadedPages.chapterId.equals(chapterId),
+      );
   }
 
   /// Returns whether ALL pages of a chapter [chapterId] are stored locally.
-  SingleSelectable<bool> isChapterDownloaded({required int chapterId}) {
+  SingleSelectable<bool> isChapterDownloaded({
+    required int serverInstanceId,
+    required int chapterId,
+  }) {
     final countColumn = downloadedPages.chapterId.count();
-    final query = _downloadedPagesForChapterQuery(chapterId: chapterId);
+    final query = _downloadedPagesForChapterQuery(
+      serverInstanceId: serverInstanceId,
+      chapterId: chapterId,
+    );
 
     return query.map((row) {
       final downloaded = row.read(countColumn) ?? 0;
@@ -44,20 +58,32 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Returns the page indices currently stored for chapter [chapterId].
-  Future<Set<int>> downloadedPageNumbers({required int chapterId}) async {
+  Future<Set<int>> downloadedPageNumbers({
+    required int serverInstanceId,
+    required int chapterId,
+  }) async {
     final query = selectOnly(downloadedPages)
       ..addColumns([downloadedPages.page])
-      ..where(downloadedPages.chapterId.equals(chapterId));
+      ..where(
+        downloadedPages.serverInstanceId.equals(serverInstanceId) &
+            downloadedPages.chapterId.equals(chapterId),
+      );
 
     final rows = await query.get();
     return rows.map((row) => row.read(downloadedPages.page)!).toSet();
   }
 
   /// Returns download progress percentage for chapter [chapterId].
-  SingleSelectable<double> dowloadPercent({required int chapterId}) {
+  SingleSelectable<double> dowloadPercent({
+    required int serverInstanceId,
+    required int chapterId,
+  }) {
     final countColumn = downloadedPages.chapterId.count();
 
-    final query = _downloadedPagesForChapterQuery(chapterId: chapterId);
+    final query = _downloadedPagesForChapterQuery(
+      serverInstanceId: serverInstanceId,
+      chapterId: chapterId,
+    );
 
     return query.map((row) {
       final downloaded = row.read(countColumn) ?? 0;
@@ -73,83 +99,148 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
 
   /// Fetches a specific page entry by [chapterId] and [page] index.
   Selectable<DownloadedPage> getPage({
+    required int serverInstanceId,
     required int chapterId,
     required int page,
   }) {
-    return managers.downloadedPages.filter(
-      (f) => f.chapterId.id(chapterId) & f.page(page),
+    return select(downloadedPages)..where(
+      (f) =>
+          f.serverInstanceId.equals(serverInstanceId) &
+          f.chapterId.equals(chapterId) &
+          f.page.equals(page),
     );
   }
 
-  /// Persists a single page blob. Replaces any existing entry for the same
-  /// (chapterId, page) composite key.
-  Future<void> insertPage(DownloadedPagesCompanion entry) {
-    return into(downloadedPages).insertOnConflictUpdate(entry);
+  /// Persists a single page blob scoped to [serverInstanceId]. Replaces any
+  /// existing entry for the same (serverInstanceId, chapterId, page) composite
+  /// key.
+  Future<void> insertPage(
+    DownloadedPagesCompanion entry, {
+    required int serverInstanceId,
+  }) {
+    return into(downloadedPages).insertOnConflictUpdate(
+      entry.copyWith(serverInstanceId: Value(serverInstanceId)),
+    );
   }
 
-  /// Persists multiple page blobs in a single batch. Replaces existing entries
-  /// for the same (chapterId, page) composite keys.
+  /// Persists multiple page blobs scoped to [serverInstanceId]. Replaces
+  /// existing entries for the same (serverInstanceId, chapterId, page)
+  /// composite keys.
   Future<void> insertPagesBatch(
-    Iterable<DownloadedPagesCompanion> entries,
-  ) async {
-    if (entries.isEmpty) return;
+    Iterable<DownloadedPagesCompanion> entries, {
+    required int serverInstanceId,
+  }) async {
+    final scoped = entries
+        .map(
+          (entry) => entry.copyWith(
+            serverInstanceId: Value(serverInstanceId),
+          ),
+        )
+        .toList();
+    if (scoped.isEmpty) return;
 
-    await batch((b) => b.insertAllOnConflictUpdate(downloadedPages, entries));
+    await batch((b) => b.insertAllOnConflictUpdate(downloadedPages, scoped));
   }
 
   /// Deletes all downloaded pages for a chapter.
-  Future<void> deleteChapter({required int chapterId}) async {
+  Future<void> deleteChapter({
+    required int serverInstanceId,
+    required int chapterId,
+  }) async {
     await transaction(() async {
-      await managers.downloadedPages
-          .filter((f) => f.chapterId.id(chapterId))
-          .delete();
+      await (delete(downloadedPages)..where(
+            (f) =>
+                f.serverInstanceId.equals(serverInstanceId) &
+                f.chapterId.equals(chapterId),
+          ))
+          .go();
     });
   }
 
-  Future<List<int>> deleteVolume({required int volumeId}) =>
-      _deletePagesWhere(chapters.volumeId.equals(volumeId));
+  Future<List<int>> deleteVolume({
+    required int serverInstanceId,
+    required int volumeId,
+  }) => _deletePagesWhere(
+    serverInstanceId: serverInstanceId,
+    chapterFilter: chapters.volumeId.equals(volumeId),
+  );
 
-  Future<List<int>> deleteSeries({required int seriesId}) =>
-      _deletePagesWhere(chapters.seriesId.equals(seriesId));
+  Future<List<int>> deleteSeries({
+    required int serverInstanceId,
+    required int seriesId,
+  }) => _deletePagesWhere(
+    serverInstanceId: serverInstanceId,
+    chapterFilter: chapters.seriesId.equals(seriesId),
+  );
 
-  Future<List<int>> _deletePagesWhere(Expression<bool> chapterFilter) {
+  Future<List<int>> _deletePagesWhere({
+    required int serverInstanceId,
+    required Expression<bool> chapterFilter,
+  }) {
     return transaction(() async {
       final chapterIdsQuery = selectOnly(chapters)
         ..addColumns([chapters.id])
-        ..where(chapterFilter);
+        ..where(
+          chapters.serverInstanceId.equals(serverInstanceId) & chapterFilter,
+        );
       final chapterIds = await chapterIdsQuery
           .map((row) => row.read(chapters.id)!)
           .get();
 
-      await (delete(
-        downloadedPages,
-      )..where((tbl) => tbl.chapterId.isInQuery(chapterIdsQuery))).go();
+      await (delete(downloadedPages)..where(
+            (tbl) =>
+                tbl.serverInstanceId.equals(serverInstanceId) &
+                tbl.chapterId.isInQuery(chapterIdsQuery),
+          ))
+          .go();
 
       return chapterIds;
     });
   }
 
   /// Reactively emits the percentage of downloaded pages for [volumeId]
-  Stream<double> watchDownloadedProgressByVolume({required int volumeId}) {
+  Stream<double> watchDownloadedProgressByVolume({
+    required int serverInstanceId,
+    required int volumeId,
+  }) {
     final formatQuery = selectOnly(chapters)
       ..addColumns([chapters.format])
-      ..where(chapters.volumeId.equals(volumeId))
+      ..where(
+        chapters.serverInstanceId.equals(serverInstanceId) &
+            chapters.volumeId.equals(volumeId),
+      )
       ..limit(1);
 
     final totalPagesQuery = selectOnly(chapters)
       ..addColumns([chapters.pages.sum()])
-      ..where(chapters.volumeId.equals(volumeId));
+      ..where(
+        chapters.serverInstanceId.equals(serverInstanceId) &
+            chapters.volumeId.equals(volumeId),
+      );
 
     final totalVolumesQuerty = selectOnly(chapters)
       ..addColumns([chapters.id.count()])
-      ..where(chapters.volumeId.equals(volumeId));
+      ..where(
+        chapters.serverInstanceId.equals(serverInstanceId) &
+            chapters.volumeId.equals(volumeId),
+      );
 
     final downloadedCountQuery = selectOnly(downloadedPages)
       ..addColumns([downloadedPages.chapterId.count()])
       ..join([
-        innerJoin(chapters, chapters.id.equalsExp(downloadedPages.chapterId)),
+        innerJoin(
+          chapters,
+          chapters.serverInstanceId.equalsExp(
+                downloadedPages.serverInstanceId,
+              ) &
+              chapters.id.equalsExp(downloadedPages.chapterId),
+        ),
       ])
-      ..where(chapters.volumeId.equals(volumeId));
+      ..where(
+        downloadedPages.serverInstanceId.equals(serverInstanceId) &
+            chapters.serverInstanceId.equals(serverInstanceId) &
+            chapters.volumeId.equals(volumeId),
+      );
 
     return Rx.combineLatest4<Format?, int?, int?, int?, double>(
       formatQuery.watchSingle().map(
@@ -177,26 +268,48 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Reactively emits the percentage of downloaded pages for [seriesId]
-  Stream<double> watchDownloadedProgressBySeries({required int seriesId}) {
+  Stream<double> watchDownloadedProgressBySeries({
+    required int serverInstanceId,
+    required int seriesId,
+  }) {
     final formatQuery = selectOnly(series)
       ..addColumns([series.format])
-      ..where(series.id.equals(seriesId))
+      ..where(
+        series.serverInstanceId.equals(serverInstanceId) &
+            series.id.equals(seriesId),
+      )
       ..limit(1);
 
     final totalPagesQuery = selectOnly(chapters)
       ..addColumns([chapters.pages.sum()])
-      ..where(chapters.seriesId.equals(seriesId));
+      ..where(
+        chapters.serverInstanceId.equals(serverInstanceId) &
+            chapters.seriesId.equals(seriesId),
+      );
 
     final totalChaptersQuery = selectOnly(chapters)
       ..addColumns([chapters.id.count()])
-      ..where(chapters.seriesId.equals(seriesId));
+      ..where(
+        chapters.serverInstanceId.equals(serverInstanceId) &
+            chapters.seriesId.equals(seriesId),
+      );
 
     final downloadedCountQuery = selectOnly(downloadedPages)
       ..addColumns([downloadedPages.chapterId.count()])
       ..join([
-        innerJoin(chapters, chapters.id.equalsExp(downloadedPages.chapterId)),
+        innerJoin(
+          chapters,
+          chapters.serverInstanceId.equalsExp(
+                downloadedPages.serverInstanceId,
+              ) &
+              chapters.id.equalsExp(downloadedPages.chapterId),
+        ),
       ])
-      ..where(chapters.seriesId.equals(seriesId));
+      ..where(
+        downloadedPages.serverInstanceId.equals(serverInstanceId) &
+            chapters.serverInstanceId.equals(serverInstanceId) &
+            chapters.seriesId.equals(seriesId),
+      );
 
     return Rx.combineLatest4<Format?, int?, int?, int?, double>(
       formatQuery.watchSingle().map(
@@ -211,9 +324,9 @@ class DownloadDao extends DatabaseAccessor<AppDatabase>
       downloadedCountQuery.watchSingle().map(
         (row) => row.read(downloadedPages.chapterId.count()),
       ),
-      (format, total, chapters, downloaded) {
+      (format, total, chaptersCount, downloaded) {
         final totalVal = switch (format) {
-          .pdf => chapters ?? 0,
+          .pdf => chaptersCount ?? 0,
           _ => total ?? 0,
         };
         final downloadedVal = downloaded ?? 0;

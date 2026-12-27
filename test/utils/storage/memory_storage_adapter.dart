@@ -47,6 +47,15 @@ class MemoryStorageAdapter() implements StorageAdapter {
   Future<void> clear() async => _entries.clear();
 
   @override
-  Future<int> totalSizeBytes() async =>
-      _entries.values.fold<int>(0, (sum, bytes) => sum + bytes.length);
+  Future<int> totalSizeBytes({String? prefix}) async {
+    final matching = prefix == null || prefix.isEmpty
+        ? _entries.values
+        : _entries.entries
+              .where(
+                (entry) =>
+                    entry.key == prefix || entry.key.startsWith('$prefix/'),
+              )
+              .map((entry) => entry.value);
+    return matching.fold<int>(0, (sum, bytes) => sum + bytes.length);
+  }
 }

@@ -3,11 +3,11 @@ import 'package:kover/database/app_database.dart';
 import 'package:kover/mapping/dto/progress_dto_mappings.dart';
 import 'package:kover/mapping/tables/reading_progress_data.dart';
 
-class ReaderSyncOperations {
-  final Openapi _client;
-
-  const ReaderSyncOperations({required this._client});
-
+class const ReaderSyncOperations({
+  required final Openapi _client,
+  required final int _serverInstanceId,
+  required final int _userId,
+}) {
   /// Fetch continue point for [seriesId]
   Future<int> getContinuePoint(int seriesId) async {
     final res = await _client.apiReaderContinuePointGet(seriesId: seriesId);
@@ -27,7 +27,10 @@ class ReaderSyncOperations {
       throw Exception('Failed to load progress: ${res.error}');
     }
     final dto = res.body!;
-    return dto.toReadingProgressCompanion();
+    return dto.toReadingProgressCompanion(
+      serverInstanceId: _serverInstanceId,
+      userId: _userId,
+    );
   }
 
   /// Post local [ReadingProgressData]

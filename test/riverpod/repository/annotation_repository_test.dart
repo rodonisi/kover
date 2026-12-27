@@ -18,6 +18,8 @@ import 'package:mockito/mockito.dart';
 import 'annotation_repository_test.mocks.dart';
 
 void main() {
+  const server = 1;
+  const user = 1;
   late MockAppDatabase mockDb;
   late MockAnnotationDao mockDao;
   late MockChaptersDao mockChapterDao;
@@ -31,7 +33,12 @@ void main() {
     mockClient = MockAnnotationSyncOperations();
     when(mockDb.annotationDao).thenReturn(mockDao);
     when(mockDb.chaptersDao).thenReturn(mockChapterDao);
-    repo = AnnotationRepository(mockDb, mockClient);
+    repo = AnnotationRepository(
+      mockDb,
+      mockClient,
+      serverInstanceId: server,
+      userId: user,
+    );
   });
 
   Annotation storedAnnotation({
@@ -45,7 +52,9 @@ void main() {
     final created = DateTime.utc(2026);
     return Annotation(
       id: id,
-      serverId: serverId,
+      userId: user,
+      serverInstanceId: server,
+      remoteId: serverId,
       seriesId: 1,
       volumeId: 1,
       chapterId: chapterId,
@@ -95,7 +104,8 @@ void main() {
 
   test('addAnnotation pushes a create and stores the server row', () async {
     final stored = storedAnnotation(dirty: true);
-    when(mockDao.upsert(any)).thenAnswer((_) async => stored);
+    when(mockDao.upsert(any, serverInstanceId: server, userId: user))
+        .thenAnswer((_) async => stored);
     when(mockClient.create(any)).thenAnswer((_) async => remoteAnnotation());
 
     await repo.addAnnotation(
@@ -112,17 +122,20 @@ void main() {
     );
 
     verify(mockClient.create(any)).called(1);
-    final captured = verify(mockDao.upsert(captureAny)).captured;
+    final captured = verify(
+      mockDao.upsert(captureAny, serverInstanceId: server, userId: user),
+    ).captured;
     expect(captured, hasLength(2));
     final merged = captured.last as AnnotationsCompanion;
-    expect(merged.serverId.value, 9);
+    expect(merged.remoteId.value, 9);
     expect(merged.dirty.value, isFalse);
     expect(merged.removed.value, isFalse);
   });
 
   test('addAnnotation keeps the row dirty when push fails', () async {
     final stored = storedAnnotation(dirty: true);
-    when(mockDao.upsert(any)).thenAnswer((_) async => stored);
+    when(mockDao.upsert(any, serverInstanceId: server, userId: user))
+        .thenAnswer((_) async => stored);
     when(mockClient.create(any)).thenThrow(Exception('offline'));
 
     await repo.addAnnotation(
@@ -138,14 +151,16 @@ void main() {
       pageNumber: 1,
     );
 
-    verify(mockDao.upsert(any)).called(1);
+    verify(mockDao.upsert(any, serverInstanceId: server, userId: user))
+        .called(1);
   });
 
   test(
     'addAnnotation keeps the row dirty when server returns an invalid dto',
     () async {
       final stored = storedAnnotation(dirty: true);
-      when(mockDao.upsert(any)).thenAnswer((_) async => stored);
+      when(mockDao.upsert(any, serverInstanceId: server, userId: user))
+          .thenAnswer((_) async => stored);
       when(mockClient.create(any)).thenAnswer(
         (_) async => remoteAnnotation(xPath: '   '),
       );
@@ -163,32 +178,54 @@ void main() {
         pageNumber: 1,
       );
 
-      final writes = verify(mockDao.upsert(captureAny)).captured;
+      final writes = verify(
+        mockDao.upsert(captureAny, serverInstanceId: server, userId: user),
+      ).captured;
       expect(writes, hasLength(2));
       final retry = writes.last as AnnotationsCompanion;
-      expect(retry.serverId.value, 9);
+      expect(retry.remoteId.value, 9);
       expect(retry.dirty.present, isFalse);
     },
   );
 
   test('removeAnnotation tombstones and clears a never-synced row', () async {
     when(
-      mockDao.markRemoved(1, ownerUserId: 1),
+      mockDao.markRemoved(
+        1,
+        serverInstanceId: server,
+        userId: user,
+        ownerUserId: 1,
+      ),
     ).thenAnswer(
       (_) async => storedAnnotation(dirty: true, removed: true),
     );
 
     await repo.removeAnnotation(1, ownerUserId: 1);
 
-    verify(mockDao.markRemoved(1, ownerUserId: 1)).called(1);
-    verifyNever(mockDao.getAnnotation(any));
-    verify(mockDao.deleteByIds([1])).called(1);
+    verify(
+      mockDao.markRemoved(
+        1,
+        serverInstanceId: server,
+        userId: user,
+        ownerUserId: 1,
+      ),
+    ).called(1);
+    verifyNever(
+      mockDao.getAnnotation(any, serverInstanceId: server, userId: user),
+    );
+    verify(mockDao.deleteByIds([1], serverInstanceId: server, userId: user))
+        .called(1);
     verifyNever(mockClient.remove(any));
   });
 
   test('removeAnnotation tombstones a synced row and pushes', () async {
     when(
-      mockDao.markRemoved(1, ownerUserId: 1),
+      mockDao.markRemoved(
+        1,
+        serverInstanceId: server,
+        userId: user,
+        ownerUserId: 1,
+      ),
     ).thenAnswer(
       (_) async => storedAnnotation(
         serverId: 9,
@@ -200,16 +237,27 @@ void main() {
 
     await repo.removeAnnotation(1, ownerUserId: 1);
 
-    verify(mockDao.markRemoved(1, ownerUserId: 1)).called(1);
-    verifyNever(mockDao.getAnnotation(any));
+    verify(
+      mockDao.markRemoved(
+        1,
+        serverInstanceId: server,
+        userId: user,
+        ownerUserId: 1,
+      ),
+    ).called(1);
+    verifyNever(
+      mockDao.getAnnotation(any, serverInstanceId: server, userId: user),
+    );
     verify(mockClient.remove(9)).called(1);
-    verify(mockDao.deleteByIds([1])).called(1);
+    verify(mockDao.deleteByIds([1], serverInstanceId: server, userId: user))
+        .called(1);
   });
 
   test('updateAnnotation ignores rows owned by another user', () async {
-    when(mockDao.getAnnotation(1)).thenAnswer(
-      (_) async => storedAnnotation(serverId: 9),
-    );
+    when(mockDao.getAnnotation(1, serverInstanceId: server, userId: user))
+        .thenAnswer(
+          (_) async => storedAnnotation(serverId: 9),
+        );
 
     await repo.updateAnnotation(
       id: 1,
@@ -220,28 +268,50 @@ void main() {
       selectedSlotIndex: 0,
     );
 
-    verifyNever(mockDao.upsert(any));
+    verifyNever(mockDao.upsert(any, serverInstanceId: server, userId: user));
     verifyNever(mockClient.update(any));
   });
 
   test('removeAnnotation ignores rows owned by another user', () async {
     when(
-      mockDao.markRemoved(1, ownerUserId: 2),
+      mockDao.markRemoved(
+        1,
+        serverInstanceId: server,
+        userId: user,
+        ownerUserId: 2,
+      ),
     ).thenAnswer((_) async => null);
 
     await repo.removeAnnotation(1, ownerUserId: 2);
 
-    verify(mockDao.markRemoved(1, ownerUserId: 2)).called(1);
-    verifyNever(mockDao.getAnnotation(any));
-    verifyNever(mockDao.deleteByIds(any));
+    verify(
+      mockDao.markRemoved(
+        1,
+        serverInstanceId: server,
+        userId: user,
+        ownerUserId: 2,
+      ),
+    ).called(1);
+    verifyNever(
+      mockDao.getAnnotation(any, serverInstanceId: server, userId: user),
+    );
+    verifyNever(
+      mockDao.deleteByIds(
+        any,
+        serverInstanceId: anyNamed('serverInstanceId'),
+        userId: anyNamed('userId'),
+      ),
+    );
     verifyNever(mockClient.remove(any));
   });
 
   test('updateAnnotation pushes an update and marks the row clean', () async {
     final existing = storedAnnotation(serverId: 9);
     final updated = storedAnnotation(serverId: 9, dirty: true);
-    when(mockDao.getAnnotation(1)).thenAnswer((_) async => existing);
-    when(mockDao.upsert(any)).thenAnswer((_) async => updated);
+    when(mockDao.getAnnotation(1, serverInstanceId: server, userId: user))
+        .thenAnswer((_) async => existing);
+    when(mockDao.upsert(any, serverInstanceId: server, userId: user))
+        .thenAnswer((_) async => updated);
     when(mockClient.update(any)).thenAnswer(
       (_) async => remoteAnnotation(id: 9),
     );
@@ -256,7 +326,9 @@ void main() {
     );
 
     verify(mockClient.update(any)).called(1);
-    final captured = verify(mockDao.upsert(captureAny)).captured;
+    final captured = verify(
+      mockDao.upsert(captureAny, serverInstanceId: server, userId: user),
+    ).captured;
     expect(captured, hasLength(2));
     final merged = captured.last as AnnotationsCompanion;
     expect(merged.dirty.value, isFalse);
@@ -265,8 +337,10 @@ void main() {
   test('updateAnnotation leaves the row dirty when push fails', () async {
     final existing = storedAnnotation(serverId: 9);
     final updated = storedAnnotation(serverId: 9, dirty: true);
-    when(mockDao.getAnnotation(1)).thenAnswer((_) async => existing);
-    when(mockDao.upsert(any)).thenAnswer((_) async => updated);
+    when(mockDao.getAnnotation(1, serverInstanceId: server, userId: user))
+        .thenAnswer((_) async => existing);
+    when(mockDao.upsert(any, serverInstanceId: server, userId: user))
+        .thenAnswer((_) async => updated);
     when(mockClient.update(any)).thenThrow(Exception('offline'));
 
     await repo.updateAnnotation(
@@ -278,12 +352,18 @@ void main() {
       selectedSlotIndex: 0,
     );
 
-    verify(mockDao.upsert(any)).called(1);
+    verify(mockDao.upsert(any, serverInstanceId: server, userId: user))
+        .called(1);
   });
 
   test('removeAnnotation keeps the tombstone when push fails', () async {
     when(
-      mockDao.markRemoved(1, ownerUserId: 1),
+      mockDao.markRemoved(
+        1,
+        serverInstanceId: server,
+        userId: user,
+        ownerUserId: 1,
+      ),
     ).thenAnswer(
       (_) async => storedAnnotation(
         serverId: 9,
@@ -295,8 +375,21 @@ void main() {
 
     await repo.removeAnnotation(1, ownerUserId: 1);
 
-    verify(mockDao.markRemoved(1, ownerUserId: 1)).called(1);
-    verifyNever(mockDao.deleteByIds(any));
+    verify(
+      mockDao.markRemoved(
+        1,
+        serverInstanceId: server,
+        userId: user,
+        ownerUserId: 1,
+      ),
+    ).called(1);
+    verifyNever(
+      mockDao.deleteByIds(
+        any,
+        serverInstanceId: anyNamed('serverInstanceId'),
+        userId: anyNamed('userId'),
+      ),
+    );
   });
 
   test('mergeAnnotations creates, updates and deletes dirty rows', () async {
@@ -308,10 +401,12 @@ void main() {
       dirty: true,
       removed: true,
     );
-    when(mockDao.getDirtyAnnotations()).thenAnswer(
-      (_) async => [create, update, remove],
-    );
-    when(mockDao.upsert(any)).thenAnswer((_) async => create);
+    when(mockDao.getDirtyAnnotations(serverInstanceId: server, userId: user))
+        .thenAnswer(
+          (_) async => [create, update, remove],
+        );
+    when(mockDao.upsert(any, serverInstanceId: server, userId: user))
+        .thenAnswer((_) async => create);
     when(mockClient.create(any)).thenAnswer(
       (_) async => remoteAnnotation(id: 10),
     );
@@ -325,36 +420,77 @@ void main() {
     verify(mockClient.create(any)).called(1);
     verify(mockClient.update(any)).called(1);
     verify(mockClient.remove(6)).called(1);
-    verify(mockDao.deleteByIds([3])).called(1);
+    verify(
+      mockDao.deleteByIds([3], serverInstanceId: server, userId: user),
+    ).called(1);
   });
 
   test('refreshAllAnnotations delegates stale deletion to the dao', () async {
     when(mockClient.getAllAnnotations()).thenAnswer(
       (_) async => [remoteAnnotation(id: 1)],
     );
-    when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
-    when(mockDao.mergeRemoteBatch(any)).thenAnswer((_) async {});
+    when(
+      mockChapterDao.getExistingChapterIds(
+        serverInstanceId: server,
+        userId: user,
+      ),
+    ).thenAnswer((_) async => {1});
+    when(
+      mockDao.mergeRemoteBatch(
+        any,
+        serverInstanceId: server,
+        userId: user,
+      ),
+    ).thenAnswer((_) async {});
 
     await repo.refreshAllAnnotations();
 
-    verify(mockDao.mergeRemoteBatch(any)).called(1);
-    verifyNever(mockDao.upsert(any));
     verify(
-      mockDao.deleteStaleAnnotations(argThat(contains(1))),
+      mockDao.mergeRemoteBatch(
+        any,
+        serverInstanceId: server,
+        userId: user,
+      ),
     ).called(1);
-    verifyNever(mockDao.deleteByIds(any));
+    verifyNever(mockDao.upsert(any, serverInstanceId: server, userId: user));
+    verify(
+      mockDao.deleteStaleAnnotations(
+        argThat(contains(1)),
+        serverInstanceId: server,
+        userId: user,
+        chapterId: anyNamed('chapterId'),
+      ),
+    ).called(1);
+    verifyNever(
+      mockDao.deleteByIds(
+        any,
+        serverInstanceId: anyNamed('serverInstanceId'),
+        userId: anyNamed('userId'),
+      ),
+    );
   });
 
   test('refreshAllAnnotations skips unknown chapters', () async {
     when(mockClient.getAllAnnotations()).thenAnswer(
       (_) async => [remoteAnnotation(id: 9, chapterId: 2)],
     );
-    when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
+    when(
+      mockChapterDao.getExistingChapterIds(
+        serverInstanceId: server,
+        userId: user,
+      ),
+    ).thenAnswer((_) async => {1});
 
     await repo.refreshAllAnnotations();
 
-    verify(mockDao.mergeRemoteBatch(argThat(isEmpty))).called(1);
-    verifyNever(mockDao.upsert(any));
+    verify(
+      mockDao.mergeRemoteBatch(
+        argThat(isEmpty),
+        serverInstanceId: server,
+        userId: user,
+      ),
+    ).called(1);
+    verifyNever(mockDao.upsert(any, serverInstanceId: server, userId: user));
   });
 
   test('refreshAllAnnotations ignores unrenderable remote rows', () async {
@@ -365,72 +501,87 @@ void main() {
         remoteAnnotation(id: 3),
       ],
     );
-    when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {1});
-    when(mockDao.mergeRemoteBatch(any)).thenAnswer((_) async {});
+    when(
+      mockChapterDao.getExistingChapterIds(
+        serverInstanceId: server,
+        userId: user,
+      ),
+    ).thenAnswer((_) async => {1});
+    when(
+      mockDao.mergeRemoteBatch(
+        any,
+        serverInstanceId: server,
+        userId: user,
+      ),
+    ).thenAnswer((_) async {});
 
     await repo.refreshAllAnnotations();
 
     final merged =
-        verify(mockDao.mergeRemoteBatch(captureAny)).captured.single
+        verify(
+              mockDao.mergeRemoteBatch(
+                captureAny,
+                serverInstanceId: server,
+                userId: user,
+              ),
+            ).captured.single
             as Iterable<AnnotationsCompanion>;
-    expect(merged.map((entry) => entry.serverId.value), [3]);
-    verify(mockDao.deleteStaleAnnotations({3})).called(1);
+    expect(merged.map((entry) => entry.remoteId.value), [3]);
+    verify(
+      mockDao.deleteStaleAnnotations(
+        {3},
+        serverInstanceId: server,
+        userId: user,
+        chapterId: anyNamed('chapterId'),
+      ),
+    ).called(1);
   });
 
   test(
     'refreshChapterAnnotations scopes reconciliation to the chapter',
     () async {
       when(mockClient.getChapterAnnotations(2)).thenAnswer((_) async => []);
-      when(mockChapterDao.getExistingChapterIds()).thenAnswer((_) async => {2});
+      when(
+        mockChapterDao.getExistingChapterIds(
+          serverInstanceId: server,
+          userId: user,
+        ),
+      ).thenAnswer((_) async => {2});
 
       await repo.refreshChapterAnnotations(chapterId: 2);
 
       verify(mockClient.getChapterAnnotations(2)).called(1);
-      verify(mockDao.mergeRemoteBatch(argThat(isEmpty))).called(1);
       verify(
-        mockDao.deleteStaleAnnotations(argThat(isEmpty), chapterId: 2),
+        mockDao.mergeRemoteBatch(
+          argThat(isEmpty),
+          serverInstanceId: server,
+          userId: user,
+        ),
       ).called(1);
-      verifyNever(mockDao.deleteByIds(any));
+      verify(
+        mockDao.deleteStaleAnnotations(
+          argThat(isEmpty),
+          serverInstanceId: server,
+          userId: user,
+          chapterId: 2,
+        ),
+      ).called(1);
+      verifyNever(
+        mockDao.deleteByIds(
+          any,
+          serverInstanceId: anyNamed('serverInstanceId'),
+          userId: anyNamed('userId'),
+        ),
+      );
     },
   );
-
-  test('refreshHighlightSlots stores current account preferences', () async {
-    when(mockClient.getCurrentUser()).thenAnswer(
-      (_) async => const api.UserDto(
-        preferences: api.UserPreferencesDto(
-          theme: api.SiteThemeDto(),
-          blurUnreadSummaries: false,
-          promptForDownloadSize: false,
-          noTransitions: false,
-          collapseSeriesRelationships: false,
-          locale: 'en',
-          colorScapeEnabled: false,
-          dataSaver: false,
-          promptForRereadsAfter: 0,
-          onDeckProgressDays: 0,
-          onDeckUpdateDays: 0,
-          customKeyBinds: api.UserPreferencesDto$CustomKeyBinds(),
-          bookReaderHighlightSlots: [api.HighlightSlot(slotNumber: 0)],
-          socialPreferences: api.AppUserSocialPreferences(),
-          opdsPreferences: api.AppUserOpdsPreferences(),
-          koboSyncPreferences: api.AppUserKoboSyncPreferences(),
-        ),
-      ),
-    );
-    when(mockDao.replaceHighlightSlots(any)).thenAnswer((_) async {});
-
-    await repo.refreshHighlightSlots();
-
-    final stored =
-        verify(mockDao.replaceHighlightSlots(captureAny)).captured.single
-            as Iterable<HighlightSlotsCompanion>;
-    expect(stored.single.slotNumber.value, 0);
-  });
 
   test(
     'replaceHighlightSlots maps colors and skips missing slot numbers',
     () async {
-      when(mockDao.replaceHighlightSlots(any)).thenAnswer((_) async {});
+      when(
+        mockDao.replaceHighlightSlots(userId: user, slots: anyNamed('slots')),
+      ).thenAnswer((_) async {});
 
       await repo.replaceHighlightSlots([
         const api.HighlightSlot(id: 1),
@@ -442,7 +593,12 @@ void main() {
       ]);
 
       final captured =
-          verify(mockDao.replaceHighlightSlots(captureAny)).captured.single
+          verify(
+                mockDao.replaceHighlightSlots(
+                  userId: user,
+                  slots: captureAnyNamed('slots'),
+                ),
+              ).captured.single
               as Iterable<HighlightSlotsCompanion>;
       final slots = captured.toList();
 
@@ -457,9 +613,10 @@ void main() {
 
   test('watchAnnotation maps stored rows and nulls', () async {
     final stored = storedAnnotation();
-    when(mockDao.watchAnnotation(1)).thenAnswer(
-      (_) => Stream.fromIterable([stored, null]),
-    );
+    when(mockDao.watchAnnotation(1, serverInstanceId: server, userId: user))
+        .thenAnswer(
+          (_) => Stream.fromIterable([stored, null]),
+        );
 
     final values = await repo.watchAnnotation(id: 1).toList();
 
@@ -469,6 +626,7 @@ void main() {
 
   test('watchHighlightSlots maps stored rows', () async {
     const stored = HighlightSlot(
+      userId: user,
       slotNumber: 2,
       red: 10,
       green: 20,
@@ -476,7 +634,7 @@ void main() {
       alpha: 0.5,
     );
     when(
-      mockDao.watchHighlightSlots(),
+      mockDao.watchHighlightSlots(userId: user),
     ).thenAnswer((_) => Stream.value(const [stored]));
 
     final slots = await repo.watchHighlightSlots().first;

@@ -1,6 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:kover/api/openapi.swagger.dart';
-import 'package:kover/database/app_database.dart';
 
 part 'user_model.freezed.dart';
 part 'user_model.g.dart';
@@ -19,13 +18,6 @@ sealed class UserModel with _$UserModel {
     return UserModel(
       id: dto.id!,
       username: dto.username!,
-    );
-  }
-
-  factory UserModel.fromDatabaseModel(User user) {
-    return UserModel(
-      id: user.id,
-      username: user.username,
     );
   }
 }

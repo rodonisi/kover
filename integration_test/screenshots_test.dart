@@ -1,26 +1,40 @@
+import 'dart:async';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:drift/drift.dart' show DatabaseConnection;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/experimental/persist.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:kover/database/app_database.dart';
 import 'package:kover/main.dart';
-import 'package:kover/riverpod/providers/book.dart';
 import 'package:kover/pages/reader/overlay/reader_controls.dart';
 import 'package:kover/pages/reader/overlay/reader_overlay.dart';
+import 'package:kover/riverpod/managers/download_manager/download_manager.dart';
+import 'package:kover/riverpod/managers/download_manager/download_worker.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
+import 'package:kover/riverpod/managers/sync_manager/sync_worker.dart';
+import 'package:kover/riverpod/providers/auth.dart';
+import 'package:kover/riverpod/providers/book.dart';
 import 'package:kover/riverpod/providers/reader.dart';
 import 'package:kover/riverpod/providers/reader/epub_reader.dart';
 import 'package:kover/riverpod/providers/reader/reader.dart';
 import 'package:kover/riverpod/providers/reader/reader_navigation.dart';
 import 'package:kover/riverpod/providers/router.dart';
 import 'package:kover/riverpod/providers/series.dart';
-import 'package:kover/riverpod/providers/settings/credentials.dart';
+import 'package:kover/riverpod/providers/server_registry.dart';
 import 'package:kover/riverpod/providers/settings/common_reader_settings.dart';
 import 'package:kover/riverpod/providers/settings/image_reader_settings.dart';
 import 'package:kover/riverpod/providers/settings/oneoffs.dart';
+import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/providers/theme.dart';
+import 'package:kover/riverpod/repository/database_provider.dart';
+import 'package:kover/riverpod/repository/secure_storage.dart';
 import 'package:kover/utils/logging.dart';
+import 'package:kover/utils/server_url.dart';
+import 'package:kover/utils/storage/storage_adapter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 void main() {
@@ -340,17 +354,115 @@ Future<ProviderContainer> initializeApp(
 }) async {
   const url = String.fromEnvironment('TEST_URL');
   const apiKey = String.fromEnvironment('TEST_API_KEY');
+  if (url.isEmpty || apiKey.isEmpty) {
+    throw StateError(
+      'TEST_URL and TEST_API_KEY must both be provided via '
+      '--dart-define=TEST_URL=... --dart-define=TEST_API_KEY=....',
+    );
+  }
+
+  final db = AppDatabase(
+    DatabaseConnection(
+      NativeDatabase.memory(),
+      closeStreamsSynchronously: true,
+    ),
+  );
+  final tempDir = Directory.systemTemp.createTempSync('kover_screenshots_');
+  final baseStorage = StorageAdapter(baseDir: tempDir.path);
+  final secureStorage = Storage<String, String>.inMemory();
+  final workerClosers = <Future<void> Function()>[];
   final container = ProviderContainer(
     overrides: [
-      credentialsProvider.overrideWithBuild(
-        (_, _) => const CredentialsState(url: url, apiKey: apiKey),
-      ),
+      databaseProvider.overrideWithValue(db),
+      secureStorageProvider.overrideWithValue(secureStorage),
+      baseStorageAdapterProvider.overrideWithValue(baseStorage),
+      syncWorkerProvider.overrideWith((ref) {
+        final account = ref.watch(activeAccountProvider);
+        final credential = ref.watch(activeCredentialProvider);
+        if (account == null ||
+            credential == null ||
+            credential.apiKey.isEmpty) {
+          return Future.error(NoCredentialsException());
+        }
+        final worker = RootSyncWorker.fromCredentials(
+          url: credential.url,
+          key: credential.apiKey,
+          customHeaders: credential.customHeaders,
+          ignoreCertificateValidation: credential.ignoreCertificateValidation,
+          serverInstanceId: account.serverInstanceId,
+          userId: account.id,
+          storageNamespace: StorageAdapter.serverNamespace(
+            account.serverInstanceId,
+          ),
+          database: db,
+          baseStorage: baseStorage,
+        );
+        workerClosers.add(() => closeSyncWorker(worker));
+        ref.onDispose(() {
+          unawaited(closeSyncWorker(worker));
+        });
+        return Future<SyncWorker>.value(worker);
+      }),
+      downloadWorkerProvider.overrideWith((ref) {
+        final account = ref.watch(activeAccountProvider);
+        final credential = ref.watch(activeCredentialProvider);
+        if (account == null ||
+            credential == null ||
+            credential.apiKey.isEmpty) {
+          return Future.error(NoCredentialsException());
+        }
+        final worker = RootDownloadWorker.fromCredentials(
+          url: credential.url,
+          key: credential.apiKey,
+          customHeaders: credential.customHeaders,
+          ignoreCertificateValidation: credential.ignoreCertificateValidation,
+          serverInstanceId: account.serverInstanceId,
+          userId: account.id,
+          storageNamespace: StorageAdapter.serverNamespace(
+            account.serverInstanceId,
+          ),
+          database: db,
+          baseStorage: baseStorage,
+        );
+        workerClosers.add(() => closeDownloadWorker(worker));
+        ref.onDispose(() {
+          unawaited(closeDownloadWorker(worker));
+        });
+        return Future<DownloadWorker>.value(worker);
+      }),
       oneOffsProvider.overrideWithBuild(
         (_, _) => const OneOffsState(monitoringOptOutPopupShown: true),
       ),
       ...additionalOverrides,
     ],
   );
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+    await Future.wait(workerClosers.map((close) => close()));
+    await db.close();
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
+  });
+
+  await container.read(serverRegistryProvider.future);
+  final account = await container
+      .read(serverRegistryProvider.notifier)
+      .addServer(url: url, apiKey: apiKey);
+  final state = container.read(serverRegistryProvider).requireValue;
+  final activeAccount = container.read(activeAccountProvider);
+  final activeServer = container.read(activeServerProvider);
+  if (state.servers.length != 1 ||
+      state.accounts.length != 1 ||
+      activeAccount?.id != account.id ||
+      activeServer?.id != account.serverInstanceId ||
+      activeServer?.url != normalizeServerUrl(url)) {
+    throw StateError(
+      'Test server account was not isolated and selected as expected.',
+    );
+  }
+
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
@@ -370,6 +482,10 @@ Future<ProviderContainer> initializeApp(
     if (++count % 100 == 0) {
       log.debug('waiting for sync to finish');
     }
+  }
+
+  if (container.read(loginStatusProvider) != LoginStatus.loggedIn) {
+    throw StateError('Test account did not reach logged in state.');
   }
   return container;
 }

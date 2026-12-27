@@ -8,7 +8,11 @@ import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/publication_status.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 
+import '../../helpers/database_scope.dart';
+
 void main() {
+  const server = testServerInstanceId;
+  const user = testUserId;
   late AppDatabase database;
 
   setUp(() async {
@@ -26,11 +30,13 @@ void main() {
 
   Future<void> insertVolume(int id, {required int seriesId}) async {
     final now = DateTime.now();
+    await seedScope(database);
     await database
         .into(database.libraries)
         .insert(
           LibrariesCompanion.insert(
-            id: const Value(1),
+            serverInstanceId: server,
+            id: 1,
             name: 'L',
             type: LibraryType.manga,
           ),
@@ -40,7 +46,8 @@ void main() {
         .into(database.series)
         .insert(
           SeriesCompanion.insert(
-            id: Value(seriesId),
+            serverInstanceId: server,
+            id: seriesId,
             libraryId: 1,
             name: 'S$seriesId',
             format: Format.epub,
@@ -49,10 +56,21 @@ void main() {
           mode: InsertMode.insertOrIgnore,
         );
     await database
+        .into(database.userLibraries)
+        .insert(
+          UserLibrariesCompanion.insert(
+            userId: user,
+            serverInstanceId: server,
+            libraryId: 1,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
         .into(database.volumes)
         .insert(
           VolumesCompanion.insert(
-            id: Value(id),
+            serverInstanceId: server,
+            id: id,
             seriesId: seriesId,
             minNumber: 0,
             maxNumber: 0,
@@ -60,6 +78,16 @@ void main() {
             created: now,
             lastModified: now,
           ),
+        );
+    await database
+        .into(database.userSeries)
+        .insert(
+          UserSeriesCompanion.insert(
+            userId: user,
+            serverInstanceId: server,
+            seriesId: seriesId,
+          ),
+          mode: InsertMode.insertOrIgnore,
         );
   }
 
@@ -72,7 +100,8 @@ void main() {
         .into(database.chapters)
         .insert(
           ChaptersCompanion.insert(
-            id: Value(id),
+            serverInstanceId: server,
+            id: id,
             volumeId: volumeId,
             seriesId: seriesId,
             format: .epub,
@@ -88,6 +117,16 @@ void main() {
             pages: 3,
           ),
         );
+    await database
+        .into(database.userChapters)
+        .insert(
+          UserChaptersCompanion.insert(
+            userId: user,
+            serverInstanceId: server,
+            chapterId: id,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
   }
 
   Future<void> insertDownloadedPage(int chapterId) async {
@@ -95,6 +134,7 @@ void main() {
         .into(database.downloadedPages)
         .insert(
           DownloadedPagesCompanion.insert(
+            serverInstanceId: server,
             chapterId: chapterId,
             page: 0,
             path: StorageAdapter.chapterPageKey(chapterId, 0),
@@ -114,7 +154,12 @@ void main() {
       await insertDownloadedPage(20);
 
       final result = await database.volumesDao
-          .watchVolumes(seriesId: 1, downloadedOnly: true)
+          .watchVolumes(
+            serverInstanceId: server,
+            userId: user,
+            seriesId: 1,
+            downloadedOnly: true,
+          )
           .get();
 
       expect(result.map((v) => v.id).toSet(), equals({2}));

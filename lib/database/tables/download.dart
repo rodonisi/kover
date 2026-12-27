@@ -1,12 +1,13 @@
 import 'package:drift/drift.dart';
-import 'package:kover/database/tables/chapters.dart';
+import 'package:kover/database/tables/servers.dart';
 
 class DownloadedPages extends Table {
-  IntColumn get chapterId => integer().references(
-    Chapters,
+  IntColumn get serverInstanceId => integer().references(
+    Servers,
     #id,
-    onDelete: KeyAction.cascade,
+    onDelete: .cascade,
   )();
+  IntColumn get chapterId => integer()();
   IntColumn get page => integer()();
   TextColumn get path => text()();
 
@@ -14,5 +15,14 @@ class DownloadedPages extends Table {
   DateTimeColumn get lastSync => dateTime().withDefault(currentDateAndTime)();
 
   @override
-  Set<Column<Object>>? get primaryKey => {chapterId, page};
+  Set<Column<Object>>? get primaryKey => {
+    serverInstanceId,
+    chapterId,
+    page,
+  };
+
+  @override
+  List<String> get customConstraints => const [
+    'FOREIGN KEY (server_instance_id, chapter_id) REFERENCES chapters(server_instance_id, id) ON DELETE CASCADE',
+  ];
 }
