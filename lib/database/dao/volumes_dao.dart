@@ -85,8 +85,8 @@ class VolumesDao extends DatabaseAccessor<AppDatabase> with _$VolumesDaoMixin {
 
     q.where(
       volumes.minNumber.isBiggerThanValue(
-        DataConstants.singleVolumeChapterMinNumber,
-      ) &
+            DataConstants.singleVolumeChapterMinNumber,
+          ) &
           volumes.maxNumber.isSmallerThanValue(
             DataConstants.specialVolumeNumber,
           ),

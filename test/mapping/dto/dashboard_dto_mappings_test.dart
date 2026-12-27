@@ -6,7 +6,10 @@ import 'package:kover/mapping/dto/dashboard_dto_mappings.dart';
 import 'package:kover/models/enums/dashboard_stream_type.dart';
 
 void main() {
-  DashboardStreamDto dto({int? smartFilterId, enums.DashboardStreamType? type}) {
+  DashboardStreamDto dto({
+    int? smartFilterId,
+    enums.DashboardStreamType? type,
+  }) {
     return DashboardStreamDto(
       id: 4,
       order: 0,
@@ -18,7 +21,10 @@ void main() {
 
   group('DashboardStreamDtoMappings', () {
     test('drops the smart filter id sentinel', () {
-      expect(dto(smartFilterId: 0).toDashboardCompanion().smartFilterId.present, isFalse);
+      expect(
+        dto(smartFilterId: 0).toDashboardCompanion().smartFilterId.present,
+        isFalse,
+      );
       expect(dto().toDashboardCompanion().smartFilterId.present, isFalse);
     });
 
