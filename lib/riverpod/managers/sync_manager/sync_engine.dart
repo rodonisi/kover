@@ -1,3 +1,4 @@
+import 'package:chopper/chopper.dart';
 import 'package:kover/api/openapi.swagger.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/riverpod/managers/sync_manager/sync_manager.dart';
@@ -49,6 +50,7 @@ class SyncEngine({
   required final ReadingListsRepository readingListsRepo,
   required final SmartFiltersRepository smartFiltersRepo,
   final AppDatabase? _database,
+  final ChopperClient? _client,
 }) {
   final _pool = Pool(8);
 
@@ -147,10 +149,13 @@ class SyncEngine({
       readingListsRepo: readingListsRepo,
       smartFiltersRepo: smartFiltersRepo,
       database: db,
+      client: chopper,
     );
   }
 
   Future<void> close() async {
+    _client?.dispose();
+    _client?.httpClient.close();
     await _database?.close();
   }
 
