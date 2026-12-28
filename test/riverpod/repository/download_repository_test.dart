@@ -3,14 +3,16 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:drift/drift.dart' show DatabaseConnection, Value;
+import 'package:drift/drift.dart' show DatabaseConnection, InsertMode, Value;
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/dom.dart';
-import 'package:kover/api/openapi.swagger.dart';
+import 'package:kover/api/openapi.swagger.dart' hide LibraryType;
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/encoded_bytes.dart';
+import 'package:kover/models/enums/format.dart';
+import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/font_face.dart';
 import 'package:kover/models/page_content.dart';
 import 'package:kover/riverpod/repository/download_repository.dart';
@@ -48,7 +50,7 @@ void main() {
   late MockFontRepository fontsRepository;
   late DownloadRepository repository;
 
-  setUp(() {
+  setUp(() async {
     database = AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
@@ -97,6 +99,42 @@ void main() {
     required int seriesId,
   }) async {
     final now = DateTime.utc(2026);
+    await database
+        .into(database.libraries)
+        .insert(
+          LibrariesCompanion.insert(
+            id: const Value(1),
+            name: 'L',
+            type: LibraryType.manga,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.series)
+        .insert(
+          SeriesCompanion.insert(
+            id: Value(seriesId),
+            libraryId: 1,
+            name: 'S$seriesId',
+            format: Format.epub,
+            created: now,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+    await database
+        .into(database.volumes)
+        .insert(
+          VolumesCompanion.insert(
+            id: Value(volumeId),
+            seriesId: seriesId,
+            minNumber: 0,
+            maxNumber: 0,
+            pages: 0,
+            created: now,
+            lastModified: now,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
     await database
         .into(database.chapters)
         .insert(
@@ -245,6 +283,7 @@ void main() {
       return Stream.value([10 + page]);
     });
 
+    await seedChapterRow(id: 1, volumeId: 2, seriesId: 3);
     await database.downloadDao.insertPagesBatch([
       DownloadedPagesCompanion.insert(
         chapterId: 1,
@@ -295,6 +334,7 @@ void main() {
       ),
     ).thenAnswer((_) => Stream.error(Exception('offline')));
 
+    await seedChapterRow(id: 1, volumeId: 2, seriesId: 3);
     await expectLater(
       repository.downloadChapter(chapterId: 1),
       throwsException,
@@ -362,6 +402,7 @@ void main() {
       seriesClient.getSeriesCover(7),
     ).thenAnswer((_) async => Uint8List.fromList([7]));
 
+    await seedChapterRow(id: 5, volumeId: 6, seriesId: 7);
     await repository.downloadChapter(chapterId: 5);
 
     expect(

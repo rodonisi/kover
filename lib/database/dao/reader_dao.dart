@@ -6,6 +6,7 @@ import 'package:kover/database/tables/progress.dart';
 import 'package:kover/database/tables/reading_lists.dart';
 import 'package:kover/database/tables/series.dart';
 import 'package:kover/database/tables/volumes.dart';
+import 'package:kover/utils/constants/data_constants.dart';
 import 'package:rxdart/rxdart.dart';
 
 part 'reader_dao.g.dart';
@@ -21,26 +22,33 @@ part 'reader_dao.g.dart';
   ],
 )
 class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
-  // Fallback sort keys for unvolumed chapters (Kavita uses 100000 for specials).
+  // Sort keys for loose-leaf and special volumes (Kavita encodes them as
+  // -100000 and 100000 respectively).
   static const double _looseVolumeSortKey = 99999;
   static const double _specialVolumeSortKey = 100000;
 
   ReaderDao(super.attachedDatabase);
 
-  /// Volume sort key placing numbered volumes before unvolumed loose
-  /// chapters, with specials last.
-  Expression<double> get _volumeSortKey => coalesce([
-    volumes.minNumber,
-    CaseWhenExpression<double>(
-      cases: [
-        CaseWhen(
-          chapters.isSpecial,
-          then: const Constant(_specialVolumeSortKey),
+  /// Volume sort key placing numbered volumes before loose-leaf chapters,
+  /// with specials last.
+  Expression<double> get _volumeSortKey => CaseWhenExpression<double>(
+    cases: [
+      CaseWhen(
+        chapters.isSpecial,
+        then: const Constant(_specialVolumeSortKey),
+      ),
+      CaseWhen(
+        volumes.minNumber.isSmallerOrEqualValue(
+          DataConstants.singleVolumeChapterMinNumber,
         ),
-      ],
-      orElse: const Constant(_looseVolumeSortKey),
-    ),
-  ]);
+        then: const Constant(_looseVolumeSortKey),
+      ),
+    ],
+    orElse: coalesce([
+      volumes.minNumber,
+      const Constant(_looseVolumeSortKey),
+    ]),
+  );
 
   Expression<double> _sortOrderOf(int chapterId) => subqueryExpression<double>(
     selectOnly(chapters)
@@ -302,17 +310,21 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   }
 
   /// Merge a progress batch. Updates all entries that are last modified at the
-  /// same time or before the existing dirty progress entry
+  /// same time or before the existing dirty progress entry. Entries without
+  /// valid parent references are ignored.
   Future<List<ReadingProgressData>> mergeProgressBatch(
     Iterable<ReadingProgressCompanion> incomingList,
   ) async {
-    final ids = incomingList.map((p) => p.chapterId.value).toList();
-    final localRecords = await managers.readingProgress
-        .filter((f) => f.chapterId.id.isIn(ids))
-        .get();
+    final incoming = incomingList.where(_hasValidReferences).toList();
+    final ids = incoming.map((p) => p.chapterId.value).toList();
+    final localRecords = ids.isEmpty
+        ? <ReadingProgressData>[]
+        : await managers.readingProgress
+              .filter((f) => f.chapterId.id.isIn(ids))
+              .get();
     final localMap = {for (var r in localRecords) r.chapterId: r};
 
-    final toUpdate = incomingList.where((incoming) {
+    final toUpdate = incoming.where((incoming) {
       final local = localMap[incoming.chapterId.value];
 
       return !_localWins(
@@ -567,6 +579,15 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
         ),
       );
     });
+  }
+
+  static bool _hasValidReferences(ReadingProgressCompanion progress) {
+    return progress.volumeId.present &&
+        progress.volumeId.value > 0 &&
+        progress.seriesId.present &&
+        progress.seriesId.value > 0 &&
+        progress.libraryId.present &&
+        progress.libraryId.value > 0;
   }
 
   /// Progress data merge local wins condition

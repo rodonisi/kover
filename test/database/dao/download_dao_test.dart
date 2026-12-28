@@ -4,13 +4,15 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/models/enums/age_rating.dart';
+import 'package:kover/models/enums/format.dart';
+import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/publication_status.dart';
 import 'package:kover/utils/storage/storage_adapter.dart';
 
 void main() {
   late AppDatabase database;
 
-  setUp(() {
+  setUp(() async {
     database = AppDatabase(
       DatabaseConnection(
         NativeDatabase.memory(),
@@ -18,6 +20,66 @@ void main() {
         closeStreamsSynchronously: true,
       ),
     );
+
+    // Parent rows referenced by the chapter fixtures below.
+    final now = DateTime.now();
+    await database
+        .into(database.libraries)
+        .insert(
+          LibrariesCompanion.insert(
+            id: const Value(1),
+            name: 'L',
+            type: LibraryType.manga,
+          ),
+        );
+    for (final seriesId in [0, 1, 2]) {
+      await database
+          .into(database.series)
+          .insert(
+            SeriesCompanion.insert(
+              id: Value(seriesId),
+              libraryId: 1,
+              name: 'S$seriesId',
+              format: Format.epub,
+              created: now,
+            ),
+          );
+    }
+    for (final (volumeId, seriesId) in [(0, 0), (1, 1), (2, 1), (3, 2)]) {
+      await database
+          .into(database.volumes)
+          .insert(
+            VolumesCompanion.insert(
+              id: Value(volumeId),
+              seriesId: seriesId,
+              minNumber: 0,
+              maxNumber: 0,
+              pages: 0,
+              created: now,
+              lastModified: now,
+            ),
+          );
+    }
+    await database
+        .into(database.chapters)
+        .insert(
+          ChaptersCompanion.insert(
+            id: const Value(42),
+            volumeId: 0,
+            seriesId: 0,
+            format: .epub,
+            minNumber: 0,
+            maxNumber: 0,
+            sortOrder: 0,
+            ageRating: AgeRating.unknown,
+            publicationStatus: PublicationStatus.unknown,
+            wordCount: 0,
+            releaseDate: now,
+            created: now,
+            lastModified: now,
+            pages: 3,
+          ),
+        );
   });
 
   tearDown(() async {
@@ -223,7 +285,7 @@ void main() {
 
     group('downloadedPageNumbers', () {
       test('returns stored page indices, including holes', () async {
-        const chapterId = 0;
+        const chapterId = 42;
 
         for (final page in [0, 2, 3]) {
           await database
@@ -245,19 +307,9 @@ void main() {
       });
     });
 
-    group('without synced chapter metadata', () {
+    group('chapter without downloaded pages', () {
       test('isChapterDownloaded returns false', () async {
         const chapterId = 42;
-
-        await database
-            .into(database.downloadedPages)
-            .insert(
-              DownloadedPagesCompanion.insert(
-                chapterId: chapterId,
-                page: 0,
-                path: StorageAdapter.chapterPageKey(chapterId, 0),
-              ),
-            );
 
         final downloaded = await database.downloadDao
             .isChapterDownloaded(chapterId: chapterId)
@@ -268,16 +320,6 @@ void main() {
 
       test('dowloadPercent returns 0', () async {
         const chapterId = 42;
-
-        await database
-            .into(database.downloadedPages)
-            .insert(
-              DownloadedPagesCompanion.insert(
-                chapterId: chapterId,
-                page: 0,
-                path: StorageAdapter.chapterPageKey(chapterId, 0),
-              ),
-            );
 
         final percent = await database.downloadDao
             .dowloadPercent(chapterId: chapterId)

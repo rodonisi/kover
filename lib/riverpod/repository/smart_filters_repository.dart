@@ -84,6 +84,12 @@ class const SmartFiltersRepository({
     final smartFilters = await _client.getSmartFilters();
     await _db.smartFiltersDao.upsertSmartFilterBatch(smartFilters);
 
+    final existingSeriesIds = await _db.seriesDao.getExistingSeriesIds();
+    final existingReadingListIds = await _db.readingListsDao
+        .getExistingReadingListIds();
+    final existingPersonIds = await _db.seriesMetadataDao
+        .getExistingPersonIds();
+
     await chunkedFetch<
       SmartFiltersCompanion,
       (SmartFiltersCompanion, Iterable<int>)?
@@ -115,10 +121,30 @@ class const SmartFiltersRepository({
             continue;
           }
 
+          final localTargets = switch (smartFilter.type.value) {
+            .series => ids.indexed.where(
+              (entry) => existingSeriesIds.contains(entry.$2),
+            ),
+            .readingList => ids.indexed.where(
+              (entry) => existingReadingListIds.contains(entry.$2),
+            ),
+            .person => ids.indexed.where(
+              (entry) => existingPersonIds.contains(entry.$2),
+            ),
+            .annotation || .unknown => ids.indexed,
+          }.toList();
+
+          if (localTargets.isEmpty) {
+            await _db.smartFiltersDao.deleteSmartFilterLinks(
+              smartFilter.id.value,
+            );
+            continue;
+          }
+
           switch (smartFilter.type.value) {
             case .series:
               await _db.smartFiltersDao.upsertSmartFilterSeriesBatch(
-                ids.indexed.map(
+                localTargets.map(
                   (entry) => SmartFilterSeriesCompanion.insert(
                     smartFilterId: smartFilter.id.value,
                     seriesId: entry.$2,
@@ -128,7 +154,7 @@ class const SmartFiltersRepository({
               );
             case .readingList:
               await _db.smartFiltersDao.upsertSmartFilterReadingListBatch(
-                ids.indexed.map(
+                localTargets.map(
                   (entry) => SmartFilterReadingListCompanion.insert(
                     smartFilterId: smartFilter.id.value,
                     readingListId: entry.$2,
@@ -138,7 +164,7 @@ class const SmartFiltersRepository({
               );
             case .person:
               await _db.smartFiltersDao.upsertSmartFilterPersonBatch(
-                ids.indexed.map(
+                localTargets.map(
                   (entry) => SmartFilterPersonCompanion.insert(
                     smartFilterId: smartFilter.id.value,
                     personId: entry.$2,

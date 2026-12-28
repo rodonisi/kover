@@ -11,9 +11,21 @@ class ReadingProgress extends Table {
     #id,
     onDelete: KeyAction.cascade,
   )();
-  IntColumn get volumeId => integer().references(Volumes, #id)();
-  IntColumn get seriesId => integer().references(Series, #id)();
-  IntColumn get libraryId => integer().references(Libraries, #id)();
+  IntColumn get volumeId => integer().references(
+    Volumes,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  IntColumn get seriesId => integer().references(
+    Series,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
+  IntColumn get libraryId => integer().references(
+    Libraries,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
   IntColumn get pagesRead => integer().withDefault(const Constant(0))();
   TextColumn get bookScrollId => text().nullable()();
   IntColumn get totalReads => integer().withDefault(const Constant(0))();
