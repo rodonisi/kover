@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
 import 'package:kover/database/app_database.steps.dart';
+import 'package:kover/utils/constants/data_constants.dart';
 import 'package:kover/utils/logging.dart';
 
 Future<void> migrateFrom18To19(
@@ -18,6 +19,7 @@ Future<void> migrateFrom18To19(
   await m.alterTable(TableMigration(schema.chapterGenres));
   await m.alterTable(TableMigration(schema.chapterTags));
 
+  await _backfillMissingVolumes(db);
   await _deleteForeignKeyViolations(db);
 
   await db
@@ -25,6 +27,53 @@ Future<void> migrateFrom18To19(
       .write(
         const SeriesCompanion(lastSynced: Value(null)),
       );
+}
+
+Future<void> _backfillMissingVolumes(AppDatabase db) async {
+  final rows = await (db.select(db.chapters).join([
+    innerJoin(db.series, db.series.id.equalsExp(db.chapters.seriesId)),
+    leftOuterJoin(db.volumes, db.volumes.id.equalsExp(db.chapters.volumeId)),
+  ])..where(db.volumes.id.isNull())).get();
+
+  final chaptersByVolume = <int, List<Chapter>>{};
+  for (final row in rows) {
+    final chapter = row.readTable(db.chapters);
+    chaptersByVolume.putIfAbsent(chapter.volumeId, () => []).add(chapter);
+  }
+
+  final placeholders = chaptersByVolume.entries.map((entry) {
+    final chapters = entry.value;
+    final isSpecial = chapters.any((c) => c.isSpecial);
+    final isSingleVolumeBook = chapters.every(
+      (c) => c.minNumber <= DataConstants.singleVolumeChapterMinNumber,
+    );
+    final number = switch ((isSpecial, isSingleVolumeBook)) {
+      (true, _) => DataConstants.specialVolumeNumber,
+      (false, true) => 0.0,
+      _ => DataConstants.singleVolumeChapterMinNumber,
+    };
+
+    return VolumesCompanion.insert(
+      id: Value(entry.key),
+      seriesId: chapters.first.seriesId,
+      minNumber: number,
+      maxNumber: number,
+      pages: chapters.fold(0, (sum, c) => sum + c.pages),
+      wordCount: Value(chapters.fold(0, (sum, c) => sum + c.wordCount)),
+      created: chapters
+          .map((c) => c.created)
+          .reduce((a, b) => a.isBefore(b) ? a : b),
+      lastModified: chapters
+          .map((c) => c.lastModified)
+          .reduce((a, b) => a.isAfter(b) ? a : b),
+    );
+  }).toList();
+
+  if (placeholders.isEmpty) return;
+
+  await db.batch((batch) {
+    batch.insertAll(db.volumes, placeholders);
+  });
 }
 
 Future<void> _deleteForeignKeyViolations(AppDatabase db) async {

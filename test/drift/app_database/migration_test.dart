@@ -11,6 +11,7 @@ import 'package:kover/models/enums/font_provider.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:kover/models/enums/library_type.dart';
 import 'package:kover/models/enums/publication_status.dart';
+import 'package:kover/utils/constants/data_constants.dart';
 
 import 'generated/schema.dart';
 
@@ -827,61 +828,140 @@ void main() {
       return v19.DatabaseAtV19(schema.newConnection());
     }
 
+    v18.ChaptersCompanion chapter(
+      int id,
+      int volumeId, {
+      int seriesId = 1,
+      double minNumber = 0,
+      double maxNumber = 0,
+      int pages = 10,
+      int wordCount = 100,
+      int created = 100,
+      int lastModified = 200,
+      bool isSpecial = false,
+    }) => v18.ChaptersCompanion.insert(
+      id: Value(id),
+      volumeId: volumeId,
+      seriesId: seriesId,
+      format: 'epub',
+      minNumber: minNumber,
+      maxNumber: maxNumber,
+      sortOrder: 1,
+      pages: pages,
+      wordCount: wordCount,
+      ageRating: 0,
+      isSpecial: Value(isSpecial ? 1 : 0),
+      releaseDate: 0,
+      publicationStatus: 'ongoing',
+      created: created,
+      lastModified: lastModified,
+    );
+
     test('deletes foreign key violations and keeps valid rows', () async {
       final schema = await verifier.schemaAt(18);
       final oldDb = v18.DatabaseAtV18(schema.newConnection());
 
+      await oldDb
+          .into(oldDb.libraries)
+          .insert(
+            v18.LibrariesCompanion.insert(
+              id: const Value(1),
+              name: 'lib',
+              type: 'manga',
+            ),
+          );
+      await oldDb
+          .into(oldDb.series)
+          .insert(
+            v18.SeriesCompanion.insert(
+              id: const Value(1),
+              libraryId: 1,
+              name: 'series',
+              format: 'epub',
+              created: 0,
+            ),
+          );
+
       // Valid graph: library -> series -> volume -> chapter -> progress.
-      await oldDb.customStatement(
-        "INSERT INTO libraries (id, name, type) VALUES (1, 'lib', 'manga')",
-      );
-      await oldDb.customStatement(
-        "INSERT INTO series (id, library_id, name, format, created) "
-        "VALUES (1, 1, 'series', 'epub', 0)",
-      );
-      await oldDb.customStatement(
-        'INSERT INTO volumes (id, series_id, min_number, max_number, pages, '
-        'created, last_modified) VALUES (1, 1, 1, 1, 10, 0, 0)',
-      );
-      await oldDb.customStatement(
-        'INSERT INTO chapters (id, volume_id, series_id, format, min_number, '
-        'max_number, sort_order, pages, word_count, age_rating, release_date, '
-        "publication_status, created, last_modified) VALUES "
-        "(1, 1, 1, 'epub', 1, 1, 1, 10, 100, 0, 0, 'ongoing', 0, 0)",
-      );
-      await oldDb.customStatement(
-        "INSERT INTO people (id, name) VALUES (1, 'person')",
-      );
-      await oldDb.customStatement(
-        'INSERT INTO series_metadata (id, series_id, age_rating, max_count, '
-        "total_count, publication_status) VALUES (1, 1, 0, 1, 1, 'ongoing')",
-      );
-      await oldDb.customStatement(
-        'INSERT INTO series_people_roles (series_metadata_id, person_id, role) '
-        "VALUES (1, 1, 'writer')",
-      );
-      await oldDb.customStatement(
-        'INSERT INTO reading_progress (chapter_id, volume_id, series_id, '
-        'library_id) VALUES (1, 1, 1, 1)',
-      );
-      await oldDb.customStatement(
-        'INSERT INTO bookmarks (series_id, volume_id, chapter_id, page) '
-        'VALUES (1, 1, 1, 0)',
-      );
+      await oldDb.batch((batch) {
+        batch.insertAll(oldDb.volumes, [
+          v18.VolumesCompanion.insert(
+            id: const Value(1),
+            seriesId: 1,
+            minNumber: 1,
+            maxNumber: 1,
+            pages: 10,
+            created: 0,
+            lastModified: 0,
+          ),
+        ]);
+        batch.insertAll(oldDb.chapters, [
+          chapter(1, 1, minNumber: 1, maxNumber: 1),
+        ]);
+        batch.insertAll(oldDb.people, [
+          v18.PeopleCompanion.insert(id: const Value(1), name: 'person'),
+        ]);
+        batch.insertAll(oldDb.seriesMetadata, [
+          v18.SeriesMetadataCompanion.insert(
+            id: const Value(1),
+            seriesId: 1,
+            ageRating: 0,
+            maxCount: 1,
+            totalCount: 1,
+            publicationStatus: 'ongoing',
+          ),
+        ]);
+        batch.insertAll(oldDb.seriesPeopleRoles, [
+          v18.SeriesPeopleRolesCompanion.insert(
+            seriesMetadataId: 1,
+            personId: 1,
+            role: 'writer',
+          ),
+        ]);
+        batch.insertAll(oldDb.readingProgress, [
+          v18.ReadingProgressCompanion.insert(
+            chapterId: const Value(1),
+            volumeId: 1,
+            seriesId: 1,
+            libraryId: 1,
+          ),
+        ]);
+        batch.insertAll(oldDb.bookmarks, [
+          v18.BookmarksCompanion.insert(
+            seriesId: 1,
+            volumeId: 1,
+            chapterId: 1,
+            page: 0,
+          ),
+        ]);
+      });
 
       // Orphans: children whose parents do not exist.
-      await oldDb.customStatement(
-        'INSERT INTO reading_progress (chapter_id, volume_id, series_id, '
-        'library_id) VALUES (999, 999, 999, 999)',
-      );
-      await oldDb.customStatement(
-        'INSERT INTO bookmarks (series_id, volume_id, chapter_id, page) '
-        'VALUES (999, 999, 999, 0)',
-      );
-      await oldDb.customStatement(
-        'INSERT INTO series_people_roles (series_metadata_id, person_id, role) '
-        "VALUES (999, 999, 'writer')",
-      );
+      await oldDb.batch((batch) {
+        batch.insertAll(oldDb.readingProgress, [
+          v18.ReadingProgressCompanion.insert(
+            chapterId: const Value(999),
+            volumeId: 999,
+            seriesId: 999,
+            libraryId: 999,
+          ),
+        ]);
+        batch.insertAll(oldDb.bookmarks, [
+          v18.BookmarksCompanion.insert(
+            seriesId: 999,
+            volumeId: 999,
+            chapterId: 999,
+            page: 0,
+          ),
+        ]);
+        batch.insertAll(oldDb.seriesPeopleRoles, [
+          v18.SeriesPeopleRolesCompanion.insert(
+            seriesMetadataId: 999,
+            personId: 999,
+            role: 'writer',
+          ),
+        ]);
+      });
       await oldDb.close();
 
       final migratedDb = await migrateTo19(schema);
@@ -920,6 +1000,233 @@ void main() {
             .personId,
         1,
       );
+
+      await migratedDb.close();
+    });
+
+    test('creates placeholder volumes matching chapter kind', () async {
+      final schema = await verifier.schemaAt(18);
+      final oldDb = v18.DatabaseAtV18(schema.newConnection());
+
+      await oldDb
+          .into(oldDb.libraries)
+          .insert(
+            v18.LibrariesCompanion.insert(
+              id: const Value(1),
+              name: 'lib',
+              type: 'manga',
+            ),
+          );
+      await oldDb
+          .into(oldDb.series)
+          .insert(
+            v18.SeriesCompanion.insert(
+              id: const Value(1),
+              libraryId: 1,
+              name: 'series',
+              format: 'epub',
+              created: 0,
+            ),
+          );
+      await oldDb.batch((batch) {
+        batch.insertAll(oldDb.chapters, [
+          chapter(
+            10,
+            110,
+            minNumber: -100000,
+            maxNumber: -100000,
+            pages: 5,
+            wordCount: 50,
+          ),
+          chapter(11, 111, minNumber: 1, maxNumber: 1, pages: 7, wordCount: 70),
+          chapter(12, 112, pages: 9, wordCount: 90, isSpecial: true),
+        ]);
+      });
+      await oldDb.close();
+
+      final migratedDb = await migrateTo19(schema);
+      final volumes = {
+        for (final v in await migratedDb.select(migratedDb.volumes).get())
+          v.id: v,
+      };
+
+      expect(volumes.keys, unorderedEquals([110, 111, 112]));
+      expect(volumes[110]!.minNumber, 0);
+      expect(volumes[110]!.maxNumber, 0);
+      expect(volumes[110]!.pages, 5);
+      expect(volumes[110]!.wordCount, 50);
+      expect(
+        volumes[111]!.minNumber,
+        DataConstants.singleVolumeChapterMinNumber,
+      );
+      expect(
+        volumes[111]!.maxNumber,
+        DataConstants.singleVolumeChapterMinNumber,
+      );
+      expect(volumes[112]!.minNumber, DataConstants.specialVolumeNumber);
+      expect(volumes[112]!.maxNumber, DataConstants.specialVolumeNumber);
+      expect(volumes.values.map((v) => v.seriesId), everyElement(1));
+
+      await migratedDb.close();
+    });
+
+    test('preserves local data for chapters with missing volumes', () async {
+      final schema = await verifier.schemaAt(18);
+      final oldDb = v18.DatabaseAtV18(schema.newConnection());
+
+      await oldDb
+          .into(oldDb.libraries)
+          .insert(
+            v18.LibrariesCompanion.insert(
+              id: const Value(1),
+              name: 'lib',
+              type: 'manga',
+            ),
+          );
+      await oldDb
+          .into(oldDb.series)
+          .insert(
+            v18.SeriesCompanion.insert(
+              id: const Value(1),
+              libraryId: 1,
+              name: 'series',
+              format: 'epub',
+              created: 0,
+            ),
+          );
+
+      final chapterVolumes = {10: 110, 11: 111, 12: 112};
+
+      await oldDb.batch((batch) {
+        batch.insertAll(oldDb.chapters, [
+          chapter(
+            10,
+            110,
+            minNumber: -100000,
+            maxNumber: -100000,
+            pages: 5,
+            wordCount: 50,
+          ),
+          chapter(11, 111, minNumber: 1, maxNumber: 1, pages: 7, wordCount: 70),
+          chapter(12, 112, pages: 9, wordCount: 90, isSpecial: true),
+        ]);
+        batch.insertAll(oldDb.downloadedPages, [
+          for (final id in chapterVolumes.keys)
+            v18.DownloadedPagesCompanion.insert(
+              chapterId: id,
+              page: 0,
+              path: 'page-$id',
+            ),
+        ]);
+        batch.insertAll(oldDb.readingProgress, [
+          for (final MapEntry(key: id, value: volumeId)
+              in chapterVolumes.entries)
+            v18.ReadingProgressCompanion.insert(
+              chapterId: Value(id),
+              volumeId: volumeId,
+              seriesId: 1,
+              libraryId: 1,
+              pagesRead: const Value(3),
+              dirty: const Value(1),
+            ),
+        ]);
+        batch.insertAll(oldDb.bookmarks, [
+          for (final MapEntry(key: id, value: volumeId)
+              in chapterVolumes.entries)
+            v18.BookmarksCompanion.insert(
+              seriesId: 1,
+              volumeId: volumeId,
+              chapterId: id,
+              page: 1,
+              dirty: const Value(1),
+            ),
+        ]);
+        batch.insertAll(oldDb.annotations, [
+          for (final MapEntry(key: id, value: volumeId)
+              in chapterVolumes.entries)
+            v18.AnnotationsCompanion.insert(
+              seriesId: 1,
+              volumeId: volumeId,
+              chapterId: id,
+              libraryId: 1,
+              pageNumber: 1,
+              ownerUserId: 1,
+              xPath: '/p',
+              endingXPath: '/p2',
+              selectedText: 't',
+              selectedSlotIndex: 0,
+              created: 100,
+              lastModified: 200,
+              dirty: const Value(1),
+            ),
+        ]);
+      });
+      await oldDb.close();
+
+      final migratedDb = await migrateTo19(schema);
+
+      expect(
+        await migratedDb.select(migratedDb.chapters).get(),
+        hasLength(3),
+      );
+      expect(
+        await migratedDb.select(migratedDb.downloadedPages).get(),
+        hasLength(3),
+      );
+      expect(
+        await migratedDb.select(migratedDb.readingProgress).get(),
+        hasLength(3),
+      );
+      expect(
+        await migratedDb.select(migratedDb.bookmarks).get(),
+        hasLength(3),
+      );
+      expect(
+        await migratedDb.select(migratedDb.annotations).get(),
+        hasLength(3),
+      );
+      expect(
+        (await migratedDb.select(migratedDb.readingProgress).get()).map(
+          (row) => row.dirty,
+        ),
+        everyElement(1),
+      );
+      expect(
+        (await migratedDb.select(migratedDb.bookmarks).get()).map(
+          (row) => row.dirty,
+        ),
+        everyElement(1),
+      );
+      expect(
+        (await migratedDb.select(migratedDb.annotations).get()).map(
+          (row) => row.dirty,
+        ),
+        everyElement(1),
+      );
+
+      await migratedDb.close();
+    });
+
+    test('deletes chapters whose series is missing', () async {
+      final schema = await verifier.schemaAt(18);
+      final oldDb = v18.DatabaseAtV18(schema.newConnection());
+
+      await oldDb
+          .into(oldDb.libraries)
+          .insert(
+            v18.LibrariesCompanion.insert(
+              id: const Value(1),
+              name: 'lib',
+              type: 'manga',
+            ),
+          );
+      await oldDb.into(oldDb.chapters).insert(chapter(20, 999, seriesId: 999));
+      await oldDb.close();
+
+      final migratedDb = await migrateTo19(schema);
+
+      expect(await migratedDb.select(migratedDb.chapters).get(), isEmpty);
+      expect(await migratedDb.select(migratedDb.volumes).get(), isEmpty);
 
       await migratedDb.close();
     });
