@@ -130,7 +130,7 @@ class const ReadingListsRepository({
 
   /// Fetch all covers for reading lists missing them.
   Future<void> fetchMissingCovers() async {
-    final missingIds = await _db.collectionsDao.getMissingCovers();
+    final missingIds = await _db.readingListsDao.getMissingCovers();
 
     await chunkedFetch(
       items: missingIds,

@@ -161,6 +161,20 @@ class ReadingListsDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  /// Get all reading list ids missing covers.
+  Future<List<int>> getMissingCovers() async {
+    final query = select(readingLists).join([
+      leftOuterJoin(
+        readingListCovers,
+        readingListCovers.readingListId.equalsExp(readingLists.id),
+      ),
+    ]);
+
+    query.where(readingListCovers.readingListId.isNull());
+
+    return await query.map((row) => row.readTable(readingLists).id).get();
+  }
+
   /// Upsert a batch of reading lists. Removes all entries not present in the batch.
   Future<void> upsertReadingListsBatch(
     Iterable<ReadingListsCompanion> entries,
