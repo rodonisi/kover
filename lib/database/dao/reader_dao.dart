@@ -310,17 +310,21 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
   }
 
   /// Merge a progress batch. Updates all entries that are last modified at the
-  /// same time or before the existing dirty progress entry
+  /// same time or before the existing dirty progress entry. Entries without
+  /// valid parent references are ignored.
   Future<List<ReadingProgressData>> mergeProgressBatch(
     Iterable<ReadingProgressCompanion> incomingList,
   ) async {
-    final ids = incomingList.map((p) => p.chapterId.value).toList();
-    final localRecords = await managers.readingProgress
-        .filter((f) => f.chapterId.id.isIn(ids))
-        .get();
+    final incoming = incomingList.where(_hasValidReferences).toList();
+    final ids = incoming.map((p) => p.chapterId.value).toList();
+    final localRecords = ids.isEmpty
+        ? <ReadingProgressData>[]
+        : await managers.readingProgress
+              .filter((f) => f.chapterId.id.isIn(ids))
+              .get();
     final localMap = {for (var r in localRecords) r.chapterId: r};
 
-    final toUpdate = incomingList.where((incoming) {
+    final toUpdate = incoming.where((incoming) {
       final local = localMap[incoming.chapterId.value];
 
       return !_localWins(
@@ -575,6 +579,15 @@ class ReaderDao extends DatabaseAccessor<AppDatabase> with _$ReaderDaoMixin {
         ),
       );
     });
+  }
+
+  static bool _hasValidReferences(ReadingProgressCompanion progress) {
+    return progress.volumeId.present &&
+        progress.volumeId.value > 0 &&
+        progress.seriesId.present &&
+        progress.seriesId.value > 0 &&
+        progress.libraryId.present &&
+        progress.libraryId.value > 0;
   }
 
   /// Progress data merge local wins condition

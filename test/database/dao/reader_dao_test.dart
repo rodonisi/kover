@@ -1,7 +1,9 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kover/api/openapi.swagger.dart' show ProgressDto;
 import 'package:kover/database/app_database.dart';
+import 'package:kover/mapping/dto/progress_dto_mappings.dart';
 import 'package:kover/models/enums/age_rating.dart';
 import 'package:kover/models/enums/format.dart';
 import 'package:kover/models/enums/library_type.dart';
@@ -118,6 +120,53 @@ void main() {
       expect(chapter?.id, 20);
     },
   );
+
+  test('mergeProgressBatch ignores Kavita no-progress responses', () async {
+    await seedSeries();
+
+    final dirty = await database.readerDao.mergeProgressBatch([
+      const ProgressDto(
+        volumeId: 0,
+        chapterId: 10,
+        pageNum: 0,
+        seriesId: 0,
+        libraryId: 0,
+      ).toReadingProgressCompanion(),
+    ]);
+
+    expect(dirty, isEmpty);
+    expect(await database.readerDao.getProgress(10), isNull);
+  });
+
+  test('mergeProgressBatch stores unread progress with references', () async {
+    await seedSeries();
+    await database
+        .into(database.readingProgress)
+        .insert(
+          ReadingProgressCompanion.insert(
+            chapterId: const Value(10),
+            volumeId: 1,
+            seriesId: 1,
+            libraryId: 1,
+            pagesRead: const Value(4),
+            lastModified: Value(DateTime.utc(2026, 1, 1)),
+          ),
+        );
+
+    await database.readerDao.mergeProgressBatch([
+      ReadingProgressCompanion(
+        chapterId: const Value(10),
+        volumeId: const Value(1),
+        seriesId: const Value(1),
+        libraryId: const Value(1),
+        pagesRead: const Value(0),
+        lastModified: Value(DateTime.utc(2026, 1, 2)),
+        dirty: const Value(false),
+      ),
+    ]);
+
+    expect((await database.readerDao.getProgress(10))?.pagesRead, 0);
+  });
 }
 
 ChaptersCompanion _chapter({
