@@ -22,6 +22,13 @@ class SeriesMetadataDao extends DatabaseAccessor<AppDatabase>
     with _$SeriesMetadataDaoMixin {
   SeriesMetadataDao(super.attachedDatabase);
 
+  /// Get the IDs of all people stored locally.
+  Future<Set<int>> getExistingPersonIds() async {
+    final query = selectOnly(people)..addColumns([people.id]);
+    final ids = await query.map((row) => row.read(people.id)!).get();
+    return ids.toSet();
+  }
+
   /// Get series metadata for series [seriesId]
   Stream<SeriesMetadataWithRelations> watchSeriesMetadata(int seriesId) {
     final metadataQuery = select(seriesMetadata)

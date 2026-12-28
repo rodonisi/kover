@@ -22,6 +22,13 @@ class ReadingListsDao extends DatabaseAccessor<AppDatabase>
     with _$ReadingListsDaoMixin {
   ReadingListsDao(super.attachedDatabase);
 
+  /// Get the IDs of all reading lists stored locally.
+  Future<Set<int>> getExistingReadingListIds() async {
+    final query = selectOnly(readingLists)..addColumns([readingLists.id]);
+    final ids = await query.map((row) => row.read(readingLists.id)!).get();
+    return ids.toSet();
+  }
+
   /// Watch a single reading list by [readingListId].
   Stream<ReadingList> watchReadingList(int readingListId) {
     return managers.readingLists
