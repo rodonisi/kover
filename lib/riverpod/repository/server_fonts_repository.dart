@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 import 'package:kover/database/app_database.dart';
+import 'package:kover/models/enums/font_provider.dart';
 import 'package:kover/riverpod/providers/client.dart';
 import 'package:kover/riverpod/providers/storage.dart';
 import 'package:kover/riverpod/repository/database.dart';
@@ -59,7 +60,9 @@ class const ServerFontsRepository({
   /// Fetch server fonts metadata and bytes from the server and store them in
   /// the database
   Future<void> refreshServerFonts() async {
-    final fontCompanions = await _client.getServerFonts();
+    final fontCompanions = (await _client.getServerFonts())
+        .where((font) => font.provider == const Value(FontProvider.user))
+        .toList();
     final downloadedFontsIds = (await _db.serverFontsDao.getAllIds()).toSet();
 
     final delta = <ServerFontsCompanion>[

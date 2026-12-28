@@ -19,12 +19,16 @@ void main() {
   late MockFontSyncOperations client;
   late ServerFontsRepository repository;
 
-  ServerFontsCompanion companion(int id, {String name = 'Inter'}) {
+  ServerFontsCompanion companion(
+    int id, {
+    String name = 'Inter',
+    FontProvider provider = .user,
+  }) {
     return ServerFontsCompanion(
       id: Value(id),
       family: const Value('Inter'),
       name: Value(name),
-      provider: const Value(FontProvider.system),
+      provider: Value(provider),
       fileName: Value('inter-$id.ttf'),
     );
   }
@@ -178,5 +182,39 @@ void main() {
     expect(await database.serverFontsDao.getAllIds(), [7]);
     expect(await storage.exists(StorageAdapter.serverFontKey(7)), isTrue);
     expect(await storage.exists(StorageAdapter.serverFontKey(8)), isFalse);
+  });
+
+  test('skips non-user fonts and prunes legacy non-user rows', () async {
+    await database.serverFontsDao.upsert([
+      companion(1, provider: .system).copyWith(
+        path: Value(StorageAdapter.serverFontKey(1)),
+      ),
+    ]);
+    await storage.writeBytes(
+      StorageAdapter.serverFontKey(1),
+      Uint8List.fromList([1, 2, 3]),
+    );
+    when(client.getServerFonts()).thenAnswer(
+      (_) async => [
+        companion(1, provider: .system),
+        companion(2, provider: .unknown),
+        companion(3, provider: .system),
+        companion(7),
+      ],
+    );
+    when(client.getServerFontBytes(any)).thenAnswer((inv) async {
+      final id = inv.positionalArguments.first as int;
+      return (bytes: Uint8List.fromList([id, 1, 2]), mimeType: 'font/ttf');
+    });
+
+    await repository.refreshServerFonts();
+
+    verifyNever(client.getServerFontBytes(1));
+    verifyNever(client.getServerFontBytes(2));
+    verifyNever(client.getServerFontBytes(3));
+    verify(client.getServerFontBytes(7)).called(1);
+    expect(await database.serverFontsDao.getAllIds(), [7]);
+    expect(await storage.exists(StorageAdapter.serverFontKey(1)), isFalse);
+    expect(await storage.exists(StorageAdapter.serverFontKey(7)), isTrue);
   });
 }
