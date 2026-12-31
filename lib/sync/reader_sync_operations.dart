@@ -32,21 +32,32 @@ class ReaderSyncOperations {
 
   /// Post local [ReadingProgressData]
   Future<void> sendProgress(ReadingProgressData progress) async {
-    await _client.apiReaderProgressPost(body: progress.toProgressDto());
+    final res = await _client.apiReaderProgressPost(
+      body: progress.toProgressDto(),
+    );
+    if (!res.isSuccessful) {
+      throw Exception('Failed to send progress: ${res.error}');
+    }
   }
 
   /// Mark entire series as read, without generating a reading session
   Future<void> markSeriesRead(int seriesId) async {
-    await _client.apiReaderMarkReadPost(
+    final res = await _client.apiReaderMarkReadPost(
       body: MarkReadDto(seriesId: seriesId, generateReadingSession: false),
     );
+    if (!res.isSuccessful) {
+      throw Exception('Failed to mark series as read: ${res.error}');
+    }
   }
 
   /// Mark entire series as unread, without generating a reading session
   Future<void> markSeriesUnread(int seriesId) async {
-    await _client.apiReaderMarkUnreadPost(
+    final res = await _client.apiReaderMarkUnreadPost(
       body: MarkReadDto(seriesId: seriesId, generateReadingSession: false),
     );
+    if (!res.isSuccessful) {
+      throw Exception('Failed to mark series as unread: ${res.error}');
+    }
   }
 
   /// Mark entire volume as read, without generating a reading session
@@ -54,13 +65,16 @@ class ReaderSyncOperations {
     required int seriesId,
     required int volumeId,
   }) async {
-    await _client.apiReaderMarkVolumeReadPost(
+    final res = await _client.apiReaderMarkVolumeReadPost(
       body: MarkVolumeReadDto(
         seriesId: seriesId,
         volumeId: volumeId,
         generateReadingSession: false,
       ),
     );
+    if (!res.isSuccessful) {
+      throw Exception('Failed to mark volume as read: ${res.error}');
+    }
   }
 
   /// Mark entire volume as unread, without generating a reading session
@@ -68,12 +82,15 @@ class ReaderSyncOperations {
     required int seriesId,
     required int volumeId,
   }) async {
-    await _client.apiReaderMarkVolumeUnreadPost(
+    final res = await _client.apiReaderMarkVolumeUnreadPost(
       body: MarkVolumeReadDto(
         seriesId: seriesId,
         volumeId: volumeId,
         generateReadingSession: false,
       ),
     );
+    if (!res.isSuccessful) {
+      throw Exception('Failed to mark volume as unread: ${res.error}');
+    }
   }
 }
